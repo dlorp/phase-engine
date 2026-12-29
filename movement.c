@@ -57,11 +57,10 @@
 #include "smart_alarm_face.h"
 
 #ifdef PHASE_ENGINE_ENABLED
-// Phase 3B: Playlist controller integration
-// Placeholder - will wire to face dispatch in PR 4
-// For now, just verify playlist compiles and links
+// Phase Engine core, homebase, and playlist controller
 #include "playlist.h"
 #include "phase_engine.h"
+#include "homebase.h"
 #endif
 
 #ifndef MOVEMENT_TERTIARY_FACE_INDEX
@@ -552,153 +551,170 @@ static void _movement_handle_top_of_minute(void) {
     was_in_sleep_window = now_in_sleep_window;
 
 #ifdef PHASE_ENGINE_ENABLED
-    // PR #66: Sample lux every minute (lightweight)
-    sensors_sample_lux(&movement_state.sensors);
-    
-    // Phase 3: Update metrics engine every 15 minutes
-    movement_state.metric_tick_count++;
-    
-    // Phase 4E: Track hourly boundaries for telemetry accumulation
-    static uint8_t last_telemetry_hour = 255;  // Initialize to invalid hour
-    bool is_hourly_tick = (last_telemetry_hour != date_time.unit.hour);
-    if (is_hourly_tick) {
-        last_telemetry_hour = date_time.unit.hour;
-    }
-    
-    if (movement_state.metric_tick_count >= 15) {
-        movement_state.metric_tick_count = 0;
-        
-        // PR #65 + #66: Full sensor update (motion + lux + temperature)
-        sensors_update(&movement_state.sensors);
-        
-        // Gather current sensor readings
-        uint8_t hour = date_time.unit.hour;
-        uint8_t minute = date_time.unit.minute;
-        uint16_t day_of_year = date_time.unit.day;  // Simplified; actual day_of_year calculation needed
-        
-        // Get sensor readings for phase engine
-        uint16_t activity_level = movement_state.cumulative_activity;
-        int16_t temp_c10 = (int16_t)sensors_get_temperature_c10(&movement_state.sensors);
-        uint16_t light_lux = sensors_get_lux(&movement_state.sensors);
-        
-        // Compute phase score from real sensor data (Phase 4E/4F integration)
-        uint16_t phase_score = phase_compute(&movement_state.phase,
-                                             hour,
-                                             day_of_year,
-                                             activity_level,
-                                             temp_c10,
-                                             light_lux);
-        
-        // Update metrics engine (sensors passed directly for cleaner API)
-        metrics_update(&movement_state.metrics,
-                      &movement_state.sensors,
-                      hour, minute, day_of_year,
-                      (uint8_t)phase_score,
-                      movement_state.cumulative_activity,
-                      &global_circadian_data,
-                      NULL,  // homebase - requires Phase 2 homebase integration
-                      movement_state.has_lis2dw);
-        
-        // Update playlist controller
-        metrics_snapshot_t snapshot;
-        metrics_get(&movement_state.metrics, &snapshot);
-        
-        // Get previous zone before update
-        phase_zone_t prev_zone = playlist_get_zone(&movement_state.playlist);
-        
-        // Phase 4F: Get active hours configuration for sleep mode enforcement
-        movement_active_hours_t active_hours = movement_get_active_hours();
-        
-        // Clamp to valid range before division (96 quarter-hours = 24 hours)
-        uint8_t start_qh = active_hours.bit.start_quarter_hours;
-        uint8_t end_qh = active_hours.bit.end_quarter_hours;
-        
-        if (start_qh > 95) start_qh = 95;
-        if (end_qh > 95) end_qh = 95;
-        
-        uint8_t active_start = start_qh / 4;  // Convert to hours
-        uint8_t active_end = end_qh / 4;      // Convert to hours
-        
-        // Get recent movement for all-nighter detection
-        uint16_t movement_this_minute = sensors_get_hourly_movement_count(&movement_state.sensors);
-        
-        // Update playlist (simplified - sleep mode logic removed from Phase 4F)
-        playlist_update(&movement_state.playlist, phase_score, &snapshot);
-        
-        // Phase 4B: If playlist mode is active and zone changed, switch to zone face
-        if (movement_state.playlist_mode_active) {
-            phase_zone_t new_zone = playlist_get_zone(&movement_state.playlist);
-            
-            // Only switch faces on zone changes (debounced by playlist hysteresis)
-            if (new_zone != prev_zone) {
-                uint8_t zone_face_idx = _movement_get_zone_face_index(new_zone);
-                movement_move_to_face(zone_face_idx);
-            }
+    // Honor runtime Phase Engine ON/OFF toggle from Settings face (BKUP[3])
+    if (movement_get_reserved().bit.phase_engine_enabled) {
+        // Phase 3: Update metrics engine every 15 minutes
+        movement_state.metric_tick_count++;
+
+        // Phase 4E: Latch hourly boundaries across minutes so the 15-minute
+        // update block never misses an hourly or midnight rollover.
+        static uint8_t last_telemetry_hour = 255;  // Initialize to invalid hour
+        static bool hourly_tick_pending = false;
+        if (last_telemetry_hour != date_time.unit.hour) {
+            last_telemetry_hour = date_time.unit.hour;
+            hourly_tick_pending = true;
         }
-        
-        // Phase 4D: Detect anomalies and trigger chimes if needed
-        phase_detect_anomalies(&movement_state.phase,
-                              snapshot.sd,
-                              snapshot.em,
-                              snapshot.energy,
-                              snapshot.comfort,
-                              hour,
-                              active_hours.bit.enabled,
-                              active_start,
-                              active_end);
-        
-        // Phase 4E: Accumulate telemetry every hour
-        if (is_hourly_tick) {
-            // Get current zone
-            phase_zone_t current_zone = playlist_get_zone(&movement_state.playlist);
-            
-            // Get hourly sensor data
-            uint8_t light_minutes = sensors_get_hourly_light_minutes(&movement_state.sensors);
-            uint8_t motion_interrupts = sensors_get_hourly_movement_count(&movement_state.sensors);
-            
-            // Get battery voltage (in millivolts)
-            uint16_t battery_mv = watch_get_vcc_voltage();
-            
-            // Get previous hour's metrics for confidence calculation
-            // For simplicity, use a static buffer to track last hour's values
-            static metrics_snapshot_t prev_snapshot = {0};
-            static bool prev_snapshot_valid = false;
-            static phase_zone_t prev_zone_hourly = 0;
-            
-            // Calculate dominant metric based on deviation from neutral
-            dominant_metric_t dominant = (dominant_metric_t)metrics_get_dominant(&snapshot, current_zone);
-            
-            // Check if any anomaly fired this hour
-            bool anomaly_fired = (movement_state.phase.anomaly_flags != ANOMALY_NONE);
-            
-            // Accumulate telemetry
-            if (prev_snapshot_valid) {
-                sleep_data_accumulate_telemetry(&movement_state.sleep_telemetry,
-                                               hour,
-                                               current_zone,
-                                               prev_zone_hourly,
-                                               dominant,
-                                               anomaly_fired,
-                                               light_minutes,
-                                               motion_interrupts,
-                                               battery_mv,
-                                               snapshot.sd, prev_snapshot.sd,
-                                               snapshot.em, prev_snapshot.em,
-                                               snapshot.energy, prev_snapshot.energy,
-                                               snapshot.comfort, prev_snapshot.comfort);
+
+        if (movement_state.metric_tick_count < 15) {
+            // PR #66: Sample lux every minute (skip on 15th min; sensors_update samples it)
+            sensors_sample_lux((struct sensor_state_t *)&movement_state.sensors);
+        } else {
+            movement_state.metric_tick_count = 0;
+
+            // PR #65 + #66: Full sensor update (motion + lux + temperature)
+            sensors_update((struct sensor_state_t *)&movement_state.sensors);
+
+            // Accumulate daily activity from filtered motion intensity (saturating uint16_t)
+            uint16_t motion_delta = sensors_get_motion_intensity((const struct sensor_state_t *)&movement_state.sensors) / 100;
+            uint32_t next_activity = (uint32_t)movement_state.cumulative_activity + motion_delta;
+            movement_state.cumulative_activity = (next_activity > UINT16_MAX) ? UINT16_MAX : (uint16_t)next_activity;
+
+            // Gather current sensor readings with true day-of-year (1-366)
+            uint8_t hour = date_time.unit.hour;
+            uint8_t minute = date_time.unit.minute;
+            uint16_t day_of_year = watch_utility_days_since_new_year(
+                date_time.unit.year + WATCH_RTC_REFERENCE_YEAR,
+                date_time.unit.month,
+                date_time.unit.day
+            );
+            if (day_of_year < 1) day_of_year = 1;
+            if (day_of_year > 366) day_of_year = 366;
+
+            // phase_compute expects activity_level in [0..1000]; metrics_update takes full [0..65535]
+            uint16_t activity_level = (movement_state.cumulative_activity > 1000)
+                                    ? 1000
+                                    : movement_state.cumulative_activity;
+            int16_t temp_c10 = (int16_t)sensors_get_temperature_c10((const struct sensor_state_t *)&movement_state.sensors);
+            uint16_t light_lux = sensors_get_lux((const struct sensor_state_t *)&movement_state.sensors);
+            const homebase_entry_t *homebase = homebase_get_entry(day_of_year);
+
+            // Compute phase score from real sensor data (Phase 4E/4F integration)
+            uint16_t phase_score = phase_compute((phase_state_t *)&movement_state.phase,
+                                                 hour,
+                                                 day_of_year,
+                                                 activity_level,
+                                                 temp_c10,
+                                                 light_lux);
+
+            // Update metrics engine with real homebase entry
+            metrics_update((metrics_engine_t *)&movement_state.metrics,
+                          (const struct sensor_state_t *)&movement_state.sensors,
+                          hour, minute, day_of_year,
+                          (uint8_t)phase_score,
+                          movement_state.cumulative_activity,
+                          &global_circadian_data,
+                          homebase,
+                          movement_state.has_lis2dw);
+
+            // Update playlist controller
+            metrics_snapshot_t snapshot;
+            metrics_get((const metrics_engine_t *)&movement_state.metrics, &snapshot);
+
+            // Get previous zone before update
+            phase_zone_t prev_zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
+
+            // Phase 4F: Get active hours configuration for sleep mode enforcement
+            movement_active_hours_t active_hours = movement_get_active_hours();
+
+            // Clamp to valid range before division (96 quarter-hours = 24 hours)
+            uint8_t start_qh = active_hours.bit.start_quarter_hours;
+            uint8_t end_qh = active_hours.bit.end_quarter_hours;
+
+            if (start_qh > 95) start_qh = 95;
+            if (end_qh > 95) end_qh = 95;
+
+            uint8_t active_start = start_qh / 4;  // Convert to hours
+            uint8_t active_end = end_qh / 4;      // Convert to hours
+
+            // Update playlist
+            playlist_update((playlist_state_t *)&movement_state.playlist, phase_score, &snapshot);
+
+            // Phase 4B: If playlist mode is active and zone changed, switch to zone face
+            if (movement_state.playlist_mode_active) {
+                phase_zone_t new_zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
+
+                // Only switch faces on zone changes (debounced by playlist hysteresis)
+                if (new_zone != prev_zone) {
+                    uint8_t zone_face_idx = _movement_get_zone_face_index(new_zone);
+                    movement_move_to_face(zone_face_idx);
+                }
             }
-            
-            // Save current snapshot for next hour
-            prev_snapshot = snapshot;
-            prev_snapshot_valid = true;
-            prev_zone_hourly = current_zone;
-            
-            // Reset hourly sensor counters
-            sensors_reset_hourly_counters(&movement_state.sensors);
-            
-            // Reset midnight telemetry at hour 0
-            if (hour == 0) {
-                sleep_data_reset_daily_telemetry(&movement_state.sleep_telemetry);
+
+            // Phase 4D: Detect anomalies and trigger chimes if needed
+            phase_detect_anomalies((phase_state_t *)&movement_state.phase,
+                                  snapshot.sd,
+                                  snapshot.em,
+                                  snapshot.energy,
+                                  snapshot.comfort,
+                                  hour,
+                                  active_hours.bit.enabled,
+                                  active_start,
+                                  active_end);
+
+            // Phase 4E: Accumulate telemetry once per hour (latched across 15-min boundary)
+            if (hourly_tick_pending) {
+                hourly_tick_pending = false;
+
+                // Get current zone
+                phase_zone_t current_zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
+
+                // Get hourly sensor data
+                uint8_t light_minutes = sensors_get_hourly_light_minutes((const struct sensor_state_t *)&movement_state.sensors);
+                uint8_t motion_interrupts = sensors_get_hourly_movement_count((const struct sensor_state_t *)&movement_state.sensors);
+
+                // Get battery voltage (in millivolts)
+                uint16_t battery_mv = watch_get_vcc_voltage();
+
+                static metrics_snapshot_t prev_snapshot = {0};
+                static bool prev_snapshot_valid = false;
+                static phase_zone_t prev_zone_hourly = 0;
+
+                // Calculate dominant metric based on deviation from neutral
+                dominant_metric_t dominant = (dominant_metric_t)metrics_get_dominant(&snapshot, current_zone);
+
+                // Check if any anomaly fired this hour
+                bool anomaly_fired = (movement_state.phase.anomaly_flags != ANOMALY_NONE);
+
+                // Accumulate telemetry
+                if (prev_snapshot_valid) {
+                    sleep_data_accumulate_telemetry((sleep_telemetry_state_t *)&movement_state.sleep_telemetry,
+                                                   hour,
+                                                   current_zone,
+                                                   prev_zone_hourly,
+                                                   dominant,
+                                                   anomaly_fired,
+                                                   light_minutes,
+                                                   motion_interrupts,
+                                                   battery_mv,
+                                                   snapshot.sd, prev_snapshot.sd,
+                                                   snapshot.em, prev_snapshot.em,
+                                                   snapshot.energy, prev_snapshot.energy,
+                                                   snapshot.comfort, prev_snapshot.comfort);
+                }
+
+                // Save current snapshot for next hour
+                prev_snapshot = snapshot;
+                prev_snapshot_valid = true;
+                prev_zone_hourly = current_zone;
+
+                // Reset hourly sensor counters
+                sensors_reset_hourly_counters((struct sensor_state_t *)&movement_state.sensors);
+
+                // Reset daily accumulators at midnight (hour 0)
+                if (hour == 0) {
+                    movement_state.cumulative_activity = 0;
+                    sleep_data_reset_daily_telemetry((sleep_telemetry_state_t *)&movement_state.sleep_telemetry);
+                }
             }
         }
     }
@@ -909,10 +925,9 @@ bool movement_default_loop_handler(movement_event_t event) {
  * @return Face index (2-5)
  */
 static uint8_t _movement_get_zone_face_index(phase_zone_t zone) {
-    // Map zones to face indices: emergence→2, active→3, momentum→4, descent→5
-    // Zone enum: EMERGENCE=0, MOMENTUM=1, ACTIVE=2, DESCENT=3
-    const uint8_t zone_to_face[4] = {2, 4, 3, 5};  // [EMERGENCE, MOMENTUM, ACTIVE, DESCENT]
-    return zone_to_face[zone];
+    // Matches movement_config.h order: emergence=2, momentum=3, active=4, descent=5
+    const uint8_t zone_to_face[4] = {2, 3, 4, 5};  // [EMERGENCE, MOMENTUM, ACTIVE, DESCENT]
+    return (zone < 4) ? zone_to_face[zone] : 2;
 }
 #endif
 
@@ -933,9 +948,11 @@ void movement_move_to_next_face(void) {
     uint8_t next_idx = (movement_state.current_face_idx + 1) % face_max;
     
 #ifdef PHASE_ENGINE_ENABLED
-    // Skip tertiary zone faces (2-5) during normal MODE cycling
-    // UNLESS we're in playlist mode (then allow cycling through zones)
-    if (!movement_state.playlist_mode_active && next_idx >= 2 && next_idx <= 5) {
+    // If already in tertiary zone faces (2-5), cycle 2 -> 3 -> 4 -> 5 -> 2
+    // (long-press MODE returns to face 0). Otherwise skip 2-5 during primary MODE rotation.
+    if (movement_state.current_face_idx >= 2 && movement_state.current_face_idx <= 5) {
+        next_idx = (movement_state.current_face_idx == 5) ? 2 : (uint8_t)(movement_state.current_face_idx + 1);
+    } else if (!movement_state.playlist_mode_active && next_idx >= 2 && next_idx <= 5) {
         next_idx = 6;  // Jump past zone faces to timer
     }
 #endif
@@ -1352,15 +1369,21 @@ void movement_set_active_hours(movement_active_hours_t settings) {
     watch_store_backup_data(settings.reg, 2);
 }
 
+#define MOVEMENT_RESERVED_INIT_MAGIC 0x5045u  // "PE" sentinel in upper bits so PE=0 != uninitialized 0
+
 movement_reserved_t movement_get_reserved(void) {
     movement_reserved_t settings;
     settings.reg = watch_get_backup_data(3);
     
-    // Check if backup register is uninitialized (all zeros or all ones)
-    // Initialize with defaults
-    if (settings.reg == 0 || settings.reg == 0xFFFFFFFF) {
-        settings.bit.phase_engine_enabled = true;  // Default: Phase Engine ON
-        settings.bit.reserved = 0;
+    // Check if backup register is uninitialized (all zeros, all ones, or missing sentinel)
+    if (settings.reg == 0 || settings.reg == 0xFFFFFFFF ||
+        (settings.reg >> 16) != MOVEMENT_RESERVED_INIT_MAGIC) {
+        // Preserve legacy value if bit 0 was already set before sentinel existed
+        bool was_enabled = (settings.reg == 0 || settings.reg == 0xFFFFFFFF)
+                         ? true
+                         : (bool)(settings.reg & 1u);
+        settings.reg = ((uint32_t)MOVEMENT_RESERVED_INIT_MAGIC << 16);
+        settings.bit.phase_engine_enabled = was_enabled;
         movement_set_reserved(settings);
     }
     
@@ -1368,6 +1391,7 @@ movement_reserved_t movement_get_reserved(void) {
 }
 
 void movement_set_reserved(movement_reserved_t settings) {
+    settings.reg = (settings.reg & 0x0000FFFFu) | ((uint32_t)MOVEMENT_RESERVED_INIT_MAGIC << 16);
     watch_store_backup_data(settings.reg, 3);
 }
 

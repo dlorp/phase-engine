@@ -24,6 +24,7 @@ extern volatile movement_state_t movement_state;
 
 #ifdef PHASE_ENGINE_ENABLED
 #include "../../lib/phase/phase_engine.h"
+#include "../../lib/phase/playlist.h"
 #include "../../lib/metrics/metrics.h"
 #include "../../lib/phase/sleep_data.h"
 #endif
@@ -143,30 +144,23 @@ static uint16_t _export_phase_data(uint8_t *buffer, uint16_t max_size) {
     export->version = 0x01;
     export->sample_count = 0;
     
-    // Get phase state (from movement.c global or BKUP registers)
-    // TODO: Access phase_state_t and metrics history
-    // For now, export current snapshot repeated (dogfooding MVP)
-    
-    // Get current hour (unused in MVP but reserved for future hourly buffering)
-    // rtc_date_time_t now = watch_rtc_get_date_time();
-    // uint8_t current_hour = now.unit.hour;
-    
-    // Get current metrics
+    // Read real current metrics, playlist zone, and 24-hour phase history ring buffer
     metrics_snapshot_t metrics;
-    metrics_get(NULL, &metrics);
-    
-    // Get current phase/zone (TODO: access playlist state)
-    uint8_t current_zone = 0;  // Default to Emergence
-    uint8_t phase_score = 50;  // Default mid-range
-    
-    // Fill hourly samples (for MVP, just current state)
-    // TODO: In production, read from 24-hour circular buffer
+    metrics_get((const metrics_engine_t *)&movement_state.metrics, &metrics);
+
+    uint8_t current_zone = (uint8_t)playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
+    uint8_t head = movement_state.phase.history_index % 24;
+    uint8_t last_hour = movement_state.phase.last_hour;
+
     for (uint8_t i = 0; i < 24; i++) {
-        export->samples[i].hour = i;
+        // Order samples oldest (head) to newest ((head + 23) % 24)
+        uint8_t hist_idx = (uint8_t)((head + i) % 24);
+        uint8_t sample_hour = (uint8_t)((last_hour + 24 - (23 - i)) % 24);
+        export->samples[i].hour = sample_hour;
         export->samples[i].zone = current_zone;
         export->samples[i].reserved = 0;
-        export->samples[i].phase_score = phase_score;
-        export->samples[i].sd = (uint8_t)(metrics.sd + 60);  // Offset -60..+120 → 0..180
+        export->samples[i].phase_score = movement_state.phase.phase_history[hist_idx];
+        export->samples[i].sd = (uint8_t)(metrics.sd + 60);  // Offset -60..+120 -> 0..180
         export->samples[i].em = metrics.em;
         export->samples[i].wk = metrics.wk;
         export->samples[i].comfort = metrics.comfort;

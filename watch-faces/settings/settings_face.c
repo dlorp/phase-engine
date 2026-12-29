@@ -408,10 +408,10 @@ void settings_face_setup(uint8_t watch_face_index, void ** context_ptr) {
         settings_state_t *state = (settings_state_t *)*context_ptr;
         int8_t current_setting = 0;
 
-        state->num_settings = 10; // baseline: 7 original + 3 active hours settings
-        state->settings_screens[current_setting].display = phase_engine_setting_display;
-        state->settings_screens[current_setting].advance = phase_engine_setting_advance;
-        current_setting++;
+        state->num_settings = 10; // baseline: 6 original + 3 active hours + 1 phase engine
+#ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
+        state->num_settings++;
+#endif
 #ifdef BUILD_GIT_HASH
         state->num_settings++;
 #endif

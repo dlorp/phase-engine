@@ -312,3 +312,26 @@ void watch_set_led_yellow(void) {
 void watch_set_led_off(void) {
     watch_set_led_color_rgb(0, 0, 0);
 }
+
+#ifdef SMOOTH_LED_FADE
+static watch_cb_t _sim_led_fade_cb = NULL;
+static long _sim_led_fade_interval_id = 0;
+
+static void _sim_cb_led_fade(void *userData) {
+    (void)userData;
+    if (_sim_led_fade_cb) {
+        _sim_led_fade_cb();
+    }
+}
+
+void watch_register_led_fade_callback(watch_cb_t callback) {
+    if (_sim_led_fade_interval_id) {
+        emscripten_clear_interval(_sim_led_fade_interval_id);
+        _sim_led_fade_interval_id = 0;
+    }
+    _sim_led_fade_cb = callback;
+    if (callback) {
+        _sim_led_fade_interval_id = emscripten_set_interval(_sim_cb_led_fade, 1000.0 / 64.0, NULL);
+    }
+}
+#endif

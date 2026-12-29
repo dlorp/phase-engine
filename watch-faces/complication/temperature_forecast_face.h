@@ -49,10 +49,10 @@ typedef struct {
     bool show_daylight;      // false = temp, true = daylight
 } temperature_forecast_state_t;
 
-void temperature_forecast_face_setup(movement_settings_t *settings, uint8_t watch_face_index, void ** context_ptr);
-void temperature_forecast_face_activate(movement_settings_t *settings, void *context);
-bool temperature_forecast_face_loop(movement_event_t event, movement_settings_t *settings, void *context);
-void temperature_forecast_face_resign(movement_settings_t *settings, void *context);
+void temperature_forecast_face_setup(uint8_t watch_face_index, void ** context_ptr);
+void temperature_forecast_face_activate(void *context);
+bool temperature_forecast_face_loop(movement_event_t event, void *context);
+void temperature_forecast_face_resign(void *context);
 
 #define temperature_forecast_face ((const watch_face_t){ \
     temperature_forecast_face_setup, \

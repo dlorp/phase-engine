@@ -35,7 +35,7 @@
 
 static const char DAY_ABBR[7][3] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
 
-static void display_forecast(temperature_forecast_state_t *state, movement_settings_t *settings);
+static void display_forecast(temperature_forecast_state_t *state);
 
 // Get weekday index (0=Sunday, 6=Saturday) using Zeller's congruence
 static uint8_t get_weekday_idx(watch_date_time_t date_time) {
@@ -47,8 +47,7 @@ static uint8_t get_weekday_idx(watch_date_time_t date_time) {
     return (date_time.unit.day + 13 * (date_time.unit.month + 1) / 5 + date_time.unit.year + date_time.unit.year / 4 + 525 - 2) % 7;
 }
 
-void temperature_forecast_face_setup(movement_settings_t *settings, uint8_t watch_face_index, void ** context_ptr) {
-    (void) settings;
+void temperature_forecast_face_setup(uint8_t watch_face_index, void ** context_ptr) {
     (void) watch_face_index;
     if (*context_ptr == NULL) {
         *context_ptr = malloc(sizeof(temperature_forecast_state_t));
@@ -56,28 +55,27 @@ void temperature_forecast_face_setup(movement_settings_t *settings, uint8_t watc
     }
 }
 
-void temperature_forecast_face_activate(movement_settings_t *settings, void *context) {
-    (void) settings;
+void temperature_forecast_face_activate(void *context) {
     temperature_forecast_state_t *state = (temperature_forecast_state_t *)context;
-    display_forecast(state, settings);
+    display_forecast(state);
 }
 
-bool temperature_forecast_face_loop(movement_event_t event, movement_settings_t *settings, void *context) {
+bool temperature_forecast_face_loop(movement_event_t event, void *context) {
     temperature_forecast_state_t *state = (temperature_forecast_state_t *)context;
 
     switch (event.event_type) {
-        case EVENT_MODE_BUTTON_UP:
-            // Cycle through days: 0 → 1 → 2 → ... → 6 → 0
-            state->current_day = (state->current_day + 1) % 7;
-            display_forecast(state, settings);
-            break;
         case EVENT_ALARM_BUTTON_UP:
-            // Toggle between temperature and daylight
+            // Cycle through days: 0 -> 1 -> ... -> 6 -> 0
+            state->current_day = (state->current_day + 1) % 7;
+            display_forecast(state);
+            break;
+        case EVENT_ALARM_LONG_PRESS:
+            // Toggle between temperature and daylight hours
             state->show_daylight = !state->show_daylight;
-            display_forecast(state, settings);
+            display_forecast(state);
             break;
         case EVENT_ACTIVATE:
-            display_forecast(state, settings);
+            display_forecast(state);
             break;
         case EVENT_TIMEOUT:
             // Don't timeout
@@ -89,13 +87,11 @@ bool temperature_forecast_face_loop(movement_event_t event, movement_settings_t 
     return true;
 }
 
-void temperature_forecast_face_resign(movement_settings_t *settings, void *context) {
-    (void) settings;
+void temperature_forecast_face_resign(void *context) {
     (void) context;
 }
 
-static void display_forecast(temperature_forecast_state_t *state, movement_settings_t *settings) {
-    (void) settings;
+static void display_forecast(temperature_forecast_state_t *state) {
     char buf[11];
 
 #ifdef PHASE_ENGINE_ENABLED

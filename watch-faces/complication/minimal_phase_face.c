@@ -6,7 +6,9 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 #include "minimal_phase_face.h"
+#include "watch_utility.h"
 
 #ifdef PHASE_ENGINE_ENABLED
 #include "../../lib/phase/phase_engine.h"
@@ -17,9 +19,15 @@ static void _minimal_phase_face_update_display(minimal_phase_state_t *state) {
     memset(buf, 0, sizeof(buf));
     
 #ifdef PHASE_ENGINE_ENABLED
-    watch_date_time now = watch_rtc_get_date_time();
+    watch_date_time_t now = watch_rtc_get_date_time();
     uint8_t hour = now.unit.hour;
-    uint16_t day_of_year = movement_get_day_of_year(now);
+    uint16_t day_of_year = watch_utility_days_since_new_year(
+        now.unit.year + WATCH_RTC_REFERENCE_YEAR,
+        now.unit.month,
+        now.unit.day
+    );
+    if (day_of_year < 1) day_of_year = 1;
+    if (day_of_year > 366) day_of_year = 366;
     
     // Get sensor inputs - use defaults if sensors unavailable
     // TODO: Integrate with actual sensors when available
@@ -75,11 +83,10 @@ static void _minimal_phase_face_update_display(minimal_phase_state_t *state) {
     sprintf(buf, "PH  --    ");
 #endif
     
-    watch_display_string(buf, 0);
+    watch_display_text(WATCH_POSITION_FULL, buf);
 }
 
-void minimal_phase_face_setup(movement_settings_t *settings, uint8_t watch_face_index, void **context_ptr) {
-    (void) settings;
+void minimal_phase_face_setup(uint8_t watch_face_index, void **context_ptr) {
     (void) watch_face_index;
     
     if (*context_ptr == NULL) {
@@ -95,8 +102,7 @@ void minimal_phase_face_setup(movement_settings_t *settings, uint8_t watch_face_
     }
 }
 
-void minimal_phase_face_activate(movement_settings_t *settings, void *context) {
-    (void) settings;
+void minimal_phase_face_activate(void *context) {
     minimal_phase_state_t *state = (minimal_phase_state_t *)context;
     
     // Force display update on activation
@@ -104,8 +110,7 @@ void minimal_phase_face_activate(movement_settings_t *settings, void *context) {
     _minimal_phase_face_update_display(state);
 }
 
-bool minimal_phase_face_loop(movement_event_t event, movement_settings_t *settings, void *context) {
-    (void) settings;
+bool minimal_phase_face_loop(movement_event_t event, void *context) {
     minimal_phase_state_t *state = (minimal_phase_state_t *)context;
     
     switch (event.event_type) {
@@ -115,7 +120,7 @@ bool minimal_phase_face_loop(movement_event_t event, movement_settings_t *settin
             
         case EVENT_TICK:
         {
-            watch_date_time now = watch_rtc_get_date_time();
+            watch_date_time_t now = watch_rtc_get_date_time();
             
             // Update display once per minute
             if (now.unit.minute != state->last_minute) {
@@ -147,14 +152,13 @@ bool minimal_phase_face_loop(movement_event_t event, movement_settings_t *settin
             break;
             
         default:
-            return movement_default_loop_handler(event, settings);
+            return movement_default_loop_handler(event);
     }
     
     return true;
 }
 
-void minimal_phase_face_resign(movement_settings_t *settings, void *context) {
-    (void) settings;
+void minimal_phase_face_resign(void *context) {
     (void) context;
     // Nothing to clean up
 }
