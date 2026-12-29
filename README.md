@@ -5,11 +5,11 @@
 [![Platform](https://img.shields.io/badge/platform-Sensor%20Watch-lightgrey)](https://www.sensorwatch.net/)
 [![Upstream](https://img.shields.io/badge/fork-second--movement-blue)](https://github.com/joeycastillo/second-movement)
 
-A fork of [Second Movement](https://github.com/joeycastillo/second-movement) — the community firmware for [Sensor Watch](https://github.com/joeycastillo/Sensor-Watch) — with an integrated **Phase Engine**: a circadian rhythm tracking and optimization system.
+A fork of [Second Movement](https://github.com/joeycastillo/second-movement) (the community firmware for [Sensor Watch](https://github.com/joeycastillo/Sensor-Watch)) with an integrated **Phase Engine**: a circadian rhythm tracking and optimization system for the Casio F-91W classic LCD.
 
 ## What is Phase Engine?
 
-Phase Engine turns your Sensor Watch into a **circadian awareness tool**: it tracks your daily rhythm through four natural phases and shows your current phase and a daily alignment score.
+Phase Engine turns your Sensor Watch into a **circadian awareness tool**: it tracks your daily rhythm through four natural phases and surfaces your current phase, zone words, and daily alignment score.
 
 ### The Four Phases
 
@@ -17,13 +17,13 @@ Phase Engine turns your Sensor Watch into a **circadian awareness tool**: it tra
 - Morning transition and mental clarity
 - Best for: Planning, creative thinking, learning
 
-**Active** (Peak Performance)  
-- Maximum energy and focus
-- Best for: Physical activity, complex tasks, meetings
-
 **Momentum** (Sustained Output)
 - Consistent productivity phase
 - Best for: Execution, collaboration, routine work
+
+**Active** (Peak Performance)
+- Maximum energy and focus
+- Best for: Physical activity, complex tasks, meetings
 
 **Descent** (Recovery)
 - Wind-down and restoration
@@ -31,50 +31,44 @@ Phase Engine turns your Sensor Watch into a **circadian awareness tool**: it tra
 
 ### Key Features
 
-**Core Phase Engine:**
-- Real-time circadian phase tracking
-- Adaptive zone boundaries based on your location and season
-- Daily circadian score (0-100 alignment metric)
-- Sleep quality tracking and calibration
-- Smart alarm with phase-aware wake timing
+**Core Phase Engine (`lib/phase/` + `lib/metrics/`):**
+- Real-time circadian phase tracking with adaptive zone boundaries driven by your location and season
+- Five integer-computed daily metrics (Sleep Debt, Emotional, Wake Momentum, Energy, Comfort) and a weighted zone playlist controller
+- Adaptive EMA sensor filtering (`lib/phase/rls_filter.c`) for ambient light and motion, plus compiled DSP building blocks (`pid_tuner.c`, `int_fft.c`, `rls_filter.c`, `psg_tones.c`)
+- Daily circadian score (0-100 alignment metric) and 7-night sleep tracking
+- Runtime Phase Engine ON/OFF toggle in Settings (stored in RTC BKUP[3], no reflash required)
+- Optional smooth quadratic LED afterglow fade (`SMOOTH_LED_FADE=1`, MR-G inspired 312 ms fade-in / 500 ms fade-out)
 
-**Watch Faces:**
-- **Zone Faces** - Dedicated face for each phase with contextual info
-- **Temperature Forecast** - 7-day forecast with daylight hours toggle
-- **Phase Display** - Minimal current phase indicator
-- **Circadian Score** - Daily alignment tracking
+**Shipped Watch Faces:**
+- **Primary**: Wyoscan, Clock, Timer, Fast Stopwatch, Advanced Alarm, Sleep Tracker, Circadian Score, Oracle (2-word daily reading), World Clock, Moon Phase, Sunrise/Sunset
+- **Tertiary (long-press ALARM from face 0)**: Four dedicated Phase Zone faces (Emergence, Momentum, Active, Descent) with 7-segment-safe zone words and live metrics
+- **Secondary (long-press MODE from face 0)**: Comms (FESK acoustic TX + optical RX), LIS2DW Monitor, Light Sensor (Pro), Battery Voltage, Settings
+- **Optional (selectable in Web Builder)**: Temperature Forecast (7-day / homebase seasonal fallback with daylight hours toggle), Smart Alarm, Sleep Score, Zone Display, Minimal Phase
 
-**Builder Enhancements:**
-- Phase Engine toggle in firmware builder
-- Persona-based templates (Astronaut, Athlete, Developer, etc.)
-- Homebase configuration with city presets
-- Config validation (Phase Engine requires location data)
-
-**Quick Settings:**
-- Runtime Phase Engine ON/OFF toggle (no reflash needed)
-- Located in settings face menu
+**Web Firmware Builder & Companion App:**
+- Browser-based custom firmware builder with board/display selector, 10 persona templates, three-tier face ordering, Phase Engine zone thresholds, smooth LED fade toggle, 23 custom buzzer tunes, and live Homebase coordinate/timezone validation
+- Unified Comms companion PWA for optical time-sync (16 bps) and 4-FSK acoustic telemetry decoding
 
 ### How It Works
 
-1. **Homebase Configuration**: Your location (lat/lon/elevation) + timezone
-2. **Temperature Data**: Historical climate data for accurate circadian modeling
-3. **Seasonal Adaptation**: Zones shift with daylight hours (no hardcoded times)
-4. **Personal Calibration**: Sleep tracking refines phase boundaries over time
+1. **Homebase Configuration**: Your location (lat/lon/elevation) and standard timezone generate a 365-day seasonal table (`lib/phase/homebase_table.h`)
+2. **Climate & Daylight Data**: Historical climate normals and expected daylight duration adapt zone baselines across the year
+3. **Sensor Sampling**: Motion (LIS2DW12 on Pro), ambient light (phototransistor on Pro), and temperature (thermistor on Green / LIS2DW12 die fallback on Pro) feed the 15-minute Phase Engine update loop
+4. **Personal Calibration**: Sleep tracking and optional paired Bangle.js 2 logging refine boundaries over time
 
-All calculations use **integer-only math** (no floating-point) and fit within the watch's 256KB flash / 32KB RAM constraints.
+Phase Engine core calculations (`lib/phase/` and `lib/metrics/`) use **integer-only math** and fit comfortably within the SAM L22's 256 KB flash / 32 KB RAM budget (~15.1 KB flash and ~1.8 KB RAM overhead when `PHASE_ENGINE_ENABLED=1`).
 
 ## Differences from Upstream
 
 This fork adds:
-- Complete Phase Engine system (`lib/phase/`)
-- 4 zone watch faces (emergence, active, momentum, descent)
-- Temperature forecast face with daylight hours
-- Smart alarm with circadian awareness
-- Builder templates and validation
-- Homebase generation tools with city presets
-- Quick settings Phase Engine toggle
+- Phase Engine core, metrics engine, zone playlist, and DSP library (`lib/phase/`, `lib/metrics/`)
+- Three-tier navigation (Primary, Secondary, and Tertiary zone faces)
+- Zone faces, Oracle, Circadian Score, Sleep Tracker, Smart Alarm, Temperature Forecast, and Unified Comms (FESK TX + optical RX)
+- Optional `SMOOTH_LED_FADE=1` backlight fade and 23 custom signal/alarm tunes
+- Web Firmware Builder (`builder/`), Unified Comms PWA (`companion-app/`), and Bangle.js 2 calibration logger (`tools/`)
+- Homebase generation CLI (`utils/generate_homebase.py`) with city presets
 
-**Base:** Sensor Watch firmware (upstream compatible)
+**Base:** [joeycastillo/second-movement](https://github.com/joeycastillo/second-movement) (upstream compatible; Phase Engine is opt-in via `PHASE_ENGINE_ENABLED=1`).
 
 ## Quick Start
 
@@ -92,101 +86,113 @@ python3 utils/generate_homebase.py --lat 61.2181 --lon -149.9003
 
 **Web Builder:** https://dlorp.github.io/phase-engine/builder/
 
-**Unified Comms** (companion app, for the Comms Face — optical time-sync and audio/FSK sleep-data transfer): https://dlorp.github.io/phase-engine/companion-app/
+**Unified Comms** (companion app for the Comms Face: optical time-sync and audio/FSK telemetry): https://dlorp.github.io/phase-engine/companion-app/
 
-Or build locally:
+Or build locally with ARM GCC (use `sensorwatch_pro` for accel + light sensor + RGB LED, or `sensorwatch_green` for thermistor):
 ```bash
-make BOARD=sensorwatch_blue DISPLAY=classic PHASE_ENGINE_ENABLED=1
+make BOARD=sensorwatch_pro DISPLAY=classic PHASE_ENGINE_ENABLED=1
+# Optional smooth LED afterglow:
+make BOARD=sensorwatch_pro DISPLAY=classic PHASE_ENGINE_ENABLED=1 SMOOTH_LED_FADE=1
 ```
+
+Omit `PHASE_ENGINE_ENABLED=1` for a standard upstream-compatible build.
 
 ### 3. Flash to Watch
 
-Follow standard Sensor Watch flashing process.
+Double-tap the reset button on the Sensor Watch board to mount `WATCHBOOT`, then copy `build/firmware.uf2` onto the drive.
 
 ### 4. Configure Phase Engine
 
-- Navigate to **settings face**
-- Toggle **Phase Engine: ON**
-- Set your wake time for initial calibration
+- Long-press **MODE** from face 0 to enter Secondary faces, then step to **Settings**
+- Press **LIGHT** to reach **PE engine** and press **ALARM** to toggle `Y` / `n`
+- Configure **Active Hours** (`AH`) for your normal waking window
+- Long-press **ALARM** from face 0 to enter the Tertiary zone faces
+
+## Building the Simulator & Running Tests
+
+### WebAssembly Emulator (Emscripten)
+
+```bash
+# If using emsdk:
+source ~/emsdk/emsdk_env.sh
+emmake make clean
+emmake make BOARD=sensorwatch_pro DISPLAY=classic PHASE_ENGINE_ENABLED=1 SMOOTH_LED_FADE=1
+python3 -m http.server 8765 --directory build-sim
+# Open http://127.0.0.1:8765/firmware.html
+```
+
+### Host Unit Tests
+
+```bash
+bash tests/test_pid_tuner.sh
+bash tests/test_rls_filter.sh
+bash tests/test_integer_fft.sh
+```
 
 ## Documentation
 
-- **Architecture:** `docs/PHASE_ENGINE_DATA_ARCHITECTURE.md`
+- **Phase Engine Library:** `lib/phase/README.md`
+- **Data Architecture:** `docs/PHASE_ENGINE_DATA_ARCHITECTURE.md`
+- **DSP Modules:** `docs/PHASE_ENGINE_RLS_AEMA_FILTER.md`, `docs/PHASE_ENGINE_PID_AUTOTUNER.md`, `docs/PHASE_ENGINE_INTEGER_FFT.md`
 - **Homebase Generation:** `utils/README_HOMEBASE.md`
 - **Flash Size Audit:** `docs/archive/root_cleanup_2026-09-13/FLASH_SIZE_AUDIT.md`
-- **Web Builder guide:** `builder/README.md`
-- **Unified Comms guide:** `companion-app/README.md`
-
-## Building
-
-Requires [emscripten](https://emscripten.org/) for simulator builds:
-
-```bash
-source ~/emsdk/emsdk_env.sh
-make clean
-emmake make BOARD=sensorwatch_blue DISPLAY=classic PHASE_ENGINE_ENABLED=1
-```
-
-Phase Engine can be disabled at compile time by omitting `PHASE_ENGINE_ENABLED=1`.
-
-## Credits
-
-- **Original Firmware:** [Joey Castillo - Sensor Watch](https://github.com/joeycastillo/Sensor-Watch)
-- **Phase Engine Design & Implementation:** dlorp
-- **Builder Framework:** Sensor Watch community
-- **Climate Data:** [Open-Meteo API](https://open-meteo.com/)
-
-## License
-
-Same as upstream Sensor Watch - MIT License.
+- **Web Builder Guide:** `builder/README.md`
+- **Unified Comms Guide:** `companion-app/README.md`
 
 ## Bangle.js 2 Calibration Logger
 
 A companion app for the [Bangle.js 2](https://www.espruino.com/Bangle.js2) smartwatch that logs multi-sensor data to CSV for Phase Engine calibration.
 
-**Sensors:** Accelerometer (12.5Hz), heart rate (VC31B PPG), barometer/temperature (BMP280/SPL06), GPS (AT6558), magnetometer/compass
+**Sensors:** Accelerometer (12.5 Hz), heart rate (VC31B PPG), barometer/temperature (BMP280/SPL06), GPS (AT6558), magnetometer/compass.
 
 **CSV columns (21):** `ts, accel_x/y/z/mag/diff, hrm_bpm/confidence/raw/filt/ppg_raw/ppg_offset, mag_x/y/z/heading, temp_c, pressure_hpa, gps_lat/lon/fix`
 
 ### Upload
 
 1. Open [Espruino Web IDE](https://www.espruino.com/ide/) in Chrome
-2. Connect via Web Bluetooth → Storage tab → upload `tools/phasecalib.app.js`
-3. Paste `tools/phasecalib-setup.js` into the left REPL panel, press Enter
-4. Long-press button → launcher → "PhaseCal"
+2. Connect via Web Bluetooth, open the Storage tab, and upload `tools/phasecalib.app.js`
+3. Paste `tools/phasecalib-setup.js` into the left REPL panel and press Enter
+4. Long-press button to open launcher and start "PhaseCal"
 
 ### Paired Calibration
 
-Wear both watches (Sensor Watch F91W + Bangle.js 2) on the same wrist. The F91W computes Phase Engine scores locally; the Bangle logs raw sensor data. Download the CSV via Web IDE Storage tab and cross-reference against F91W phase scores.
+Wear both watches (Sensor Watch F-91W + Bangle.js 2) on the same wrist. The F-91W computes Phase Engine scores locally while the Bangle logs raw sensor CSV data. Download the CSV via the Web IDE Storage tab to cross-reference against F-91W scores.
 
-### Display
+### Display & Settings
 
-5-zone layout on the Bangle's 176×176 3-bit RGB LCD:
-- **Status bar** — elapsed time, sample counter, recording dot
-- **Primary reading** — HRM bpm or accel magnitude, confidence bar
-- **Sensor grid** — TEMP, PRESS, ACCEL, GPS with current values
-- **Waveform** — accelerometer sparkline via built-in graph module
-- **Min/max tracking** — session extremes shown during recording and on completion
-
-### Settings
+5-zone layout on the Bangle's 176x176 3-bit RGB LCD:
+- **Status bar**: elapsed time, sample counter, recording dot
+- **Primary reading**: HRM bpm or accel magnitude, confidence bar
+- **Sensor grid**: TEMP, PRESS, ACCEL, GPS live values
+- **Waveform**: accelerometer sparkline via built-in graph module
+- **Min/max tracking**: session extremes shown during recording and on completion
 
 Configurable via `phasecalib.json` on the watch:
-- `sampleInterval` — CSV write interval (default 30s)
-- `gpsInterval` — GPS fix interval (default 300s)
-- `recordingDuration` — max session length (default 7 days)
-- `brightness` / `lcdTimeout` — power management
-- `wakeOnSample` — relight screen on each write
-
-### Files
+- `sampleInterval`: CSV write interval (default 30s)
+- `gpsInterval`: GPS fix interval (default 300s)
+- `recordingDuration`: max session length (default 7 days)
+- `brightness` / `lcdTimeout`: power management
+- `wakeOnSample`: relight screen on each write
 
 | File | Purpose |
-|------|---------|
+| --- | --- |
 | `tools/phasecalib.app.js` | Main app (v3.10) |
 | `tools/phasecalib-setup.js` | Launcher registration + icon |
 | `tools/phasecalib.default.json` | Default settings |
 | `tools/bangle_calib_logger.js` | Archived v1 |
-| `tools/bangle_calib_logger_v2.js` | Archived v2 (grayscale bug) |
+| `tools/bangle_calib_logger_v2.js` | Archived v2 |
+
+## Credits
+
+- **Original Firmware:** [Joey Castillo - Second Movement](https://github.com/joeycastillo/second-movement) / [Sensor Watch](https://github.com/joeycastillo/Sensor-Watch)
+- **Phase Engine Design & Implementation:** dlorp
+- **Builder Framework:** Sensor Watch community
+- **Climate Data:** [Open-Meteo API](https://open-meteo.com/)
+
+## License
+
+MIT License (see `LICENSE.md`), same as upstream Sensor Watch.
 
 ---
 
-**Note:** This is a personal fork with experimental circadian tracking features. For the official Sensor Watch firmware, see the [upstream repository](https://github.com/joeycastillo/Sensor-Watch).
+**Note:** This is a personal fork with experimental circadian tracking features. For the official firmware, see [joeycastillo/second-movement](https://github.com/joeycastillo/second-movement).
