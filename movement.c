@@ -57,15 +57,35 @@
 #include "smart_alarm_face.h"
 
 #ifdef PHASE_ENGINE_ENABLED
-// Phase Engine core, homebase, playlist controller, and PSG zone chimes
+// Phase Engine core, homebase, forecast, playlist controller, and PSG zone chimes
 #include "playlist.h"
 #include "phase_engine.h"
 #include "homebase.h"
+#include "forecast_table.h"
 #include "psg_tones.h"
 #endif
 
 #ifndef MOVEMENT_TERTIARY_FACE_INDEX
 #define MOVEMENT_TERTIARY_FACE_INDEX 0
+#endif
+
+#ifndef MOVEMENT_CLOCK_FACE_INDEX
+#define MOVEMENT_CLOCK_FACE_INDEX 1
+#endif
+
+#ifdef PHASE_ENGINE_ENABLED
+#ifndef PHASE_ZONE_FACE_EMERGENCE_INDEX
+#define PHASE_ZONE_FACE_EMERGENCE_INDEX ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 0) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 0) : 0xFF)
+#endif
+#ifndef PHASE_ZONE_FACE_MOMENTUM_INDEX
+#define PHASE_ZONE_FACE_MOMENTUM_INDEX ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 1) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 1) : 0xFF)
+#endif
+#ifndef PHASE_ZONE_FACE_ACTIVE_INDEX
+#define PHASE_ZONE_FACE_ACTIVE_INDEX ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 2) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 2) : 0xFF)
+#endif
+#ifndef PHASE_ZONE_FACE_DESCENT_INDEX
+#define PHASE_ZONE_FACE_DESCENT_INDEX ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 3) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 3) : 0xFF)
+#endif
 #endif
 
 #if __EMSCRIPTEN__
@@ -616,7 +636,9 @@ static void _movement_handle_top_of_minute(void) {
                                     : movement_state.cumulative_activity;
             int16_t temp_c10 = (int16_t)sensors_get_temperature_c10((const struct sensor_state_t *)&movement_state.sensors);
             uint16_t light_lux = sensors_get_lux((const struct sensor_state_t *)&movement_state.sensors);
-            const homebase_entry_t *homebase = homebase_get_entry(day_of_year);
+            homebase_entry_t effective_homebase;
+            homebase_get_effective_entry(day_of_year, &effective_homebase);
+            const homebase_entry_t *homebase = &effective_homebase;
 
             // Compute phase score from real sensor data (Phase 4E/4F integration)
             uint16_t phase_score = phase_compute((phase_state_t *)&movement_state.phase,
@@ -804,7 +826,8 @@ static void _movement_resolve_backlight_rgb(uint8_t *out_r, uint8_t *out_g, uint
     uint8_t b = movement_state.settings.bit.led_blue_color | (movement_state.settings.bit.led_blue_color << 4);
 
 #ifdef PHASE_ENGINE_ENABLED
-    if (movement_get_reserved().bit.phase_engine_enabled) {
+    if (movement_get_reserved().bit.phase_engine_enabled &&
+        movement_is_circadian_spectral_led_enabled()) {
         phase_zone_t zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
         bool night = is_sleep_window();
 
@@ -955,36 +978,35 @@ bool movement_default_loop_handler(movement_event_t event) {
             }
 #endif
             if (MOVEMENT_SECONDARY_FACE_INDEX && movement_state.current_face_idx == 0) {
-                // From face 0 → enter secondary
+                // From face 0 -> enter secondary
                 movement_move_to_face(MOVEMENT_SECONDARY_FACE_INDEX);
-            } else if (movement_state.current_face_idx >= MOVEMENT_TERTIARY_FACE_INDEX) {
-                // From tertiary → return to face 0
-                movement_move_to_face(0);
-            } else if (movement_state.current_face_idx >= MOVEMENT_SECONDARY_FACE_INDEX) {
-                // From secondary → return to face 0
-                movement_move_to_face(0);
             } else {
-                // From primary → return to face 0
+                // From any other face (primary, secondary, tertiary) -> return to face 0
                 movement_move_to_face(0);
             }
             break;
-#ifdef PHASE_ENGINE_ENABLED
         case EVENT_ALARM_LONG_PRESS:
-            // Long-press ALARM from face 0 → tertiary navigation (zone faces)
+        case EVENT_ALARM_REALLY_LONG_PRESS:
+            // Long-press ALARM from face 0 -> generic tertiary navigation (available on all builds)
+            // Also handles REALLY_LONG_PRESS for face-0 clocks (e.g. clock_face) that bind LONG_UP to chime.
             if (MOVEMENT_TERTIARY_FACE_INDEX && movement_state.current_face_idx == 0) {
                 movement_move_to_face(MOVEMENT_TERTIARY_FACE_INDEX);
                 break;
             }
-            // Phase 4B: Long-press ALARM from clock → enter phase playlist mode
-            if (movement_state.current_face_idx == 1) {  // Clock face (index 1)
+#ifdef PHASE_ENGINE_ENABLED
+            // Phase 4B: Long-press ALARM from clock face -> enter phase playlist mode
+            if (movement_state.current_face_idx == MOVEMENT_CLOCK_FACE_INDEX &&
+                MOVEMENT_TERTIARY_FACE_INDEX > 0) {
                 movement_state.playlist_mode_active = true;
-                
+
                 // Jump to zone face for current zone
                 phase_zone_t zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
                 uint8_t zone_face_idx = _movement_get_zone_face_index(zone);
                 movement_move_to_face(zone_face_idx);
             }
+#endif
             break;
+#ifdef PHASE_ENGINE_ENABLED
         case EVENT_ALARM_BUTTON_UP:
             // Phase 4B: If in playlist mode, short-press ALARM cycles through zone metrics
             if (movement_state.playlist_mode_active) {
@@ -1004,51 +1026,59 @@ bool movement_default_loop_handler(movement_event_t event) {
 #ifdef PHASE_ENGINE_ENABLED
 /**
  * Get the watch face index for the current zone.
- * Maps zones to their corresponding zone face indices.
- * 
- * Zone faces are positioned at indices 2-5 (after wyoscan and clock):
- * - Index 2: emergence_face (ZONE_EMERGENCE)
- * - Index 3: active_face (ZONE_ACTIVE)
- * - Index 4: momentum_face (ZONE_MOMENTUM)
- * - Index 5: descent_face (ZONE_DESCENT)
- * 
- * @param zone Current zone (0-3)
- * @return Face index (2-5)
+ * Uses generated PHASE_ZONE_FACE_*_INDEX macros (contiguous Tertiary layout by default)
+ * with bounds-safe fallback if a custom build omits one or more zone faces.
  */
 static uint8_t _movement_get_zone_face_index(phase_zone_t zone) {
-    // Matches movement_config.h order: emergence=2, momentum=3, active=4, descent=5
-    const uint8_t zone_to_face[4] = {2, 3, 4, 5};  // [EMERGENCE, MOMENTUM, ACTIVE, DESCENT]
-    return (zone < 4) ? zone_to_face[zone] : 2;
+    const uint8_t zone_to_face[4] = {
+        PHASE_ZONE_FACE_EMERGENCE_INDEX,
+        PHASE_ZONE_FACE_MOMENTUM_INDEX,
+        PHASE_ZONE_FACE_ACTIVE_INDEX,
+        PHASE_ZONE_FACE_DESCENT_INDEX,
+    };
+    if (zone < 4 && zone_to_face[zone] < MOVEMENT_NUM_FACES) {
+        return zone_to_face[zone];
+    }
+    for (uint8_t i = 0; i < 4; i++) {
+        if (zone_to_face[i] < MOVEMENT_NUM_FACES) {
+            return zone_to_face[i];
+        }
+    }
+    if (MOVEMENT_TERTIARY_FACE_INDEX > 0 && MOVEMENT_TERTIARY_FACE_INDEX < MOVEMENT_NUM_FACES) {
+        return MOVEMENT_TERTIARY_FACE_INDEX;
+    }
+    return 0;
 }
 #endif
 
 
 void movement_move_to_face(uint8_t watch_face_index) {
+    if (watch_face_index >= MOVEMENT_NUM_FACES) {
+        watch_face_index = 0;
+    }
     movement_state.watch_face_changed = true;
     movement_state.next_face_idx = watch_face_index;
 }
 
 void movement_move_to_next_face(void) {
-    uint16_t face_max;
-    if (MOVEMENT_SECONDARY_FACE_INDEX) {
-        face_max = (movement_state.current_face_idx < (int16_t)MOVEMENT_SECONDARY_FACE_INDEX) ? MOVEMENT_SECONDARY_FACE_INDEX : MOVEMENT_NUM_FACES;
-    } else {
-        face_max = MOVEMENT_NUM_FACES;
-    }
-    
-    uint8_t next_idx = (movement_state.current_face_idx + 1) % face_max;
-    
-#ifdef PHASE_ENGINE_ENABLED
-    // If already in tertiary zone faces (2-5), cycle 2 -> 3 -> 4 -> 5 -> 2
-    // (long-press MODE returns to face 0). Otherwise skip 2-5 during primary MODE rotation.
-    if (movement_state.current_face_idx >= 2 && movement_state.current_face_idx <= 5) {
-        next_idx = (movement_state.current_face_idx == 5) ? 2 : (uint8_t)(movement_state.current_face_idx + 1);
-    } else if (!movement_state.playlist_mode_active && next_idx >= 2 && next_idx <= 5) {
-        next_idx = 6;  // Jump past zone faces to timer
-    }
-#endif
+    uint8_t cur = (uint8_t)movement_state.current_face_idx;
+    uint8_t sec = MOVEMENT_SECONDARY_FACE_INDEX;
+    uint8_t ter = MOVEMENT_TERTIARY_FACE_INDEX;
+    uint8_t num = (uint8_t)MOVEMENT_NUM_FACES;
 
-    
+    // Determine exact [start, end) tier span regardless of whether sec < ter or ter < sec
+    uint8_t tier_start = 0;
+    uint8_t tier_end = num;
+    if (sec > 0 && sec < num) {
+        if (cur >= sec && sec >= tier_start) tier_start = sec;
+        if (sec > cur && sec < tier_end) tier_end = sec;
+    }
+    if (ter > 0 && ter < num) {
+        if (cur >= ter && ter >= tier_start) tier_start = ter;
+        if (ter > cur && ter < tier_end) tier_end = ter;
+    }
+
+    uint8_t next_idx = (uint8_t)((cur + 1 < tier_end) ? (cur + 1) : tier_start);
     movement_move_to_face(next_idx);
 }
 
@@ -1151,6 +1181,11 @@ void movement_play_alarm_beeps(uint8_t rounds, watch_buzzer_note_t alarm_note) {
 }
 
 void movement_play_sequence(int8_t *note_sequence, movement_buzzer_priority_t priority) {
+    // Global quiet mute silences non-alarm signals/chimes while keeping safety alarms audible.
+    if (priority == BUZZER_PRIORITY_SIGNAL && movement_is_quiet_muted()) {
+        return;
+    }
+
     // Priority is used to ensure that lower priority sequences don't cancel higher priority ones
     // Priotity order: alarm(2) > signal(1) > note(0)
     if (priority < movement_volatile_state.pending_sequence_priority) {
@@ -1197,7 +1232,11 @@ int32_t movement_get_timezone_index(void) {
 }
 
 void movement_set_timezone_index(uint8_t value) {
+    if (value >= NUM_ZONE_NAMES) {
+        return;
+    }
     movement_state.settings.bit.time_zone = value;
+    _movement_update_dst_offset_cache();
 }
 
 watch_date_time_t movement_get_utc_date_time(void) {
@@ -1213,14 +1252,17 @@ watch_date_time_t movement_get_date_time_in_zone(uint8_t zone_index) {
 watch_date_time_t movement_get_local_date_time(void) {
     static struct {
         unix_timestamp_t timestamp;
+        int32_t offset;
         rtc_date_time_t datetime;
-    } cached_date_time = {.datetime.reg=0, .timestamp=0};
+    } cached_date_time = {.datetime.reg = 0, .timestamp = 0, .offset = INT32_MIN};
 
     unix_timestamp_t timestamp = watch_rtc_get_unix_time();
+    int32_t offset = movement_get_current_timezone_offset();
 
-    if (timestamp != cached_date_time.timestamp) {
+    if (timestamp != cached_date_time.timestamp || offset != cached_date_time.offset) {
         cached_date_time.timestamp = timestamp;
-        cached_date_time.datetime = watch_utility_date_time_from_unix_time(timestamp, movement_get_current_timezone_offset());
+        cached_date_time.offset = offset;
+        cached_date_time.datetime = watch_utility_date_time_from_unix_time(timestamp, offset);
     }
 
     return cached_date_time.datetime;
@@ -1460,30 +1502,440 @@ void movement_set_active_hours(movement_active_hours_t settings) {
     watch_store_backup_data(settings.reg, 2);
 }
 
-#define MOVEMENT_RESERVED_INIT_MAGIC 0x5045u  // "PE" sentinel in upper bits so PE=0 != uninitialized 0
+#define MOVEMENT_RESERVED_LEGACY_MAGIC 0x5045u  // Legacy "PE" sentinel (bit 0 only)
+#define MOVEMENT_RESERVED_INIT_MAGIC   0x5046u  // Extended "PF" sentinel (bits 0..2 valid)
 
 movement_reserved_t movement_get_reserved(void) {
     movement_reserved_t settings;
     settings.reg = watch_get_backup_data(3);
-    
-    // Check if backup register is uninitialized (all zeros, all ones, or missing sentinel)
+
+    uint16_t magic = (uint16_t)(settings.reg >> 16);
     if (settings.reg == 0 || settings.reg == 0xFFFFFFFF ||
-        (settings.reg >> 16) != MOVEMENT_RESERVED_INIT_MAGIC) {
-        // Preserve legacy value if bit 0 was already set before sentinel existed
-        bool was_enabled = (settings.reg == 0 || settings.reg == 0xFFFFFFFF)
-                         ? true
-                         : (bool)(settings.reg & 1u);
+        (magic != MOVEMENT_RESERVED_INIT_MAGIC && magic != MOVEMENT_RESERVED_LEGACY_MAGIC)) {
         settings.reg = ((uint32_t)MOVEMENT_RESERVED_INIT_MAGIC << 16);
-        settings.bit.phase_engine_enabled = was_enabled;
+        settings.bit.phase_engine_enabled = MOVEMENT_DEFAULT_PHASE_ENGINE_BOOT;
+        settings.bit.circadian_spectral_led = MOVEMENT_DEFAULT_CIRCADIAN_SPECTRAL_LED;
+        settings.bit.quiet_mute = MOVEMENT_DEFAULT_QUIET_MUTE;
+        movement_set_reserved(settings);
+    } else if (magic == MOVEMENT_RESERVED_LEGACY_MAGIC) {
+        // Migrate legacy BKUP[3]: preserve bit 0, seed new bits 1..2 from defaults
+        bool pe_enabled = (bool)(settings.reg & 1u);
+        settings.reg = ((uint32_t)MOVEMENT_RESERVED_INIT_MAGIC << 16);
+        settings.bit.phase_engine_enabled = pe_enabled;
+        settings.bit.circadian_spectral_led = MOVEMENT_DEFAULT_CIRCADIAN_SPECTRAL_LED;
+        settings.bit.quiet_mute = MOVEMENT_DEFAULT_QUIET_MUTE;
         movement_set_reserved(settings);
     }
-    
+
     return settings;
 }
 
 void movement_set_reserved(movement_reserved_t settings) {
     settings.reg = (settings.reg & 0x0000FFFFu) | ((uint32_t)MOVEMENT_RESERVED_INIT_MAGIC << 16);
     watch_store_backup_data(settings.reg, 3);
+}
+
+bool movement_is_circadian_spectral_led_enabled(void) {
+    return movement_get_reserved().bit.circadian_spectral_led;
+}
+
+void movement_set_circadian_spectral_led_enabled(bool enabled) {
+    movement_reserved_t res = movement_get_reserved();
+    res.bit.circadian_spectral_led = enabled;
+    movement_set_reserved(res);
+}
+
+bool movement_is_quiet_muted(void) {
+    return movement_get_reserved().bit.quiet_mute;
+}
+
+void movement_set_quiet_muted(bool muted) {
+    movement_reserved_t res = movement_get_reserved();
+    res.bit.quiet_mute = muted;
+    movement_set_reserved(res);
+}
+
+// --- Unified Runtime Environment Config (env_cfg.bin + BKUP[0..3] mirror) ---
+
+static movement_env_config_t _env_cfg;
+static bool _env_cfg_loaded = false;
+
+static uint8_t _env_cfg_crc8(const uint8_t *data, size_t len) {
+    uint8_t crc = 0;
+    for (size_t i = 0; i < len; i++) {
+        crc ^= data[i];
+        for (uint8_t j = 0; j < 8; j++) {
+            crc = (crc & 0x01u) ? (uint8_t)((crc >> 1) ^ 0x8Cu) : (uint8_t)(crc >> 1);
+        }
+    }
+    return crc;
+}
+
+static bool _env_cfg_is_valid(const movement_env_config_t *cfg) {
+    if (cfg->magic != MOVEMENT_ENV_CONFIG_MAGIC || cfg->version != MOVEMENT_ENV_CONFIG_VERSION) {
+        return false;
+    }
+    if (cfg->timezone_index >= NUM_ZONE_NAMES) return false;
+    if (cfg->latitude < -9000 || cfg->latitude > 9000) return false;
+    if (cfg->longitude < -18000 || cfg->longitude > 18000) return false;
+    if (cfg->mag_declination_deg10 < -1800 || cfg->mag_declination_deg10 > 1800) return false;
+    if (cfg->lunitidal_min > 745 || cfg->tide_range_dm > 250) return false;
+    if (cfg->active_start_qh > 95 || cfg->active_end_qh > 95) return false;
+    uint8_t calc = _env_cfg_crc8((const uint8_t *)cfg, sizeof(movement_env_config_t) - 1);
+    return (calc == cfg->crc8);
+}
+
+static void _env_cfg_persist_file(void) {
+    _env_cfg.magic = MOVEMENT_ENV_CONFIG_MAGIC;
+    _env_cfg.version = MOVEMENT_ENV_CONFIG_VERSION;
+    _env_cfg.tide_station[3] = '\0';
+    _env_cfg.crc8 = _env_cfg_crc8((const uint8_t *)&_env_cfg, sizeof(movement_env_config_t) - 1);
+
+    movement_env_config_t existing = {0};
+    if (!filesystem_file_exists("env_cfg.bin") ||
+        !filesystem_read_file("env_cfg.bin", (char *)&existing, sizeof(movement_env_config_t)) ||
+        memcmp(&existing, &_env_cfg, sizeof(movement_env_config_t)) != 0) {
+        filesystem_write_file("env_cfg.bin", (char *)&_env_cfg, sizeof(movement_env_config_t));
+    }
+}
+
+static void _env_cfg_sync_from_live_state(movement_env_config_t *cfg) {
+    cfg->timezone_index = movement_state.settings.bit.time_zone;
+    movement_active_hours_t ah = movement_get_active_hours();
+    cfg->active_start_qh = ah.bit.start_quarter_hours;
+    cfg->active_end_qh = ah.bit.end_quarter_hours;
+    movement_reserved_t res = movement_get_reserved();
+
+    uint8_t flags = 0;
+    if (ah.bit.enabled) flags |= MOVEMENT_ENV_FLAG_ACTIVE_ENABLED;
+    if (movement_state.settings.bit.clock_mode_24h) flags |= MOVEMENT_ENV_FLAG_CLOCK_24H;
+    if (movement_state.settings.bit.use_imperial_units) flags |= MOVEMENT_ENV_FLAG_IMPERIAL;
+    if (res.bit.circadian_spectral_led) flags |= MOVEMENT_ENV_FLAG_SPECTRAL_LED;
+    if (res.bit.phase_engine_enabled) flags |= MOVEMENT_ENV_FLAG_PHASE_ENGINE;
+    if (res.bit.quiet_mute) flags |= MOVEMENT_ENV_FLAG_QUIET_MUTE;
+    if (movement_state.settings.bit.button_should_sound) flags |= MOVEMENT_ENV_FLAG_BUTTON_SOUND;
+    cfg->flags = flags;
+}
+
+static void _env_cfg_init_or_load(void) {
+    movement_env_config_t loaded = {0};
+    if (filesystem_file_exists("env_cfg.bin") &&
+        filesystem_read_file("env_cfg.bin", (char *)&loaded, sizeof(movement_env_config_t)) &&
+        _env_cfg_is_valid(&loaded)) {
+        _env_cfg = loaded;
+        _env_cfg_loaded = true;
+        // Restore mirrored BKUP[1..3] registers if cleared across cold reset / battery swap
+        movement_location_t loc;
+        loc.bit.latitude = _env_cfg.latitude;
+        loc.bit.longitude = _env_cfg.longitude;
+        if (loc.reg != 0 && watch_get_backup_data(1) == 0) {
+            watch_store_backup_data(loc.reg, 1);
+        }
+        uint32_t bkup2 = watch_get_backup_data(2);
+        if (bkup2 == 0 || bkup2 == 0xFFFFFFFFu) {
+            movement_active_hours_t ah = {0};
+            ah.bit.start_quarter_hours = _env_cfg.active_start_qh;
+            ah.bit.end_quarter_hours = _env_cfg.active_end_qh;
+            ah.bit.enabled = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_ACTIVE_ENABLED);
+            movement_set_active_hours(ah);
+        }
+        uint32_t bkup3 = watch_get_backup_data(3);
+        if ((uint16_t)(bkup3 >> 16) != MOVEMENT_RESERVED_INIT_MAGIC) {
+            movement_reserved_t res = {0};
+            res.bit.phase_engine_enabled = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_PHASE_ENGINE);
+            res.bit.circadian_spectral_led = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_SPECTRAL_LED);
+            res.bit.quiet_mute = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_QUIET_MUTE);
+            movement_set_reserved(res);
+        }
+        return;
+    }
+
+    // Seed from build-time defaults, legacy location.u32 / BKUP[1], or compiled homebase
+    memset(&_env_cfg, 0, sizeof(_env_cfg));
+    _env_cfg.magic = MOVEMENT_ENV_CONFIG_MAGIC;
+    _env_cfg.version = MOVEMENT_ENV_CONFIG_VERSION;
+    _env_cfg.mag_declination_deg10 = MOVEMENT_DEFAULT_DECLINATION_DEG10;
+    _env_cfg.lunitidal_min = MOVEMENT_DEFAULT_LUNITIDAL_MIN;
+    _env_cfg.tide_range_dm = MOVEMENT_DEFAULT_TIDE_RANGE_DM;
+    strncpy(_env_cfg.tide_station, MOVEMENT_DEFAULT_TIDE_STATION, 3);
+    _env_cfg.tide_station[3] = '\0';
+
+    movement_location_t loc = {0};
+    loc.reg = watch_get_backup_data(1);
+    if (loc.reg == 0 && filesystem_file_exists("location.u32")) {
+        filesystem_read_file("location.u32", (char *)&loc.reg, sizeof(movement_location_t));
+    }
+    if (loc.reg == 0 && (MOVEMENT_DEFAULT_LATITUDE != 0 || MOVEMENT_DEFAULT_LONGITUDE != 0)) {
+        loc.bit.latitude = MOVEMENT_DEFAULT_LATITUDE;
+        loc.bit.longitude = MOVEMENT_DEFAULT_LONGITUDE;
+    }
+#ifdef PHASE_ENGINE_ENABLED
+    if (loc.reg == 0 && (homebase_metadata.latitude_e6 != 0 || homebase_metadata.longitude_e6 != 0)) {
+        loc.bit.latitude = (int16_t)(homebase_metadata.latitude_e6 / 10000);
+        loc.bit.longitude = (int16_t)(homebase_metadata.longitude_e6 / 10000);
+    }
+#endif
+    int16_t lat_v = (int16_t)loc.bit.latitude;
+    int16_t lon_v = (int16_t)loc.bit.longitude;
+    if (lat_v >= -9000 && lat_v <= 9000 &&
+        lon_v >= -18000 && lon_v <= 18000) {
+        _env_cfg.latitude = lat_v;
+        _env_cfg.longitude = lon_v;
+        if (loc.reg != 0) {
+            watch_store_backup_data(loc.reg, 1);
+        }
+    }
+
+    _env_cfg_sync_from_live_state(&_env_cfg);
+    _env_cfg_loaded = true;
+    _env_cfg_persist_file();
+}
+
+movement_location_t movement_get_location(void) {
+    if (!_env_cfg_loaded) {
+        _env_cfg_init_or_load();
+    }
+    movement_location_t loc = {0};
+    loc.bit.latitude = _env_cfg.latitude;
+    loc.bit.longitude = _env_cfg.longitude;
+    if (loc.reg == 0) {
+        loc.reg = watch_get_backup_data(1);
+    }
+    return loc;
+}
+
+void movement_set_location(movement_location_t location) {
+    if (!_env_cfg_loaded) {
+        _env_cfg_init_or_load();
+    }
+    int16_t lat_v = (int16_t)location.bit.latitude;
+    int16_t lon_v = (int16_t)location.bit.longitude;
+    if (lat_v < -9000 || lat_v > 9000 ||
+        lon_v < -18000 || lon_v > 18000) {
+        return;
+    }
+    _env_cfg.latitude = lat_v;
+    _env_cfg.longitude = lon_v;
+    watch_store_backup_data(location.reg, 1);
+
+    // Keep legacy location.u32 in sync for any upstream/third-party face
+    movement_location_t maybe_loc = {0};
+    if (!filesystem_file_exists("location.u32") ||
+        !filesystem_read_file("location.u32", (char *)&maybe_loc.reg, sizeof(movement_location_t)) ||
+        maybe_loc.reg != location.reg) {
+        filesystem_write_file("location.u32", (char *)&location.reg, sizeof(movement_location_t));
+    }
+
+    _env_cfg_sync_from_live_state(&_env_cfg);
+    _env_cfg_persist_file();
+}
+
+void movement_get_env_config(movement_env_config_t *out) {
+    if (out == NULL) return;
+    if (!_env_cfg_loaded) {
+        _env_cfg_init_or_load();
+    }
+    _env_cfg_sync_from_live_state(&_env_cfg);
+    *out = _env_cfg;
+}
+
+bool movement_set_env_config(const movement_env_config_t *cfg) {
+    if (cfg == NULL) return false;
+    if (cfg->timezone_index >= NUM_ZONE_NAMES) return false;
+    if (cfg->latitude < -9000 || cfg->latitude > 9000) return false;
+    if (cfg->longitude < -18000 || cfg->longitude > 18000) return false;
+    if (cfg->mag_declination_deg10 < -1800 || cfg->mag_declination_deg10 > 1800) return false;
+    if (cfg->lunitidal_min > 745 || cfg->tide_range_dm > 250) return false;
+    if (cfg->active_start_qh > 95 || cfg->active_end_qh > 95) return false;
+
+    _env_cfg = *cfg;
+    _env_cfg.tide_station[3] = '\0';
+    _env_cfg_loaded = true;
+
+    movement_set_timezone_index(_env_cfg.timezone_index);
+    movement_state.settings.bit.clock_mode_24h = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_CLOCK_24H);
+    movement_state.settings.bit.use_imperial_units = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_IMPERIAL);
+    movement_state.settings.bit.button_should_sound = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_BUTTON_SOUND);
+    movement_store_settings();
+
+    movement_active_hours_t ah = movement_get_active_hours();
+    ah.bit.start_quarter_hours = _env_cfg.active_start_qh;
+    ah.bit.end_quarter_hours = _env_cfg.active_end_qh;
+    ah.bit.enabled = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_ACTIVE_ENABLED);
+    movement_set_active_hours(ah);
+
+    movement_reserved_t res = movement_get_reserved();
+    res.bit.phase_engine_enabled = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_PHASE_ENGINE);
+    res.bit.circadian_spectral_led = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_SPECTRAL_LED);
+    res.bit.quiet_mute = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_QUIET_MUTE);
+    movement_set_reserved(res);
+
+    movement_location_t loc;
+    loc.bit.latitude = _env_cfg.latitude;
+    loc.bit.longitude = _env_cfg.longitude;
+    movement_set_location(loc);
+    return true;
+}
+
+uint8_t movement_find_timezone_index_for_offset_min(int16_t offset_min) {
+    uint8_t best_idx = UTZ_UTC;
+    int32_t best_diff = INT32_MAX;
+    int32_t target_sec = (int32_t)offset_min * 60;
+
+    for (uint8_t i = 0; i < NUM_ZONE_NAMES; i++) {
+        int32_t z_sec = movement_get_current_timezone_offset_for_zone(i);
+        int32_t diff = z_sec - target_sec;
+        if (diff < 0) diff = -diff;
+        if (diff < best_diff) {
+            best_diff = diff;
+            best_idx = i;
+            if (diff == 0) break;
+        }
+    }
+    return best_idx;
+}
+
+bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len) {
+    if (buf == NULL || len < 2) {
+        return false;
+    }
+
+    movement_env_config_t next_cfg;
+    movement_get_env_config(&next_cfg);
+
+    bool env_dirty = false;
+    bool applied_any = false;
+    uint32_t pending_utc = 0;
+    bool has_pending_utc = false;
+#ifdef PHASE_ENGINE_ENABLED
+    homebase_entry_t pending_fc[7];
+    bool has_pending_fc = false;
+#endif
+
+    // Pass 1: validate entire TLV stream atomically before mutating state
+    uint8_t pos = 0;
+    while (pos < len) {
+        if ((uint8_t)(len - pos) < 2) return false;
+        uint8_t tag = buf[pos++];
+        uint8_t vlen = buf[pos++];
+        if (vlen > (uint8_t)(len - pos)) return false;
+        const uint8_t *val = &buf[pos];
+        pos = (uint8_t)(pos + vlen);
+
+        switch (tag) {
+            case MOVEMENT_CFG_TLV_TIME_UTC: {
+                if (vlen != 5) return false;
+                uint32_t ts = ((uint32_t)val[0] << 0) |
+                              ((uint32_t)val[1] << 8) |
+                              ((uint32_t)val[2] << 16) |
+                              ((uint32_t)val[3] << 24);
+                uint8_t utz_idx = val[4];
+                if (ts != 0 && (ts < 1577836800UL || ts > 4133980799UL)) return false;
+                if (utz_idx != 0xFFu && utz_idx >= NUM_ZONE_NAMES) return false;
+                if (ts != 0) {
+                    pending_utc = ts;
+                    has_pending_utc = true;
+                }
+                if (utz_idx != 0xFFu) {
+                    next_cfg.timezone_index = utz_idx;
+                    env_dirty = true;
+                }
+                applied_any = true;
+                break;
+            }
+            case MOVEMENT_CFG_TLV_LOCATION: {
+                if (vlen != 6) return false;
+                int16_t lat = (int16_t)((uint16_t)val[0] | ((uint16_t)val[1] << 8));
+                int16_t lon = (int16_t)((uint16_t)val[2] | ((uint16_t)val[3] << 8));
+                int16_t dec = (int16_t)((uint16_t)val[4] | ((uint16_t)val[5] << 8));
+                if (lat < -9000 || lat > 9000 || lon < -18000 || lon > 18000 || dec < -1800 || dec > 1800) {
+                    return false;
+                }
+                next_cfg.latitude = lat;
+                next_cfg.longitude = lon;
+                next_cfg.mag_declination_deg10 = dec;
+                env_dirty = true;
+                applied_any = true;
+                break;
+            }
+            case MOVEMENT_CFG_TLV_ACTIVE_HOURS: {
+                if (vlen != 3) return false;
+                if (val[0] > 95 || val[1] > 95 || val[2] > 1) return false;
+                next_cfg.active_start_qh = val[0];
+                next_cfg.active_end_qh = val[1];
+                if (val[2]) next_cfg.flags |= MOVEMENT_ENV_FLAG_ACTIVE_ENABLED;
+                else next_cfg.flags &= (uint8_t)~MOVEMENT_ENV_FLAG_ACTIVE_ENABLED;
+                env_dirty = true;
+                applied_any = true;
+                break;
+            }
+            case MOVEMENT_CFG_TLV_TIDE_PORT: {
+                if (vlen != 7) return false;
+                uint16_t lti = (uint16_t)val[0] | ((uint16_t)val[1] << 8);
+                uint16_t rng = (uint16_t)val[2] | ((uint16_t)val[3] << 8);
+                if (lti > 745 || rng > 250) return false;
+                for (uint8_t c = 0; c < 3; c++) {
+                    if (val[4 + c] < 0x20 || val[4 + c] > 0x7E) return false;
+                }
+                next_cfg.lunitidal_min = lti;
+                next_cfg.tide_range_dm = rng;
+                next_cfg.tide_station[0] = (char)val[4];
+                next_cfg.tide_station[1] = (char)val[5];
+                next_cfg.tide_station[2] = (char)val[6];
+                next_cfg.tide_station[3] = '\0';
+                env_dirty = true;
+                applied_any = true;
+                break;
+            }
+            case MOVEMENT_CFG_TLV_DISPLAY_PREFS: {
+                if (vlen != 2) return false;
+                uint8_t mask = val[0] & 0x7Fu;
+                uint8_t bits = val[1] & mask;
+                next_cfg.flags = (uint8_t)((next_cfg.flags & (uint8_t)~mask) | bits);
+                env_dirty = true;
+                applied_any = true;
+                break;
+            }
+            case MOVEMENT_CFG_TLV_FORECAST_7DAY: {
+                if (vlen != 28 && vlen != 35) return false;
+#ifdef PHASE_ENGINE_ENABLED
+                uint8_t stride = (vlen == 35) ? 5u : 4u;
+                for (uint8_t d = 0; d < 7; d++) {
+                    const uint8_t *e = &val[d * stride];
+                    uint16_t dl = (uint16_t)e[0] | ((uint16_t)e[1] << 8);
+                    int16_t t10 = (int16_t)((uint16_t)e[2] | ((uint16_t)e[3] << 8));
+                    uint8_t base = (stride == 5) ? e[4] : (uint8_t)(40 + ((int32_t)(dl > 1440 ? 1440 : dl) * 55) / 1440);
+                    if (dl > 1440 || t10 < -700 || t10 > 700 || base > 100) return false;
+                    pending_fc[d].expected_daylight_min = dl;
+                    pending_fc[d].avg_temp_c10 = t10;
+                    pending_fc[d].seasonal_baseline = base;
+                }
+                has_pending_fc = true;
+#endif
+                applied_any = true;
+                break;
+            }
+            default:
+                return false;
+        }
+    }
+
+    if (!applied_any) return false;
+
+    // Pass 2: commit validated changes
+    if (has_pending_utc) {
+        movement_set_utc_timestamp(pending_utc);
+    }
+    if (env_dirty) {
+        if (!movement_set_env_config(&next_cfg)) return false;
+    }
+#ifdef PHASE_ENGINE_ENABLED
+    if (has_pending_fc) {
+        forecast_table_update(pending_fc, 7);
+        forecast_last_update = movement_get_utc_timestamp();
+    }
+#endif
+    return true;
 }
 
 float movement_get_temperature(void) {
@@ -1562,19 +2014,21 @@ void app_init(void) {
     movement_state.has_thermistor = thermistor_driver_init();
 
     bool settings_file_exists = filesystem_file_exists("settings.u32");
-    movement_settings_t maybe_settings;
-    if (settings_file_exists && maybe_settings.bit.version == 0) {
-        filesystem_read_file("settings.u32", (char *) &maybe_settings, sizeof(movement_settings_t));
+    movement_settings_t maybe_settings = {0};
+    bool settings_read_ok = false;
+    if (settings_file_exists) {
+        settings_read_ok = filesystem_read_file("settings.u32", (char *) &maybe_settings, sizeof(movement_settings_t));
     }
 
-    if (settings_file_exists && maybe_settings.bit.version == 0) {
+    if (settings_read_ok && maybe_settings.bit.version == 0) {
         // If settings file exists and has a valid version, restore it!
         movement_state.settings.reg = maybe_settings.reg;
     } else {
         // Otherwise set default values.
         movement_state.settings.bit.version = 0;
         movement_state.settings.bit.clock_mode_24h = MOVEMENT_DEFAULT_24H_MODE;
-        movement_state.settings.bit.time_zone = UTZ_UTC;
+        movement_state.settings.bit.use_imperial_units = MOVEMENT_DEFAULT_USE_IMPERIAL_UNITS;
+        movement_state.settings.bit.time_zone = MOVEMENT_DEFAULT_TIMEZONE;
         movement_state.settings.bit.led_red_color = MOVEMENT_DEFAULT_RED_COLOR;
         movement_state.settings.bit.led_green_color = MOVEMENT_DEFAULT_GREEN_COLOR;
     #if defined(WATCH_BLUE_TCC_CHANNEL) && !defined(WATCH_GREEN_TCC_CHANNEL)
@@ -1606,26 +2060,19 @@ void app_init(void) {
         movement_store_settings();
     }
 
-    // Initialize location defaults on first boot (BKUP[1])
-    // Only applies if defaults are non-zero and register is uninitialized.
-#if (MOVEMENT_DEFAULT_LATITUDE != 0 || MOVEMENT_DEFAULT_LONGITUDE != 0)
-    {
-        movement_location_t location;
-        location.reg = watch_get_backup_data(1);
-        if (location.reg == 0) {
-            location.bit.latitude = MOVEMENT_DEFAULT_LATITUDE;
-            location.bit.longitude = MOVEMENT_DEFAULT_LONGITUDE;
-            watch_store_backup_data(location.reg, 1);
-        }
-    }
-#endif
+    // Initialize or load unified runtime environment config (env_cfg.bin + BKUP[1..3] mirror)
+    _env_cfg_init_or_load();
+
+    // Populate DST offset cache before converting cold-boot local init time to UTC
+    _movement_update_dst_offset_cache();
 
     watch_date_time_t date_time = watch_rtc_get_date_time();
     if (date_time.reg == 0) {
         date_time = watch_get_init_date_time();
-        // but convert from local time to UTC
+        // convert from default local timezone to UTC
         date_time = watch_utility_date_time_convert_zone(date_time, movement_get_current_timezone_offset(), 0);
         watch_rtc_set_date_time(date_time);
+        _movement_update_dst_offset_cache();
     }
 
     // register callbacks to be notified when buzzer starts/stops playing.
@@ -1636,9 +2083,6 @@ void app_init(void) {
     // Register LED fade callback for premium animation (64 Hz via TC0)
     watch_register_led_fade_callback(cb_led_fade_step);
 #endif
-
-    // populate the DST offset cache
-    _movement_update_dst_offset_cache();
 
     if (movement_state.accelerometer_motion_threshold == 0) movement_state.accelerometer_motion_threshold = 32;
 

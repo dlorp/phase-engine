@@ -35,6 +35,15 @@ typedef struct {
 // Include the generated table with static inline accessor functions
 #include "homebase_table.h"
 
+/**
+ * Resolve effective seasonal homebase entry for day_of_year (1..366).
+ * Uses compiled homebase_table[doy-1] when live movement_get_location() matches
+ * homebase_metadata within ~1.5 deg, or dynamically adjusts expected_daylight_min
+ * via lib/sunriset when the wearer updated location over Unified Comms while traveling.
+ * Also applies a fresh 7-day forecast_table entry for today when valid.
+ */
+void homebase_get_effective_entry(uint16_t day_of_year, homebase_entry_t *out);
+
 #endif // PHASE_ENGINE_ENABLED
 
 #endif // HOMEBASE_H_

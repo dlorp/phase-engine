@@ -137,8 +137,8 @@ typedef union {
 // If you create a UI for this register or need to access it, look for it in the RTC's BKUP[1] register.
 typedef union {
     struct {
-        int16_t latitude : 16;   // signed latutide in hundredths of a degree
-        int16_t longitude : 16;  // signed longitude in hundredths of a degree
+        int16_t latitude;   // signed latitude in hundredths of a degree (-9000..9000)
+        int16_t longitude;  // signed longitude in hundredths of a degree (-18000..18000)
     } bit;
     uint32_t reg;
 } movement_location_t;
@@ -156,14 +156,60 @@ typedef union {
     uint32_t reg;
 } movement_active_hours_t;
 
-// movement_reserved_t is a placeholder for future use of the BKUP[3] register.
+// movement_reserved_t stores extended persistent flags in BKUP[3].
 typedef union {
     struct {
-        bool phase_engine_enabled : 1;     // if true, Phase Engine is active (circadian tracking)
-        uint32_t reserved : 31;            // reserved for future use
+        bool phase_engine_enabled : 1;     // bit 0: Phase Engine active (circadian tracking)
+        bool circadian_spectral_led : 1;   // bit 1: Circadian spectral backlight enabled
+        bool quiet_mute : 1;               // bit 2: Global chime/signal mute (alarms unaffected)
+        uint32_t reserved : 13;            // bits 3..15: reserved for future toggles
+        uint32_t magic : 16;               // bits 16..31: init sentinel
     } bit;
     uint32_t reg;
 } movement_reserved_t;
+
+// Unified runtime environment configuration persisted in LittleFS ("env_cfg.bin")
+// and mirrored into BKUP[0..3] for zero-flash-read wakeups.
+#define MOVEMENT_ENV_CONFIG_MAGIC   0x454E5631u  // "ENV1"
+#define MOVEMENT_ENV_CONFIG_VERSION 1u
+
+#define MOVEMENT_ENV_FLAG_ACTIVE_ENABLED (1u << 0)
+#define MOVEMENT_ENV_FLAG_CLOCK_24H      (1u << 1)
+#define MOVEMENT_ENV_FLAG_IMPERIAL       (1u << 2)
+#define MOVEMENT_ENV_FLAG_SPECTRAL_LED   (1u << 3)
+#define MOVEMENT_ENV_FLAG_PHASE_ENGINE   (1u << 4)
+#define MOVEMENT_ENV_FLAG_QUIET_MUTE     (1u << 5)
+#define MOVEMENT_ENV_FLAG_BUTTON_SOUND   (1u << 6)
+
+// Unified Comms TLV tags for PACKET_TYPE_CONFIG (0x02) and shell `cfg <hex>`
+#define MOVEMENT_CFG_TLV_TIME_UTC        0x01u  // 5B: uint32 utc + uint8 utz_index (0xFF=unchanged)
+#define MOVEMENT_CFG_TLV_LOCATION        0x02u  // 6B: int16 lat_e2 + int16 lon_e2 + int16 mag_decl_deg10
+#define MOVEMENT_CFG_TLV_ACTIVE_HOURS    0x03u  // 3B: uint8 start_qh + uint8 end_qh + uint8 enabled
+#define MOVEMENT_CFG_TLV_TIDE_PORT       0x04u  // 7B: uint16 lunitidal_min + uint16 range_dm + char station[3]
+#define MOVEMENT_CFG_TLV_DISPLAY_PREFS   0x05u  // 2B: uint8 mask + uint8 values (MOVEMENT_ENV_FLAG_* bits)
+#define MOVEMENT_CFG_TLV_FORECAST_7DAY   0x06u  // 28B or 35B: 7 days * {uint16 daylight_min, int16 temp_c10 [, uint8 baseline]}
+
+typedef struct {
+    uint32_t magic;
+    uint8_t  version;
+    uint8_t  timezone_index;
+    int16_t  latitude;              // 0.01 deg (-9000..9000)
+    int16_t  longitude;             // 0.01 deg (-18000..18000)
+    int16_t  mag_declination_deg10; // 0.1 deg (-1800..1800)
+    uint16_t lunitidal_min;         // 0..745 minutes
+    uint16_t tide_range_dm;         // 0..250 decimeters
+    char     tide_station[4];       // 3-char ASCII + NUL
+    uint8_t  active_start_qh;       // 0..95
+    uint8_t  active_end_qh;         // 0..95
+    uint8_t  flags;                 // MOVEMENT_ENV_FLAG_*
+    uint8_t  crc8;                  // CRC-8/MAXIM over bytes before crc8
+} movement_env_config_t;
+
+#if defined(__has_include)
+#if __has_include("movement_face_config.h")
+#include "movement_face_config.h"
+#endif
+#endif
 
 typedef enum {
     EVENT_NONE = 0,             // There is no event to report.
@@ -488,6 +534,28 @@ void movement_set_active_hours(movement_active_hours_t settings);
 movement_reserved_t movement_get_reserved(void);
 /** @brief Set the reserved register settings (BKUP[3]). */
 void movement_set_reserved(movement_reserved_t settings);
+
+/** @brief Get the canonical wearer location (env_cfg / BKUP[1] / location.u32 / homebase). */
+movement_location_t movement_get_location(void);
+/** @brief Update and persist the canonical wearer location across env_cfg, BKUP[1], and location.u32. */
+void movement_set_location(movement_location_t location);
+
+/** @brief Read a snapshot of the unified runtime environment config. */
+void movement_get_env_config(movement_env_config_t *out);
+/** @brief Validate, apply, and persist a unified runtime environment config snapshot. */
+bool movement_set_env_config(const movement_env_config_t *cfg);
+/** @brief Parse and apply a Unified Comms TLV payload (Optical RX TYPE=0x02 or WebSerial `cfg`). */
+bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len);
+/** @brief Map a signed UTC offset in minutes to the closest UTZ_* timezone index. */
+uint8_t movement_find_timezone_index_for_offset_min(int16_t offset_min);
+
+/** @brief Circadian spectral backlight toggle (stored in BKUP[3] + env_cfg.bin). */
+bool movement_is_circadian_spectral_led_enabled(void);
+void movement_set_circadian_spectral_led_enabled(bool enabled);
+
+/** @brief Global non-alarm chime/signal mute toggle (stored in BKUP[3] + env_cfg.bin). */
+bool movement_is_quiet_muted(void);
+void movement_set_quiet_muted(bool muted);
 
 // If the board has a temperature sensor, this function will give you the temperature in degrees celsius.
 // If the board has multiple temperature sensors, it will use the most accurate one available.

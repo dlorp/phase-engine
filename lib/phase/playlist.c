@@ -15,6 +15,12 @@
 
 #include "playlist.h"
 
+#if defined(__has_include)
+#if __has_include("movement_face_config.h")
+#include "movement_face_config.h"
+#endif
+#endif
+
 #ifdef PHASE_ENGINE_ENABLED
 
 // Zone weight tables (stored in flash)
@@ -35,6 +41,20 @@ static const uint8_t zone_weights[4][5] = {
 // Minimum relevance threshold to include metric in rotation
 #define MIN_RELEVANCE 10
 
+// Configurable zone boundaries (override via movement_config.h or -DPHASE_ZONE_*)
+#ifndef PHASE_ZONE_EMERGENCE_MAX
+#define PHASE_ZONE_EMERGENCE_MAX 25
+#endif
+#ifndef PHASE_ZONE_MOMENTUM_MAX
+#define PHASE_ZONE_MOMENTUM_MAX 50
+#endif
+#ifndef PHASE_ZONE_ACTIVE_MAX
+#define PHASE_ZONE_ACTIVE_MAX 75
+#endif
+#ifndef PHASE_ZONE_SWAP_ENABLED
+#define PHASE_ZONE_SWAP_ENABLED 0
+#endif
+
 /**
  * Determine zone from phase score.
  * 
@@ -42,9 +62,13 @@ static const uint8_t zone_weights[4][5] = {
  * @return Zone (0-3)
  */
 static phase_zone_t determine_zone(uint16_t phase_score) {
-    if (phase_score <= 25) return ZONE_EMERGENCE;
-    if (phase_score <= 50) return ZONE_MOMENTUM;
-    if (phase_score <= 75) return ZONE_ACTIVE;
+    if (phase_score <= PHASE_ZONE_EMERGENCE_MAX) return ZONE_EMERGENCE;
+    if (phase_score <= PHASE_ZONE_MOMENTUM_MAX) {
+        return PHASE_ZONE_SWAP_ENABLED ? ZONE_ACTIVE : ZONE_MOMENTUM;
+    }
+    if (phase_score <= PHASE_ZONE_ACTIVE_MAX) {
+        return PHASE_ZONE_SWAP_ENABLED ? ZONE_MOMENTUM : ZONE_ACTIVE;
+    }
     return ZONE_DESCENT;
 }
 

@@ -60,9 +60,16 @@ def load_registry(registry_path):
         return None
     with open(registry_path, "r") as f:
         data = json.load(f)
-    # Support both {faces: {id: ...}} and {id: ...} top-level formats
-    if "faces" in data and isinstance(data["faces"], dict):
-        return data["faces"]
+    # Support {faces: [...]}, {faces: {id: ...}}, and {id: ...} formats
+    if "faces" in data:
+        if isinstance(data["faces"], list):
+            return {
+                entry["id"]: entry
+                for entry in data["faces"]
+                if isinstance(entry, dict) and "id" in entry
+            }
+        if isinstance(data["faces"], dict):
+            return data["faces"]
     return data
 
 

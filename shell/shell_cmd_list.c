@@ -27,14 +27,17 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "filesystem.h"
+#include "movement.h"
 #include "watch.h"
 #include "delay.h"
 
 static int help_cmd(int argc, char *argv[]);
 static int flash_cmd(int argc, char *argv[]);
 static int stress_cmd(int argc, char *argv[]);
+static int cfg_cmd(int argc, char *argv[]);
 
 shell_command_t g_shell_commands[] = {
     {
@@ -114,6 +117,13 @@ shell_command_t g_shell_commands[] = {
         .max_args = 2,
         .cb = stress_cmd,
     },
+    {
+        .name = "cfg",
+        .help = "print or apply Unified Comms TLV config; usage: cfg [HEX]",
+        .min_args = 0,
+        .max_args = 1,
+        .cb = cfg_cmd,
+    },
 };
 
 const size_t g_num_shell_commands = sizeof(g_shell_commands) / sizeof(shell_command_t);
@@ -170,4 +180,58 @@ static int stress_cmd(int argc, char *argv[]) {
     }
 
     return 0;
+}
+
+static int _hex_nibble(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static int cfg_cmd(int argc, char *argv[]) {
+    if (argc < 2) {
+        movement_env_config_t cfg;
+        movement_get_env_config(&cfg);
+        printf("utc=%lu utz=%u lat=%d lon=%d decl=%d lti=%u rng=%u stn=%s ah=%u-%u flags=0x%02x\r\n",
+               (unsigned long)movement_get_utc_timestamp(),
+               (unsigned)cfg.timezone_index,
+               (int)cfg.latitude,
+               (int)cfg.longitude,
+               (int)cfg.mag_declination_deg10,
+               (unsigned)cfg.lunitidal_min,
+               (unsigned)cfg.tide_range_dm,
+               cfg.tide_station,
+               (unsigned)cfg.active_start_qh,
+               (unsigned)cfg.active_end_qh,
+               (unsigned)cfg.flags);
+        return 0;
+    }
+
+    const char *hex = argv[1];
+    size_t hex_len = strlen(hex);
+    if (hex_len < 4 || (hex_len & 1u) != 0 || hex_len > 122) {
+        printf("ERR len\r\n");
+        return -1;
+    }
+
+    uint8_t buf[61];
+    uint8_t nbytes = (uint8_t)(hex_len / 2);
+    for (uint8_t i = 0; i < nbytes; i++) {
+        int hi = _hex_nibble(hex[i * 2]);
+        int lo = _hex_nibble(hex[i * 2 + 1]);
+        if (hi < 0 || lo < 0) {
+            printf("ERR hex\r\n");
+            return -1;
+        }
+        buf[i] = (uint8_t)((hi << 4) | lo);
+    }
+
+    if (movement_apply_config_tlv(buf, nbytes)) {
+        printf("OK\r\n");
+        return 0;
+    }
+
+    printf("ERR tlv\r\n");
+    return -1;
 }

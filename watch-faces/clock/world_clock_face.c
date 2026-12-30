@@ -138,11 +138,26 @@ void world_clock_face_setup(uint8_t watch_face_index, void ** context_ptr) {
         if (filesystem_file_exists(filename)) {
             filesystem_read_file(filename, (char *) &state->settings.reg, sizeof(world_clock_settings_t));
         } else {
-            // otherwise make all characters blank by default, and set to UTC time
+            // otherwise initialize from build-time custom zones (if configured) or blank UTC
             state->settings.bit.char_0 = ' ';
             state->settings.bit.char_1 = ' ';
             state->settings.bit.char_2 = ' ';
             state->settings.bit.timezone_index = UTZ_UTC;
+#ifdef WORLD_CLOCK_CUSTOM_ZONES
+            static const struct {
+                char code[3];
+                uint8_t utz;
+            } custom_zones[] = { WORLD_CLOCK_CUSTOM_ZONES };
+            size_t count = sizeof(custom_zones) / sizeof(custom_zones[0]);
+            if (state->clock_index < count) {
+                state->settings.bit.char_0 = custom_zones[state->clock_index].code[0];
+                state->settings.bit.char_1 = custom_zones[state->clock_index].code[1];
+                state->settings.bit.char_2 = custom_zones[state->clock_index].code[2];
+                if (custom_zones[state->clock_index].utz < NUM_ZONE_NAMES) {
+                    state->settings.bit.timezone_index = custom_zones[state->clock_index].utz;
+                }
+            }
+#endif
         }
     }
 }
