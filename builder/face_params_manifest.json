@@ -1,0 +1,177 @@
+{
+  "version": "2.0",
+  "shared_libs": {
+    "sunriset": { "name": "Solar Ephemeris (lib/sunriset)", "flash_bytes": 12800, "ram_bytes": 0 },
+    "totp": { "name": "TOTP / SHA-1/256/512 + Base32", "flash_bytes": 13500, "ram_bytes": 64 },
+    "fesk_tx": { "name": "FESK Acoustic TX (lib/fesk_tx)", "flash_bytes": 2800, "ram_bytes": 128 },
+    "chirpy_tx": { "name": "Chirpy Acoustic TX (lib/chirpy_tx)", "flash_bytes": 1400, "ram_bytes": 64 }
+  },
+  "faces": {
+    "light_sensor_face": {
+      "requires_board": ["sensorwatch_pro"],
+      "hardware_badge": "PRO ONLY"
+    },
+    "irda_upload_face": {
+      "requires_board": ["sensorwatch_pro"],
+      "hardware_badge": "PRO ONLY"
+    },
+    "lis2dw_monitor_face": {
+      "requires_board": ["sensorwatch_pro"],
+      "hardware_badge": "PRO ONLY"
+    },
+    "accelerometer_status_face": {
+      "requires_board": ["sensorwatch_pro"],
+      "hardware_badge": "PRO ONLY"
+    },
+    "activity_logging_face": {
+      "requires_board": ["sensorwatch_pro"],
+      "hardware_badge": "PRO ONLY"
+    },
+    "emergence_face": { "requires_phase_engine": true },
+    "momentum_face": { "requires_phase_engine": true },
+    "active_face": { "requires_phase_engine": true },
+    "descent_face": { "requires_phase_engine": true },
+    "zone_display_face": { "requires_phase_engine": true },
+    "minimal_phase_face": { "requires_phase_engine": true },
+    "sleep_score_face": { "requires_phase_engine": true },
+    "smart_alarm_face": { "requires_phase_engine": true },
+    "comms_face": {
+      "extra_sources": ["./watch-faces/io/comms_rx.c"],
+      "lib_deps": ["fesk_tx"]
+    },
+    "fesk_demo_lite_face": {
+      "lib_deps": ["fesk_tx"]
+    },
+    "chirpy_demo_face": {
+      "lib_deps": ["chirpy_tx"]
+    },
+    "totp_face": {
+      "lib_deps": ["totp"],
+      "security_note": "Avoid putting TOTP base32 secrets into public GitHub Actions builds. Prefer totp_lfs_face (loads totp_uris.txt locally over USB) or export build_config.json for a local build."
+    },
+    "totp_lfs_face": {
+      "lib_deps": ["totp"]
+    },
+    "sunrise_sunset_face": {
+      "lib_deps": ["sunriset"],
+      "params": [
+        {
+          "key": "presets",
+          "label": "Extra Location Presets (CODE,lat,lon; one per line, max 6)",
+          "type": "preset_latlon_lines",
+          "placeholder": "SE,47.61,-122.33\nNY,40.71,-74.01",
+          "default": ""
+        }
+      ]
+    },
+    "world_clock_face": {
+      "params": [
+        {
+          "key": "zones",
+          "label": "Default Zones per Instance (3-char CODE,UTZ_NAME; one per line)",
+          "type": "preset_worldclock_lines",
+          "placeholder": "UTC,UTZ_UTC\nTYO,UTZ_TOKYO",
+          "default": "UTC,UTZ_UTC"
+        }
+      ]
+    },
+    "timer_face": {
+      "params": [
+        {
+          "key": "presets_sec",
+          "label": "Timer Presets in seconds (comma-separated, up to 9)",
+          "type": "csv_int",
+          "placeholder": "120,300,600,1200,9900",
+          "default": "120,300,600,1200,9900"
+        }
+      ]
+    },
+    "countdown_face": {
+      "params": [
+        {
+          "key": "default_minutes",
+          "label": "Default Countdown (minutes, 1-99)",
+          "type": "int",
+          "min": 1,
+          "max": 99,
+          "default": 3
+        }
+      ]
+    },
+    "interval_face": {
+      "params": [
+        {
+          "key": "work_min",
+          "label": "Slot 1 Focus / Work (minutes, 1-60)",
+          "type": "int",
+          "min": 1,
+          "max": 60,
+          "default": 25
+        },
+        {
+          "key": "break_min",
+          "label": "Slot 1 Break (minutes, 1-30)",
+          "type": "int",
+          "min": 1,
+          "max": 30,
+          "default": 5
+        }
+      ]
+    },
+    "oracle_face": {
+      "params": [
+        {
+          "key": "birth_month",
+          "label": "Birth Month (0=disabled, 1-12)",
+          "type": "int",
+          "min": 0,
+          "max": 12,
+          "default": 0
+        },
+        {
+          "key": "birth_day",
+          "label": "Birth Day (0=disabled, 1-31)",
+          "type": "int",
+          "min": 0,
+          "max": 31,
+          "default": 0
+        }
+      ]
+    },
+    "tally_face": {
+      "params": [
+        {
+          "key": "preset_mode",
+          "label": "Preset Mode",
+          "type": "select",
+          "options": ["NONE", "TALLY_FACE_PRESETS_MTG", "TALLY_FACE_PRESETS_YUGIOH"],
+          "default": "NONE"
+        }
+      ]
+    },
+    "pulsometer_face": {
+      "params": [
+        {
+          "key": "calibration_default",
+          "label": "Default Pulse Count (5-60)",
+          "type": "int",
+          "min": 5,
+          "max": 60,
+          "default": 30
+        }
+      ]
+    },
+    "clock_face": {
+      "params": [
+        {
+          "key": "low_battery_mv",
+          "label": "Low Battery Indicator Threshold (mV, 2000-2900)",
+          "type": "int",
+          "min": 2000,
+          "max": 2900,
+          "default": 2500
+        }
+      ]
+    }
+  }
+}

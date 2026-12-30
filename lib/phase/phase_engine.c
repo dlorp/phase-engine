@@ -14,8 +14,12 @@
 #ifdef PHASE_ENGINE_ENABLED
 
 #include "homebase.h"
+#include "forecast_table.h"
 #include "watch.h"
+#include "movement.h"
+#include "sunriset.h"
 #include <string.h>
+#include <stdlib.h>
 #include "circadian_lut.h"
 
 // Chronotype offset: shifts circadian peak from default 2 PM (hour 14)
@@ -24,6 +28,100 @@
 #ifndef PHASE_CHRONOTYPE_OFFSET
 #define PHASE_CHRONOTYPE_OFFSET 0
 #endif
+
+void homebase_get_effective_entry(uint16_t day_of_year, homebase_entry_t *out) {
+    if (out == NULL) {
+        return;
+    }
+
+    movement_location_t loc = movement_get_location();
+    uint32_t now_ts = movement_get_utc_timestamp();
+    uint8_t fc_day_offset = 0xFFu;
+    if (forecast_table_valid && forecast_last_update > 0 && now_ts >= forecast_last_update) {
+        uint32_t diff_days = (now_ts - forecast_last_update) / 86400UL;
+        if (diff_days < 7UL) {
+            fc_day_offset = (uint8_t)diff_days;
+        }
+    }
+
+    // Cache resolved entry so consecutive calls (metrics + phase_compute) avoid running sunriset twice
+    static struct {
+        bool valid;
+        uint16_t doy;
+        uint32_t loc_reg;
+        uint32_t fc_ts;
+        uint8_t fc_day;
+        homebase_entry_t entry;
+    } cache = {0};
+
+    if (cache.valid &&
+        cache.doy == day_of_year &&
+        cache.loc_reg == loc.reg &&
+        cache.fc_ts == forecast_last_update &&
+        cache.fc_day == fc_day_offset) {
+        *out = cache.entry;
+        return;
+    }
+
+    const homebase_entry_t *compiled = homebase_get_entry(day_of_year);
+    if (compiled != NULL) {
+        *out = *compiled;
+    } else {
+        out->expected_daylight_min = 720;
+        out->avg_temp_c10 = 150;
+        out->seasonal_baseline = 60;
+    }
+
+    // If wearer updated location via Unified Comms or watch face and traveled > 1.5 deg
+    // from compiled homebase_metadata, recompute expected daylight dynamically using sunriset.
+    if (loc.reg != 0) {
+        int32_t hb_lat_c = homebase_metadata.latitude_e6 / 10000;
+        int32_t hb_lon_c = homebase_metadata.longitude_e6 / 10000;
+        int32_t dlat = (int32_t)loc.bit.latitude - hb_lat_c;
+        int32_t dlon = (int32_t)loc.bit.longitude - hb_lon_c;
+        if (dlat < 0) dlat = -dlat;
+        if (dlon < 0) dlon = -dlon;
+
+        if (dlat > 150 || dlon > 150) {
+            watch_date_time_t now = movement_get_local_date_time();
+            int year = (int)now.unit.year + WATCH_RTC_REFERENCE_YEAR;
+            int month = (now.unit.month >= 1 && now.unit.month <= 12) ? (int)now.unit.month : 1;
+            int day = (now.unit.day >= 1 && now.unit.day <= 31) ? (int)now.unit.day : 1;
+            double lat = (double)loc.bit.latitude / 100.0;
+            double lon = (double)loc.bit.longitude / 100.0;
+            double dl_hours = day_length(year, month, day, lon, lat);
+            if (dl_hours < 0.0) dl_hours = 0.0;
+            if (dl_hours > 24.0) dl_hours = 24.0;
+            uint16_t dl_min = (uint16_t)(dl_hours * 60.0 + 0.5);
+            out->expected_daylight_min = dl_min;
+            int32_t base = 40 + ((int32_t)dl_min * 55) / 1440;
+            if (base < 30) base = 30;
+            if (base > 99) base = 99;
+            out->seasonal_baseline = (uint8_t)base;
+        }
+    }
+
+    // Apply fresh 7-day forecast entry for the matching day offset (0..6)
+    if (fc_day_offset < 7u) {
+        const homebase_entry_t *fc = forecast_get_entry(fc_day_offset);
+        if (fc != NULL) {
+            if (fc->expected_daylight_min <= 1440) {
+                out->expected_daylight_min = fc->expected_daylight_min;
+            }
+            out->avg_temp_c10 = fc->avg_temp_c10;
+            if (fc->seasonal_baseline > 0 && fc->seasonal_baseline <= 100) {
+                out->seasonal_baseline = fc->seasonal_baseline;
+            }
+        }
+    }
+
+    cache.valid = true;
+    cache.doy = day_of_year;
+    cache.loc_reg = loc.reg;
+    cache.fc_ts = forecast_last_update;
+    cache.fc_day = fc_day_offset;
+    cache.entry = *out;
+}
 
 void phase_engine_init(phase_state_t *state) {
     // Clear all state
@@ -51,11 +149,10 @@ uint16_t phase_compute(phase_state_t *state,
         return 0;  // Invalid input
     }
     
-    // Get seasonal baseline
-    const homebase_entry_t* baseline = homebase_get_entry(day_of_year);
-    if (baseline == NULL) {
-        return 0;  // Error - no baseline data
-    }
+    // Get effective seasonal baseline (compiled homebase + travel/forecast override)
+    homebase_entry_t effective_baseline;
+    homebase_get_effective_entry(day_of_year, &effective_baseline);
+    const homebase_entry_t* baseline = &effective_baseline;
     
     // Calculate circadian curve (expected activity level at this hour)
     // Peak at 14:00 (afternoon), trough at 02:00 (night)

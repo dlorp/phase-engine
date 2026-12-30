@@ -1,6 +1,62 @@
 {
-  "version": "1.0",
+  "version": "2.0",
   "generated_from": "watch-faces.mk",
+  "meta": {
+    "flash_model": {
+      "baselines": {
+        "sensorwatch_blue": {
+          "flash_bytes": 108500,
+          "ram_bytes": 5400
+        },
+        "sensorwatch_green": {
+          "flash_bytes": 109500,
+          "ram_bytes": 5500
+        },
+        "sensorwatch_pro": {
+          "flash_bytes": 112000,
+          "ram_bytes": 5600
+        },
+        "sensorwatch_red": {
+          "flash_bytes": 108500,
+          "ram_bytes": 5400
+        }
+      },
+      "hard_block_flash_pct": 96,
+      "phase_engine_overhead": {
+        "flash_bytes": 15114,
+        "ram_bytes": 1959
+      },
+      "smooth_fade_overhead": {
+        "flash_bytes": 260,
+        "ram_bytes": 8
+      },
+      "static_ram_budget_bytes": 24576,
+      "usable_flash_bytes": 245760,
+      "warn_flash_pct": 85
+    },
+    "shared_libs": {
+      "sunriset": {
+        "name": "Solar Ephemeris (lib/sunriset)",
+        "flash_bytes": 12800,
+        "ram_bytes": 0
+      },
+      "totp": {
+        "name": "TOTP / SHA-1/256/512 + Base32",
+        "flash_bytes": 13500,
+        "ram_bytes": 64
+      },
+      "fesk_tx": {
+        "name": "FESK Acoustic TX (lib/fesk_tx)",
+        "flash_bytes": 2800,
+        "ram_bytes": 128
+      },
+      "chirpy_tx": {
+        "name": "Chirpy Acoustic TX (lib/chirpy_tx)",
+        "flash_bytes": 1400,
+        "ram_bytes": 64
+      }
+    }
+  },
   "faces": [
     {
       "id": "wyoscan_face",
@@ -11,7 +67,14 @@
       "description": "WYOSCAN .5 hz watchface This is a recreation of the Wyoscan watch, which was a $175 watch in 2014. It was an f-91w pcb replacement.",
       "requires_sensor": null,
       "default": true,
-      "default_position": 0
+      "default_position": 0,
+      "flash_bytes": 1132,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "clock_face",
@@ -22,51 +85,23 @@
       "description": "Displays the current local time, just like the original watch. This is the default display mode in most watch configurations. Long-press ALARM to toggle the hourly chime.",
       "requires_sensor": null,
       "default": true,
-      "default_position": 1
-    },
-    {
-      "id": "emergence_face",
-      "name": "Emergence",
-      "category": "complication",
-      "source": "./watch-faces/complication/emergence_face.c",
-      "header": "./watch-faces/complication/emergence_face.h",
-      "description": "Displays metrics relevant to the Emergence phase (waking up): - View 0: Sleep Debt (SD) - Primary metric - View 1: Emotional (EM) - Mood state",
-      "requires_sensor": null,
-      "default": true,
-      "default_position": 2
-    },
-    {
-      "id": "momentum_face",
-      "name": "Momentum",
-      "category": "complication",
-      "source": "./watch-faces/complication/momentum_face.c",
-      "header": "./watch-faces/complication/momentum_face.h",
-      "description": "Displays metrics relevant to the Momentum phase (ramping up): - View 0: Wake Momentum (WK) - Primary metric (ramp to alertness) - View 1: Sleep Debt (SD) - Residual sleep pressure",
-      "requires_sensor": null,
-      "default": true,
-      "default_position": 3
-    },
-    {
-      "id": "active_face",
-      "name": "Active",
-      "category": "complication",
-      "source": "./watch-faces/complication/active_face.c",
-      "header": "./watch-faces/complication/active_face.h",
-      "description": "Displays metrics relevant to the Active phase (peak alertness): - View 0: Energy (NRG) - Primary metric (phase-aligned capacity) - View 1: Emotional (EM) - Mood state",
-      "requires_sensor": null,
-      "default": true,
-      "default_position": 4
-    },
-    {
-      "id": "descent_face",
-      "name": "Descent",
-      "category": "complication",
-      "source": "./watch-faces/complication/descent_face.c",
-      "header": "./watch-faces/complication/descent_face.h",
-      "description": "Displays metrics relevant to the Descent phase (winding down): - View 0: Comfort (CMF) - Primary metric (environmental alignment) - View 1: Emotional (EM) - Evening mood state",
-      "requires_sensor": null,
-      "default": true,
-      "default_position": 5
+      "default_position": 1,
+      "flash_bytes": 909,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [
+        {
+          "key": "low_battery_mv",
+          "label": "Low Battery Indicator Threshold (mV, 2000-2900)",
+          "type": "int",
+          "min": 2000,
+          "max": 2900,
+          "default": 2500
+        }
+      ]
     },
     {
       "id": "timer_face",
@@ -77,7 +112,22 @@
       "description": "Advanced timer/countdown face with pre-set timer lengths This watch face provides the functionality of starting a countdown by choosing one out of nine programmable timer presets. A timer/countdown can be 23 hours,",
       "requires_sensor": null,
       "default": true,
-      "default_position": 6
+      "default_position": 2,
+      "flash_bytes": 1778,
+      "ram_bytes": 1,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [
+        {
+          "key": "presets_sec",
+          "label": "Timer Presets in seconds (comma-separated, up to 9)",
+          "type": "csv_int",
+          "placeholder": "120,300,600,1200,9900",
+          "default": "120,300,600,1200,9900"
+        }
+      ]
     },
     {
       "id": "fast_stopwatch_face",
@@ -88,7 +138,14 @@
       "description": "The Stock Stopwatch face implements the original F-91W stopwatch functionality, including counting hundredths of seconds and lap timing. Use the ALARM button to start and stop the stopwatch.",
       "requires_sensor": null,
       "default": true,
-      "default_position": 7
+      "default_position": 3,
+      "flash_bytes": 737,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "advanced_alarm_face",
@@ -99,7 +156,14 @@
       "description": "Implements up to 16 alarm slots on the sensor watch Usage: - In normal mode, the alarm button cycles through all 16 alarms.",
       "requires_sensor": null,
       "default": true,
-      "default_position": 8
+      "default_position": 4,
+      "flash_bytes": 2392,
+      "ram_bytes": 14,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "sleep_tracker_face",
@@ -110,7 +174,14 @@
       "description": "Implements Cole-Kripke (1992) sleep/wake detection algorithm enhanced with light sensor disambiguation. Designed for Sensor Watch Pro hardware. Algorithm:",
       "requires_sensor": null,
       "default": true,
-      "default_position": 9
+      "default_position": 5,
+      "flash_bytes": 1408,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "circadian_score_face",
@@ -121,7 +192,14 @@
       "description": "Circadian Score (CS) Face Displays overall Circadian Score (0-100) with drill-down to 5 component subscores: - TI (Timing/SRI): Sleep Regularity Index (35% weight)",
       "requires_sensor": null,
       "default": true,
-      "default_position": 10
+      "default_position": 6,
+      "flash_bytes": 590,
+      "ram_bytes": 148,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "oracle_face",
@@ -132,7 +210,31 @@
       "description": "",
       "requires_sensor": null,
       "default": true,
-      "default_position": 11
+      "default_position": 7,
+      "flash_bytes": 1877,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [
+        {
+          "key": "birth_month",
+          "label": "Birth Month (0=disabled, 1-12)",
+          "type": "int",
+          "min": 0,
+          "max": 12,
+          "default": 0
+        },
+        {
+          "key": "birth_day",
+          "label": "Birth Day (0=disabled, 1-31)",
+          "type": "int",
+          "min": 0,
+          "max": 31,
+          "default": 0
+        }
+      ]
     },
     {
       "id": "world_clock_face",
@@ -143,7 +245,22 @@
       "description": "The World Clock watch face looks similar to the Simple Clock watch face, but youll notice that at first launch the day of week indicators are blank. Thats because this watch face does not display the day of the week.",
       "requires_sensor": null,
       "default": true,
-      "default_position": 12
+      "default_position": 8,
+      "flash_bytes": 1191,
+      "ram_bytes": 4,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [
+        {
+          "key": "zones",
+          "label": "Default Zones per Instance (3-char CODE,UTZ_NAME; one per line)",
+          "type": "preset_worldclock_lines",
+          "placeholder": "UTC,UTZ_UTC\nTYO,UTZ_TOKYO",
+          "default": "UTC,UTZ_UTC"
+        }
+      ]
     },
     {
       "id": "moon_phase_face",
@@ -154,7 +271,14 @@
       "description": "The Moon Phase face is similar to the Sunrise/Sunset face: it displays the current phase of the moon, along with the day of the month and a graphical representation of the moon on the top row.",
       "requires_sensor": null,
       "default": true,
-      "default_position": 13
+      "default_position": 9,
+      "flash_bytes": 1170,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "sunrise_sunset_face",
@@ -165,7 +289,24 @@
       "description": "SUNRISE & SUNSET FACE The Sunrise/Sunset face is designed to display the next sunrise or sunset for a given location. It also functions as an interface for setting the",
       "requires_sensor": null,
       "default": true,
-      "default_position": 14
+      "default_position": 10,
+      "flash_bytes": 2927,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [
+        "sunriset"
+      ],
+      "extra_sources": [],
+      "params": [
+        {
+          "key": "presets",
+          "label": "Extra Location Presets (CODE,lat,lon; one per line, max 6)",
+          "type": "preset_latlon_lines",
+          "placeholder": "SE,47.61,-122.33\nNY,40.71,-74.01",
+          "default": ""
+        }
+      ]
     },
     {
       "id": "comms_face",
@@ -176,7 +317,18 @@
       "description": "Bidirectional Communication (TX + RX): - TX mode: Acoustic data transmission via FESK (buzzer phone mic) - RX mode: Optical data reception (phone screen light sensor)",
       "requires_sensor": null,
       "default": true,
-      "default_position": 15
+      "default_position": 11,
+      "flash_bytes": 2562,
+      "ram_bytes": 1537,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [
+        "fesk_tx"
+      ],
+      "extra_sources": [
+        "./watch-faces/io/comms_rx.c"
+      ],
+      "params": []
     },
     {
       "id": "lis2dw_monitor_face",
@@ -187,7 +339,17 @@
       "description": "This watch face displays the current reading of the LIS2DW12 accelerometer. The axis (x,y,z) can be selected using the alarm button. A long press on the light button allows to configure the sensor, including",
       "requires_sensor": "sensor",
       "default": true,
-      "default_position": 16
+      "default_position": 12,
+      "flash_bytes": 2509,
+      "ram_bytes": 0,
+      "requires_board": [
+        "sensorwatch_pro"
+      ],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [],
+      "hardware_badge": "PRO ONLY"
     },
     {
       "id": "light_sensor_face",
@@ -198,7 +360,17 @@
       "description": "Temporary watch face for playing with the light sensor. WARNING: This watch face may not play nicely with watch faces that use the ADC in the background, such as the temperature logger. More improvement and testing needs to be done before this is can",
       "requires_sensor": null,
       "default": true,
-      "default_position": 17
+      "default_position": 13,
+      "flash_bytes": 537,
+      "ram_bytes": 0,
+      "requires_board": [
+        "sensorwatch_pro"
+      ],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [],
+      "hardware_badge": "PRO ONLY"
     },
     {
       "id": "voltage_face",
@@ -209,7 +381,14 @@
       "description": "This watch face is very simple and has no controls to speak of. It displays the battery voltage as measured by the SAM L22s ADC. Note that the Simple Clock watch face includes a low battery warning, so you",
       "requires_sensor": "sensor",
       "default": true,
-      "default_position": 18
+      "default_position": 14,
+      "flash_bytes": 613,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "settings_face",
@@ -220,7 +399,86 @@
       "description": "SETTINGS face (replaces old Preferences watch face) The Settings watch face allows you to configure various options on your Sensor Watch. Like all other screens, you advance the field youre setting",
       "requires_sensor": null,
       "default": true,
-      "default_position": 19
+      "default_position": 15,
+      "flash_bytes": 2646,
+      "ram_bytes": 10,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
+    },
+    {
+      "id": "emergence_face",
+      "name": "Emergence",
+      "category": "complication",
+      "source": "./watch-faces/complication/emergence_face.c",
+      "header": "./watch-faces/complication/emergence_face.h",
+      "description": "Displays metrics relevant to the Emergence phase (waking up): - View 0: Sleep Debt (SD) - Primary metric - View 1: Emotional (EM) - Mood state",
+      "requires_sensor": null,
+      "default": true,
+      "default_position": 16,
+      "flash_bytes": 473,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": true,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
+    },
+    {
+      "id": "momentum_face",
+      "name": "Momentum",
+      "category": "complication",
+      "source": "./watch-faces/complication/momentum_face.c",
+      "header": "./watch-faces/complication/momentum_face.h",
+      "description": "Displays metrics relevant to the Momentum phase (ramping up): - View 0: Wake Momentum (WK) - Primary metric (ramp to alertness) - View 1: Sleep Debt (SD) - Residual sleep pressure",
+      "requires_sensor": null,
+      "default": true,
+      "default_position": 17,
+      "flash_bytes": 473,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": true,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
+    },
+    {
+      "id": "active_face",
+      "name": "Active",
+      "category": "complication",
+      "source": "./watch-faces/complication/active_face.c",
+      "header": "./watch-faces/complication/active_face.h",
+      "description": "Displays metrics relevant to the Active phase (peak alertness): - View 0: Energy (NRG) - Primary metric (phase-aligned capacity) - View 1: Emotional (EM) - Mood state",
+      "requires_sensor": null,
+      "default": true,
+      "default_position": 18,
+      "flash_bytes": 473,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": true,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
+    },
+    {
+      "id": "descent_face",
+      "name": "Descent",
+      "category": "complication",
+      "source": "./watch-faces/complication/descent_face.c",
+      "header": "./watch-faces/complication/descent_face.h",
+      "description": "Displays metrics relevant to the Descent phase (winding down): - View 0: Comfort (CMF) - Primary metric (environmental alignment) - View 1: Emotional (EM) - Evening mood state",
+      "requires_sensor": null,
+      "default": true,
+      "default_position": 19,
+      "flash_bytes": 473,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": true,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "accelerometer_status_face",
@@ -231,7 +489,17 @@
       "description": "Meant to be used in conjunction with the activity_logging_face. Shows the current status of the accelerometer active/still status pin, and allows adjusting the motion threshold via a long press of ALARM. Note that this will not work without",
       "requires_sensor": "sensor",
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 436,
+      "ram_bytes": 0,
+      "requires_board": [
+        "sensorwatch_pro"
+      ],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [],
+      "hardware_badge": "PRO ONLY"
     },
     {
       "id": "activity_logging_face",
@@ -242,7 +510,17 @@
       "description": "This watch face works with Movement's built-in tracking of accelerometer state to log activity over time. The watch face shows the number of active minutes counted for each of the last 14 days. Layout: - Top left is display title (ACT or AC for Activity)",
       "requires_sensor": "sensor",
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 504,
+      "ram_bytes": 0,
+      "requires_board": [
+        "sensorwatch_pro"
+      ],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [],
+      "hardware_badge": "PRO ONLY"
     },
     {
       "id": "alarm_face",
@@ -253,7 +531,14 @@
       "description": "Daily ALARM face (formerly WAKE Face) Basic daily alarm clock face. Seems useful if nothing else in the interest of feature parity with the F-91Ws OEM module, 593.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 630,
+      "ram_bytes": 7,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "all_segments_face",
@@ -264,7 +549,14 @@
       "description": "This watch face energizes all segments on the screen at once.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 62,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "baby_kicks_face",
@@ -275,7 +567,14 @@
       "description": "Count the movements of your in-utero baby. Background: This practice is recommended particularly in the third trimester",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 888,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "beats_face",
@@ -286,7 +585,14 @@
       "description": "The Beat Time face displays the current Swatch Internet Time, or .beat time. This is a decimal time system that divides the day into 1000 beats. 0 beats = 00:00:00.000 UTC+1, also known as BMT time - Biel Mean Time.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 329,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "blackjack_face",
@@ -297,7 +603,14 @@
       "description": "====================== Simple blackjack game. Aces are 11 unless you'd but, and if so, they become 1.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 1778,
+      "ram_bytes": 87,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "breathing_face",
@@ -308,7 +621,14 @@
       "description": "Breathing is a complication for guiding boxed breathing sessions. Boxed breathing is a technique to help you stay calm and improve concentration in stressful situations.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 719,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "character_set_face",
@@ -319,7 +639,14 @@
       "description": "This watch face displays all of the characters in the Sensor Watch character set. You can advance from one character to the next with a short press of the ALARM button.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 165,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "chirpy_demo_face",
@@ -330,7 +657,16 @@
       "description": "This face demonstrates the chirpy-tx library. It is intended to help you include chirpy-tx in your own watch faces that need to transmit data out of the watch.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 1018,
+      "ram_bytes": 318,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [
+        "chirpy_tx"
+      ],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "close_enough_face",
@@ -341,7 +677,14 @@
       "description": "Displays the current time; but only in periods of 5. Some examples: - 5:10 is \"10 past 5\" displayed as \"10 P 5\"",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 662,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "countdown_face",
@@ -352,7 +695,23 @@
       "description": "Slight extension of the original countdown face by Wesley Ellis. - Press the light button to enter setting mode and adjust the countdown timer.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 1266,
+      "ram_bytes": 1,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [
+        {
+          "key": "default_minutes",
+          "label": "Default Countdown (minutes, 1-99)",
+          "type": "int",
+          "min": 1,
+          "max": 99,
+          "default": 3
+        }
+      ]
     },
     {
       "id": "counter_face",
@@ -363,7 +722,14 @@
       "description": "Counter face is designed to count the number of running laps during exercises. Usage: Short-press ALARM to increment the counter (loops at 99)",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 360,
+      "ram_bytes": 15,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "days_since_face",
@@ -374,7 +740,14 @@
       "description": "DAYS SINCE face (previously Day One) This watch face displays the number of days since or until a given date. It was originally designed to display the number of days youve been alive,",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 1213,
+      "ram_bytes": 4,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "deadline_face",
@@ -385,7 +758,14 @@
       "description": "# Deadline Face This is a watch face for tracking deadlines. It draws inspiration from other watch faces of the project but focuses on keeping track of",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 2095,
+      "ram_bytes": 15,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "endless_runner_face",
@@ -396,7 +776,14 @@
       "description": "This is a basic endless-runner, like the [Chrome Dino game](https://en.wikipedia.org/wiki/Dinosaur_Game). On the title screen, you can select a difficulty by long-pressing LIGHT or toggle sound by long-pressing ALARM. LED or ALARM are used to jump.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 2789,
+      "ram_bytes": 128,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "fesk_demo_lite_face",
@@ -407,7 +794,16 @@
       "description": "The very simplest demo of using the FESK transmission library in a watch face. Press the Alarm button to start a FESK transmission of the text \"test\".",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 113,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [
+        "fesk_tx"
+      ],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "finetune_face",
@@ -418,7 +814,14 @@
       "description": "FineTune face allows to align watch with sub-second precision in 25/250ms accuracy. Counts time since previous finetune, and allows to calculate & apply ppm correction for nanosec.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 990,
+      "ram_bytes": 5,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "higher_lower_game_face",
@@ -429,7 +832,14 @@
       "description": "====================== A game face based on the \"higher-lower\" card game where the objective is to correctly guess if the next card will be higher or lower than the last revealed cards.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 1328,
+      "ram_bytes": 61,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "interval_face",
@@ -440,7 +850,31 @@
       "description": "This face brings 9 customizable interval timers to the sensor watch, to be used as hiit training device and/or for time management techniques. - There are 9 interval timer slots, you can cycle through these with the",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 3177,
+      "ram_bytes": 18,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [
+        {
+          "key": "work_min",
+          "label": "Slot 1 Focus / Work (minutes, 1-60)",
+          "type": "int",
+          "min": 1,
+          "max": 60,
+          "default": 25
+        },
+        {
+          "key": "break_min",
+          "label": "Slot 1 Break (minutes, 1-30)",
+          "type": "int",
+          "min": 1,
+          "max": 30,
+          "default": 5
+        }
+      ]
     },
     {
       "id": "irda_upload_face",
@@ -451,7 +885,17 @@
       "description": "Temporary watch face for playing with the light sensor.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 747,
+      "ram_bytes": 0,
+      "requires_board": [
+        "sensorwatch_pro"
+      ],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [],
+      "hardware_badge": "PRO ONLY"
     },
     {
       "id": "ish_face",
@@ -462,7 +906,14 @@
       "description": "ISH FACE: A deliberately vague watch face that displays approximate time with three configurable vagueness levels. Perfect for vacation mode when precise time isn't needed. Vagueness levels:",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 520,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "ke_decimal_time_face",
@@ -473,7 +924,14 @@
       "description": "K (Decimal Time) This watch face is an optional replacement for the standard Clock face. Like the standard Clock face, it displays the time and weekday at the top,",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 401,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "kitchen_conversions_face",
@@ -484,7 +942,14 @@
       "description": "A face that allows the user to convert between common kitchen units of measurement How to use ----------",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 2104,
+      "ram_bytes": 52,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "lander_face",
@@ -495,7 +960,14 @@
       "description": "My remake of a classic planet landing game. Objective: Safely land the Cringeworthy. Use your limited fuel supply to achieve a soft touch-down.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 2870,
+      "ram_bytes": 105,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "mars_time_face",
@@ -506,7 +978,32 @@
       "description": "This watch face is dedicated to Martian timekeeping. It has several modes, and can display either a time or a date. Pressing the ALARM button cycles through different time zones on Mars:",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 757,
+      "ram_bytes": 21,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
+    },
+    {
+      "id": "minimal_phase_face",
+      "name": "Minimal Phase",
+      "category": "complication",
+      "source": "./watch-faces/complication/minimal_phase_face.c",
+      "header": "./watch-faces/complication/minimal_phase_face.h",
+      "description": "Displays real-time circadian phase score (0-100) using the phase engine. Requires homebase configuration (location + timezone) to generate seasonal data table. Without homebase, displays \"--\".",
+      "requires_sensor": null,
+      "default": false,
+      "default_position": null,
+      "flash_bytes": 926,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": true,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "nanosec_face",
@@ -517,7 +1014,14 @@
       "description": "The goal of nanosec face is dramatic improvement of SensorWatch accuracy. Minimum goal is <60 seconds of error per year. Full success is if we can reach <15 seconds per year (<0.47ppm error).",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 1655,
+      "ram_bytes": 26,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "peek_memory_face",
@@ -528,7 +1032,14 @@
       "description": "This watch face displays a location in memory in a given format. Currently hard coded but would be cool to let user select it somehow. Only works with custom LCD. This is for debugging purposes only.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 339,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "periodic_table_face",
@@ -539,7 +1050,14 @@
       "description": "Allows for viewing data of the Periodic Table on your wrist. When looking at an element, it'll show you the atomic number on the center of the screen, symbol on the right or top, and it's group on the top-right.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 4799,
+      "ram_bytes": 8,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "ping_face",
@@ -550,7 +1068,14 @@
       "description": "I saw the face made on the Ollee watch and thought it'd be fun to have on my Sensorwatch. On the title screen, you can select a difficulty by long-pressing LIGHT or toggle sound by long-pressing ALARM. ALARM are used to paddle. Holding the ALARM button longer makes the paddle travel further.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 1646,
+      "ram_bytes": 30,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "probability_face",
@@ -561,7 +1086,14 @@
       "description": "This face is a dice-rolling random number generator. Supports dice with 2, 4, 6, 8, 10, 12, 20, or 100 sides. Display format:",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 699,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "pulsometer_face",
@@ -572,7 +1104,23 @@
       "description": "The pulsometer implements a classic mechanical watch complication. A mechanical pulsometer involves a chronograph with a scale that allows the user to compute the number of heart beats per minute",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 479,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [
+        {
+          "key": "calibration_default",
+          "label": "Default Pulse Count (5-60)",
+          "type": "int",
+          "min": 5,
+          "max": 60,
+          "default": 30
+        }
+      ]
     },
     {
       "id": "rtccount_face",
@@ -583,7 +1131,14 @@
       "description": "A test face to inspect some metrics of the rtc-counter32 mode.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 406,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "set_time_face",
@@ -594,7 +1149,14 @@
       "description": "The default method for adjusting Sensor Watch time. The Time Set watch face allows you to set the time on Sensor Watch. Use the LIGHT button to advance through the field you are setting, and the",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 987,
+      "ram_bytes": 5,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "simon_face",
@@ -605,7 +1167,14 @@
       "description": "----------- The classic electronic game, Simon, reduced to be played on a Sensor-Watch How to play:",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 1288,
+      "ram_bytes": 18,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "simple_coin_flip_face",
@@ -616,7 +1185,14 @@
       "description": "A extremely simple coin flip face updated from Wesley Aptekar-Cassels version. Press ALARM or LIGHT to flip a coin, after a short animation it will display \"Heads\" or \"Tails\". Press ALARM or LIGHT to flip again.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 516,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "sleep_score_face",
@@ -627,7 +1203,14 @@
       "description": "Sleep Score (SL) Face Displays single-night sleep quality score (0-100): - 50% duration (7-8h optimal)",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 366,
+      "ram_bytes": 149,
+      "requires_board": [],
+      "requires_phase_engine": true,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "smart_alarm_face",
@@ -638,7 +1221,14 @@
       "description": "Intelligent alarm that wakes user during light sleep phase within a configured time window, improving wake quality and alertness. Features:",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 1905,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": true,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "squash_face",
@@ -649,7 +1239,14 @@
       "description": "Keep track of scores in a squash match: - Light button: Increment player 1's score - Alarm button: Increment player 2's score",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 376,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "stopwatch_face",
@@ -660,7 +1257,14 @@
       "description": "The Stopwatch face provides basic stopwatch functionality: you can start and stop the stopwatch with the alarm button. Pressing the light button when the timer is stopped resets it.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 570,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "tally_face",
@@ -671,7 +1275,26 @@
       "description": "Tally face is designed to act as a tally counter. Alarm Press: Decrement",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 568,
+      "ram_bytes": 9,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": [
+        {
+          "key": "preset_mode",
+          "label": "Preset Mode",
+          "type": "select",
+          "options": [
+            "NONE",
+            "TALLY_FACE_PRESETS_MTG",
+            "TALLY_FACE_PRESETS_YUGIOH"
+          ],
+          "default": "NONE"
+        }
+      ]
     },
     {
       "id": "tarot_face",
@@ -682,7 +1305,14 @@
       "description": "Draw from a deck of tarot cards. Can choose between major arcana only or entire deck. In tarot reading, a card orientation can be upright or inverted, and the",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 1338,
+      "ram_bytes": 336,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "temperature_display_face",
@@ -693,7 +1323,14 @@
       "description": "THERMISTOR READOUT (aka Temperature Display) This watch face is designed to work with either the Temperature + GPIO sensor board or the Temperature + Light sensor board. It reads the current",
       "requires_sensor": "sensor",
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 326,
+      "ram_bytes": 1,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "temperature_forecast_face",
@@ -704,7 +1341,14 @@
       "description": "Displays 7-day weather forecast using the forecast_table API. Usage: - MODE short: Cycle through 7 days (today 6 days out)",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 2834,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "temperature_logging_face",
@@ -715,7 +1359,14 @@
       "description": "THERMISTOR LOGGING (aka Temperature Log) This watch face automatically logs the temperature once an hour, and maintains a 36-hour log of readings. This watch face is admittedly rather",
       "requires_sensor": "sensor",
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 649,
+      "ram_bytes": 1,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "totp_face",
@@ -726,7 +1377,17 @@
       "description": "Time-based one-time password (TOTP) generator Generate one-time passwords often used for two-factor authentication. The secret key must be set by hand, by editing \"totp_face.c\".",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 475,
+      "ram_bytes": 32,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [
+        "totp"
+      ],
+      "extra_sources": [],
+      "params": [],
+      "security_note": "Avoid putting TOTP base32 secrets into public GitHub Actions builds. Prefer totp_lfs_face (loads totp_uris.txt locally over USB) or export build_config.json for a local build."
     },
     {
       "id": "totp_lfs_face",
@@ -737,7 +1398,16 @@
       "description": "Time-based one-time password (TOTP) generator using LFS Reads from a file \"totp_uris.txt\", containing a single secret key in a series of URLs. Each line is what's in a QR code, e.g.:",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 1795,
+      "ram_bytes": 493,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [
+        "totp"
+      ],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "wareki_face",
@@ -748,7 +1418,14 @@
       "description": "Display Japanese era names (Wareki) The displayed Japanese Era can be changed by the buttons on the watch, making it also usable as a converter between the Gregorian calendar and the Japanese Era. Light button: Subtract one year from the Japanese Era.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 681,
+      "ram_bytes": 2,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "wordle_face",
@@ -759,7 +1436,14 @@
       "description": "A port of NY Times' Wordle game (https://www.nytimes.com/games/wordle/index.html) A random 5 letter word is chosen and you have WORDLE_MAX_ATTEMPTS attempts to guess it. Each guess must be a valid 5-letter word found in _legal_words in the C file.",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 16461,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": false,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     },
     {
       "id": "zone_display_face",
@@ -770,7 +1454,14 @@
       "description": "",
       "requires_sensor": null,
       "default": false,
-      "default_position": null
+      "default_position": null,
+      "flash_bytes": 311,
+      "ram_bytes": 0,
+      "requires_board": [],
+      "requires_phase_engine": true,
+      "lib_deps": [],
+      "extra_sources": [],
+      "params": []
     }
   ],
   "categories": [

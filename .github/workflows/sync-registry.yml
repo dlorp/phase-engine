@@ -8,6 +8,8 @@ on:
       - 'watch-faces.mk'
       - 'watch-faces/**/*.h'
       - 'movement_config.h'
+      - 'builder/face_params_manifest.json'
+      - 'builder/face_sizes.json'
       - '.github/scripts/generate_face_registry.py'
       - '.github/scripts/settings_discovery.py'
 

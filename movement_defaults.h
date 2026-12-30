@@ -1,12 +1,25 @@
 // movement_defaults.h - First-boot runtime defaults
-// These values initialize BKUP registers on first boot only.
-// After first boot, user changes are preserved across resets.
-// Override any value by passing -DMOVEMENT_DEFAULT_* to the compiler.
+// These values initialize BKUP registers and env_cfg.bin on first boot only.
+// After first boot, user changes (on-wrist or via Unified Comms) are preserved across resets.
+// Override any value by passing -DMOVEMENT_DEFAULT_* to the compiler or via movement_defaults.h.
 #ifndef MOVEMENT_DEFAULTS_H_
 #define MOVEMENT_DEFAULTS_H_
 
+#include <stdbool.h>
+#include "zones.h"
+
+// BKUP[0]: Initial timezone index (UTZ_* enum, 0..NUM_ZONE_NAMES-1)
+#ifndef MOVEMENT_DEFAULT_TIMEZONE
+#define MOVEMENT_DEFAULT_TIMEZONE UTZ_UTC
+#endif
+
+// BKUP[0]: Measurement units (false = metric C/m, true = imperial F/ft)
+#ifndef MOVEMENT_DEFAULT_USE_IMPERIAL_UNITS
+#define MOVEMENT_DEFAULT_USE_IMPERIAL_UNITS false
+#endif
+
 // BKUP[1]: Location (hundredths of a degree, int16_t range -18000 to 18000)
-// Default 0,0 means no location pre-configured (user sets via watch face).
+// Default 0,0 means no location pre-configured (user sets via watch face or Unified Comms).
 #ifndef MOVEMENT_DEFAULT_LATITUDE
 #define MOVEMENT_DEFAULT_LATITUDE 0
 #endif
@@ -28,14 +41,56 @@
 #define MOVEMENT_DEFAULT_ACTIVE_HOURS_ENABLED true
 #endif
 
-// Compile-time range guards — catches out-of-range -D overrides at build time.
+// BKUP[3]: Phase Engine and backlight craft defaults
+#ifndef MOVEMENT_DEFAULT_PHASE_ENGINE_BOOT
+#define MOVEMENT_DEFAULT_PHASE_ENGINE_BOOT true
+#endif
+
+#ifndef MOVEMENT_DEFAULT_CIRCADIAN_SPECTRAL_LED
+#ifdef PHASE_ENGINE_ENABLED
+#define MOVEMENT_DEFAULT_CIRCADIAN_SPECTRAL_LED true
+#else
+#define MOVEMENT_DEFAULT_CIRCADIAN_SPECTRAL_LED false
+#endif
+#endif
+
+#ifndef MOVEMENT_DEFAULT_QUIET_MUTE
+#define MOVEMENT_DEFAULT_QUIET_MUTE false
+#endif
+
+// env_cfg.bin: Navigation and marine/almanac defaults (updatable live via Unified Comms)
+#ifndef MOVEMENT_DEFAULT_DECLINATION_DEG10
+#define MOVEMENT_DEFAULT_DECLINATION_DEG10 0    // tenths of a degree (-1800..1800)
+#endif
+
+#ifndef MOVEMENT_DEFAULT_LUNITIDAL_MIN
+#define MOVEMENT_DEFAULT_LUNITIDAL_MIN 0        // lunitidal interval in minutes (0..745)
+#endif
+
+#ifndef MOVEMENT_DEFAULT_TIDE_RANGE_DM
+#define MOVEMENT_DEFAULT_TIDE_RANGE_DM 0        // mean tide range in decimeters (0..250)
+#endif
+
+#ifndef MOVEMENT_DEFAULT_TIDE_STATION
+#define MOVEMENT_DEFAULT_TIDE_STATION "---"     // 3-char station code
+#endif
+
+// Compile-time range guards -- catches out-of-range -D overrides at build time.
+_Static_assert(MOVEMENT_DEFAULT_TIMEZONE < NUM_ZONE_NAMES,
+    "MOVEMENT_DEFAULT_TIMEZONE must be a valid UTZ_* index (< NUM_ZONE_NAMES)");
 _Static_assert(MOVEMENT_DEFAULT_ACTIVE_HOURS_START <= 95,
     "MOVEMENT_DEFAULT_ACTIVE_HOURS_START must be 0-95 (quarter-hour increments)");
 _Static_assert(MOVEMENT_DEFAULT_ACTIVE_HOURS_END <= 95,
     "MOVEMENT_DEFAULT_ACTIVE_HOURS_END must be 0-95 (quarter-hour increments)");
-_Static_assert(MOVEMENT_DEFAULT_LATITUDE >= -18000 && MOVEMENT_DEFAULT_LATITUDE <= 18000,
-    "MOVEMENT_DEFAULT_LATITUDE must be -18000 to 18000 (hundredths of a degree)");
+_Static_assert(MOVEMENT_DEFAULT_LATITUDE >= -9000 && MOVEMENT_DEFAULT_LATITUDE <= 9000,
+    "MOVEMENT_DEFAULT_LATITUDE must be -9000 to 9000 (hundredths of a degree)");
 _Static_assert(MOVEMENT_DEFAULT_LONGITUDE >= -18000 && MOVEMENT_DEFAULT_LONGITUDE <= 18000,
     "MOVEMENT_DEFAULT_LONGITUDE must be -18000 to 18000 (hundredths of a degree)");
+_Static_assert(MOVEMENT_DEFAULT_DECLINATION_DEG10 >= -1800 && MOVEMENT_DEFAULT_DECLINATION_DEG10 <= 1800,
+    "MOVEMENT_DEFAULT_DECLINATION_DEG10 must be -1800 to 1800 (tenths of a degree)");
+_Static_assert(MOVEMENT_DEFAULT_LUNITIDAL_MIN <= 745,
+    "MOVEMENT_DEFAULT_LUNITIDAL_MIN must be 0-745 (minutes)");
+_Static_assert(MOVEMENT_DEFAULT_TIDE_RANGE_DM <= 250,
+    "MOVEMENT_DEFAULT_TIDE_RANGE_DM must be 0-250 (decimeters)");
 
 #endif // MOVEMENT_DEFAULTS_H_

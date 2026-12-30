@@ -1,0 +1,214 @@
+{
+  "version": "2.0",
+  "presets": [
+    {
+      "id": "phase_engine",
+      "name": "Phase Engine (Flagship)",
+      "tagline": "Circadian tracking, spectral fade LED, sleep tracker, PSG zone chimes, and Unified Comms.",
+      "config": {
+        "schema_version": 2,
+        "preset_id": "phase_engine",
+        "hardware": { "board": "sensorwatch_pro", "display": "classic" },
+        "faces": {
+          "primary": [
+            "wyoscan_face", "clock_face", "timer_face", "fast_stopwatch_face",
+            "advanced_alarm_face", "sleep_tracker_face", "circadian_score_face",
+            "oracle_face", "world_clock_face", "moon_phase_face", "sunrise_sunset_face"
+          ],
+          "secondary": [
+            "comms_face", "lis2dw_monitor_face", "light_sensor_face", "voltage_face", "settings_face"
+          ],
+          "tertiary": [
+            "emergence_face", "momentum_face", "active_face", "descent_face"
+          ]
+        },
+        "global": {
+          "timezone_utz": "UTZ_ANCHORAGE",
+          "location": { "lat": 61.22, "lon": -149.90, "tz": "AKST", "declination_deg10": 145 },
+          "tide": { "station_code": "ANC", "lunitidal_min": 318, "range_dm": 88 },
+          "clock_24h": false,
+          "use_imperial_units": false,
+          "active_hours": { "enabled": true, "start_qh": 16, "end_qh": 92 },
+          "led": { "red": 0, "green": 15, "blue": 0, "duration": 1, "smooth_fade": true, "circadian_spectral": true },
+          "audio": {
+            "button_sound": true, "quiet_mute": false,
+            "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
+            "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+          },
+          "power": { "timeout_interval": 0, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
+          "phase_engine": {
+            "enabled": true, "default_active_on_boot": true,
+            "zone_boundaries": [25, 50, 75], "zone_swap_enabled": false
+          }
+        },
+        "face_config": {}
+      }
+    },
+    {
+      "id": "expedition",
+      "name": "Expedition / Frogman",
+      "tagline": "24h field timepiece with night-vision red LED, solar/lunar timing, temp logging, and Unified Comms.",
+      "config": {
+        "schema_version": 2,
+        "preset_id": "expedition",
+        "hardware": { "board": "sensorwatch_pro", "display": "classic" },
+        "faces": {
+          "primary": [
+            "clock_face", "sunrise_sunset_face", "moon_phase_face", "temperature_display_face",
+            "fast_stopwatch_face", "timer_face", "world_clock_face", "advanced_alarm_face"
+          ],
+          "secondary": [
+            "comms_face", "temperature_logging_face", "voltage_face", "settings_face", "set_time_face"
+          ],
+          "tertiary": [
+            "lis2dw_monitor_face", "light_sensor_face"
+          ]
+        },
+        "global": {
+          "timezone_utz": "UTZ_UTC",
+          "location": { "lat": 0.0, "lon": 0.0, "tz": "UTC", "declination_deg10": 0 },
+          "tide": { "station_code": "---", "lunitidal_min": 0, "range_dm": 0 },
+          "clock_24h": true,
+          "use_imperial_units": false,
+          "active_hours": { "enabled": true, "start_qh": 20, "end_qh": 92 },
+          "led": { "red": 15, "green": 0, "blue": 0, "duration": 2, "smooth_fade": true, "circadian_spectral": false },
+          "audio": {
+            "button_sound": true, "quiet_mute": false,
+            "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
+            "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+          },
+          "power": { "timeout_interval": 1, "low_energy_interval": 3, "nosleep": false, "debounce_ticks": 0 },
+          "phase_engine": {
+            "enabled": false, "default_active_on_boot": false,
+            "zone_boundaries": [25, 50, 75], "zone_swap_enabled": false
+          }
+        },
+        "face_config": {
+          "world_clock_face": { "zones": "UTC,UTZ_UTC" }
+        }
+      }
+    },
+    {
+      "id": "minimal",
+      "name": "Minimalist Daily",
+      "tagline": "Fast, uncluttered F-91W daily driver compatible with every Sensor Watch board.",
+      "config": {
+        "schema_version": 2,
+        "preset_id": "minimal",
+        "hardware": { "board": "sensorwatch_green", "display": "classic" },
+        "faces": {
+          "primary": [
+            "clock_face", "alarm_face", "fast_stopwatch_face", "timer_face", "sunrise_sunset_face"
+          ],
+          "secondary": [
+            "voltage_face", "settings_face", "set_time_face"
+          ],
+          "tertiary": []
+        },
+        "global": {
+          "timezone_utz": "UTZ_UTC",
+          "location": { "lat": 0.0, "lon": 0.0, "tz": "UTC", "declination_deg10": 0 },
+          "tide": { "station_code": "---", "lunitidal_min": 0, "range_dm": 0 },
+          "clock_24h": false,
+          "use_imperial_units": false,
+          "active_hours": { "enabled": true, "start_qh": 24, "end_qh": 92 },
+          "led": { "red": 0, "green": 15, "blue": 0, "duration": 1, "smooth_fade": true, "circadian_spectral": false },
+          "audio": {
+            "button_sound": true, "quiet_mute": false,
+            "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
+            "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+          },
+          "power": { "timeout_interval": 0, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
+          "phase_engine": {
+            "enabled": false, "default_active_on_boot": false,
+            "zone_boundaries": [25, 50, 75], "zone_swap_enabled": false
+          }
+        },
+        "face_config": {}
+      }
+    },
+    {
+      "id": "sovereign",
+      "name": "Sovereign Air-Gap",
+      "tagline": "Silent 24h security timepiece with local-LFS TOTP, UTC world clock, precision finetune, and comms.",
+      "config": {
+        "schema_version": 2,
+        "preset_id": "sovereign",
+        "hardware": { "board": "sensorwatch_pro", "display": "classic" },
+        "faces": {
+          "primary": [
+            "clock_face", "totp_lfs_face", "world_clock_face", "countdown_face", "advanced_alarm_face", "days_since_face"
+          ],
+          "secondary": [
+            "comms_face", "finetune_face", "nanosec_face", "voltage_face", "settings_face", "set_time_face"
+          ],
+          "tertiary": []
+        },
+        "global": {
+          "timezone_utz": "UTZ_UTC",
+          "location": { "lat": 0.0, "lon": 0.0, "tz": "UTC", "declination_deg10": 0 },
+          "tide": { "station_code": "---", "lunitidal_min": 0, "range_dm": 0 },
+          "clock_24h": true,
+          "use_imperial_units": false,
+          "active_hours": { "enabled": true, "start_qh": 20, "end_qh": 92 },
+          "led": { "red": 15, "green": 4, "blue": 0, "duration": 1, "smooth_fade": true, "circadian_spectral": false },
+          "audio": {
+            "button_sound": false, "quiet_mute": true,
+            "button_volume": "SOFT", "signal_volume": "SOFT", "alarm_volume": "LOUD",
+            "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+          },
+          "power": { "timeout_interval": 0, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
+          "phase_engine": {
+            "enabled": false, "default_active_on_boot": false,
+            "zone_boundaries": [25, 50, 75], "zone_swap_enabled": false
+          }
+        },
+        "face_config": {
+          "world_clock_face": { "zones": "UTC,UTZ_UTC" }
+        }
+      }
+    },
+    {
+      "id": "celestial",
+      "name": "Astronaut / Celestial",
+      "tagline": "Solar, lunar, Martian Sol, Internet Beats, and UTC timekeeping on Classic or Custom LCD.",
+      "config": {
+        "schema_version": 2,
+        "preset_id": "celestial",
+        "hardware": { "board": "sensorwatch_pro", "display": "classic" },
+        "faces": {
+          "primary": [
+            "clock_face", "sunrise_sunset_face", "moon_phase_face", "mars_time_face",
+            "world_clock_face", "beats_face", "ke_decimal_time_face", "temperature_display_face"
+          ],
+          "secondary": [
+            "comms_face", "voltage_face", "settings_face", "set_time_face"
+          ],
+          "tertiary": []
+        },
+        "global": {
+          "timezone_utz": "UTZ_UTC",
+          "location": { "lat": 28.57, "lon": -80.65, "tz": "EST", "declination_deg10": -68 },
+          "tide": { "station_code": "---", "lunitidal_min": 0, "range_dm": 0 },
+          "clock_24h": true,
+          "use_imperial_units": false,
+          "active_hours": { "enabled": true, "start_qh": 20, "end_qh": 92 },
+          "led": { "red": 15, "green": 6, "blue": 0, "duration": 2, "smooth_fade": true, "circadian_spectral": false },
+          "audio": {
+            "button_sound": true, "quiet_mute": false,
+            "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
+            "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+          },
+          "power": { "timeout_interval": 1, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
+          "phase_engine": {
+            "enabled": false, "default_active_on_boot": false,
+            "zone_boundaries": [25, 50, 75], "zone_swap_enabled": false
+          }
+        },
+        "face_config": {
+          "world_clock_face": { "zones": "UTC,UTZ_UTC" }
+        }
+      }
+    }
+  ]
+}

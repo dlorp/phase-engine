@@ -191,26 +191,25 @@ static void process_packet(comms_face_state_t *state) {
                     ((int16_t)state->rx_state.rx_buffer[6] << 0) |
                     ((int16_t)state->rx_state.rx_buffer[7] << 8);
 
-                // tz_offset is received from the sender but NOT applied here.
-                // watch_rtc_set_unix_time() expects a raw UTC Unix timestamp;
-                // the RTC hardware converts to local time internally.  Adding
-                // tz_offset here would cause double-correction (e.g. in AKST
-                // the watch would show 01:00 instead of 10:00).
-                (void)tz_offset;  // retained for future use / logging
-
                 // Validate timestamp is within a plausible range (2020-01-01 to 2100-12-31).
-                // The previous check derived hour/minute from the adjusted value and tested
-                // hour > 23 || minute > 59, but those conditions can never be true: hour is
-                // always 0-23 (timestamp % 86400 / 3600) and minute is always 0-59
-                // (timestamp % 3600 / 60).  That dead check passed epoch 0 and any garbage
-                // value.  Test the raw timestamp directly instead.
                 if (timestamp < 1577836800UL || timestamp > 4133980799UL) {
                     state->rx_error_code = RX_ERROR_INVALID_TYPE;
                     state->mode = COMMS_MODE_RX_ERROR;
                     break;
                 }
 
-                watch_rtc_set_unix_time(timestamp);  // pass raw UTC
+                // Set raw UTC timestamp (also updates top-of-minute alarm + DST cache)
+                movement_set_utc_timestamp(timestamp);
+
+                // Apply signed timezone offset in minutes (-720..+840) to closest UTZ_* zone
+                if (tz_offset >= -720 && tz_offset <= 840) {
+                    uint8_t tz_idx = movement_find_timezone_index_for_offset_min(tz_offset);
+                    movement_env_config_t cfg;
+                    movement_get_env_config(&cfg);
+                    cfg.timezone_index = tz_idx;
+                    movement_set_env_config(&cfg);
+                }
+
                 state->mode = COMMS_MODE_RX_DONE;
             } else {
                 state->rx_error_code = RX_ERROR_INVALID_LENGTH;
@@ -219,8 +218,12 @@ static void process_packet(comms_face_state_t *state) {
             break;
 
         case PACKET_TYPE_CONFIG:
-            // Config update (not yet implemented)
-            state->mode = COMMS_MODE_RX_DONE;
+            if (len >= 2 && movement_apply_config_tlv(&state->rx_state.rx_buffer[2], len)) {
+                state->mode = COMMS_MODE_RX_DONE;
+            } else {
+                state->rx_error_code = RX_ERROR_INVALID_TYPE;
+                state->mode = COMMS_MODE_RX_ERROR;
+            }
             break;
 
         case PACKET_TYPE_ACK:

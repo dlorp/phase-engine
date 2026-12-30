@@ -17,7 +17,7 @@ extern volatile movement_state_t movement_state;
 #endif
 
 static void _minimal_phase_face_update_display(minimal_phase_state_t *state) {
-    char bot[8];
+    char bot[12];
 
     watch_clear_colon();
 

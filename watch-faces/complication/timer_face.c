@@ -28,7 +28,13 @@
 #include "watch.h"
 #include "watch_utility.h"
 
+#ifdef TIMER_CUSTOM_VALUES
+static const uint32_t _default_timer_values[] = { TIMER_CUSTOM_VALUES };
+#else
 static const uint32_t _default_timer_values[] = {0x000200, 0x000500, 0x000A00, 0x001400, 0x002D02}; // default timers: 2 min, 5 min, 10 min, 20 min, 2 h 45 min
+#endif
+_Static_assert(sizeof(_default_timer_values) / sizeof(uint32_t) <= TIMER_SLOTS,
+    "TIMER_CUSTOM_VALUES must contain at most TIMER_SLOTS entries");
 
 // sound sequence for a single beeping sequence
 static const int8_t _sound_seq_beep[] = {BUZZER_NOTE_C8, 3, BUZZER_NOTE_REST, 3, -2, 2, BUZZER_NOTE_C8, 5, BUZZER_NOTE_REST, 25, 0};
