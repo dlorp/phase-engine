@@ -47,7 +47,7 @@
  *   - Signal indicator shows when smart alarm is enabled
  *
  * Storage:
- *   - Configuration stored in BKUP[3] register
+ *   - Configuration stored in BKUP[4] register
  *   - Bits 0-6: Window start (0-95, 15-min increments)
  *   - Bits 7-13: Window end (0-95, 15-min increments)
  *   - Bit 14: Smart alarm enabled/disabled
@@ -75,13 +75,15 @@ typedef enum {
 } smart_alarm_setting_mode_t;
 
 // Smart alarm state structure
-// Storage in BKUP[3] allows persistence across power cycles
+// Storage in BKUP[4] avoids colliding with movement_get_reserved() in BKUP[3]
 typedef struct {
     uint32_t window_start : 7;      // 0-95 (15-min increments, 0=00:00, 95=23:45)
     uint32_t window_end : 7;        // 0-95 (15-min increments)
     uint32_t alarm_enabled : 1;     // Smart alarm on/off
     uint32_t reserved : 1;          // Reserved for future use
     smart_alarm_setting_mode_t setting_mode : 2;  // Current UI setting mode
+    uint8_t watch_face_index;       // Index for snapping on alarm trigger
+    uint16_t last_fired_day;        // Day-of-year guard to fire once per day
     bool alarming;                  // True while alarm is playing
     uint16_t alarm_ticks;           // Tick counter for LED breathing sync
 } smart_alarm_state_t;

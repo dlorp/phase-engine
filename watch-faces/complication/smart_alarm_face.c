@@ -29,6 +29,17 @@
 #include "watch.h"
 #include "watch_utility.h"
 
+extern volatile movement_state_t movement_state;
+
+#define SMART_ALARM_BKUP_REG 4
+
+static void _smart_alarm_save(const smart_alarm_state_t *state) {
+    uint32_t bkup = (state->window_start  & 0x7F)        |
+                    ((state->window_end   & 0x7F) << 7)  |
+                    ((state->alarm_enabled & 0x01) << 14);
+    watch_store_backup_data(bkup, SMART_ALARM_BKUP_REG);
+}
+
 // Fairy Fountain alarm tune - progressive wake sequence
 // 3-phase acceleration: Dreamy → Building → Urgent
 // B4-E5-A5-B5 warm lower octave, progressing to B5-E6-A6-B6 high cascade
@@ -153,38 +164,51 @@ static void _smart_alarm_display_window(smart_alarm_state_t *state) {
         if (display_end_hour == 0) display_end_hour = 12;
     }
 
-    char lcdbuf[11];
-    
+    char lcdbuf[8];
+    char top_r[6];
+    uint8_t width_inc = (state->window_end >= state->window_start)
+                      ? (uint8_t)(state->window_end - state->window_start)
+                      : (uint8_t)(96 - state->window_start + state->window_end);
+    uint16_t width_min = (uint16_t)width_inc * 15u;
+    if (width_min <= 30u) {
+        // Show window width in minutes (0..30; Classic LCD Pos 2 safe)
+        watch_clear_indicator(WATCH_INDICATOR_LAP);
+        snprintf(top_r, sizeof(top_r), "%2u", (unsigned)width_min);
+    } else {
+        // Show rounded whole hours (1..24; Classic LCD Pos 2 safe) with LAP indicator
+        uint16_t width_hr = (width_min + 30u) / 60u;
+        if (width_hr > 24u) width_hr = 24u;
+        watch_set_indicator(WATCH_INDICATOR_LAP);
+        snprintf(top_r, sizeof(top_r), "%2u", (unsigned)width_hr);
+    }
+
     if (state->setting_mode == SMART_ALARM_SETTING_WINDOW_START) {
-        // Show "S" prefix when setting start time
-        sprintf(lcdbuf, "S %2d%02d  ", display_start_hour, start_minute);
+        watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "StA", "St");
+        watch_display_text(WATCH_POSITION_TOP_RIGHT, top_r);
+        snprintf(lcdbuf, sizeof(lcdbuf), "%2u%02u  ", (unsigned)display_start_hour, (unsigned)start_minute);
         if (!movement_clock_mode_24h() && start_pm) {
             watch_set_indicator(WATCH_INDICATOR_PM);
         } else {
             watch_clear_indicator(WATCH_INDICATOR_PM);
         }
     } else if (state->setting_mode == SMART_ALARM_SETTING_WINDOW_END) {
-        // Show "E" prefix when setting end time
-        sprintf(lcdbuf, "E %2d%02d  ", display_end_hour, end_minute);
+        watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "EnD", "En");
+        watch_display_text(WATCH_POSITION_TOP_RIGHT, top_r);
+        snprintf(lcdbuf, sizeof(lcdbuf), "%2u%02u  ", (unsigned)display_end_hour, (unsigned)end_minute);
         if (!movement_clock_mode_24h() && end_pm) {
             watch_set_indicator(WATCH_INDICATOR_PM);
         } else {
             watch_clear_indicator(WATCH_INDICATOR_PM);
         }
     } else {
-        // Normal display: show window start time
-        // (Window end shown in top indicator area)
-        sprintf(lcdbuf, "%2d%02d  ", display_start_hour, start_minute);
+        watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "SmA", "SA");
+        watch_display_text(WATCH_POSITION_TOP_RIGHT, top_r);
+        snprintf(lcdbuf, sizeof(lcdbuf), "%2u%02u  ", (unsigned)display_start_hour, (unsigned)start_minute);
         if (!movement_clock_mode_24h() && start_pm) {
             watch_set_indicator(WATCH_INDICATOR_PM);
         } else {
             watch_clear_indicator(WATCH_INDICATOR_PM);
         }
-        
-        // Show end time in top right
-        char end_buf[7];
-        sprintf(end_buf, "%02d%02d", display_end_hour, end_minute);
-        watch_display_text(WATCH_POSITION_TOP_RIGHT, end_buf);
     }
 
     watch_display_text(WATCH_POSITION_BOTTOM, lcdbuf);
@@ -234,29 +258,29 @@ static void _update_alarm_led(smart_alarm_state_t *state) {
 //
 
 void smart_alarm_face_setup(uint8_t watch_face_index, void **context_ptr) {
-    (void) watch_face_index;
-
     if (*context_ptr == NULL) {
         *context_ptr = malloc(sizeof(smart_alarm_state_t));
         smart_alarm_state_t *state = (smart_alarm_state_t *)*context_ptr;
         memset(*context_ptr, 0, sizeof(smart_alarm_state_t));
+        state->watch_face_index = watch_face_index;
 
-        // Restore settings from BKUP[3] if previously saved
+        // Restore settings from BKUP[4] if previously saved
         // Format: bits 0-6 = window_start, bits 7-13 = window_end, bit 14 = alarm_enabled
-        uint32_t bkup = watch_get_backup_data(3);
+        uint32_t bkup = watch_get_backup_data(SMART_ALARM_BKUP_REG);
         if (bkup != 0) {
             state->window_start   = (bkup >> 0)  & 0x7F;
             state->window_end     = (bkup >> 7)  & 0x7F;
             state->alarm_enabled  = (bkup >> 14) & 0x01;
+            if (state->window_start >= 96) state->window_start = 27;
+            if (state->window_end >= 96)   state->window_end = 29;
         } else {
-            // Default alarm window: 06:45-07:15 (27 to 29 in 15-min increments)
-            // 06:45 = (6 * 4) + 3 = 27
-            // 07:15 = (7 * 4) + 1 = 29
             state->window_start = 27;  // 06:45
             state->window_end = 29;    // 07:15
             state->alarm_enabled = 0;
         }
         state->setting_mode = SMART_ALARM_SETTING_NONE;
+    } else {
+        ((smart_alarm_state_t *)*context_ptr)->watch_face_index = watch_face_index;
     }
 }
 
@@ -267,11 +291,13 @@ void smart_alarm_face_activate(void *context) {
 
 void smart_alarm_face_resign(void *context) {
     smart_alarm_state_t *state = (smart_alarm_state_t *)context;
-    // Persist settings to BKUP[3] on every resign so they survive power cycles
-    uint32_t bkup = (state->window_start  & 0x7F)       |
-                    ((state->window_end   & 0x7F) << 7)  |
-                    ((state->alarm_enabled & 0x01) << 14);
-    watch_store_backup_data(bkup, 3);
+    if (state->alarming) {
+        state->alarming = false;
+        movement_force_led_off();
+        watch_buzzer_abort_sequence();
+    }
+    movement_request_tick_frequency(1);
+    _smart_alarm_save(state);
 }
 
 bool smart_alarm_face_loop(movement_event_t event, void *context) {
@@ -279,6 +305,9 @@ bool smart_alarm_face_loop(movement_event_t event, void *context) {
 
     switch (event.event_type) {
         case EVENT_ACTIVATE:
+            if (state->alarming) {
+                movement_request_tick_frequency(8);
+            }
             watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "SmA", "SA");
             if (state->alarm_enabled) {
                 watch_set_indicator(WATCH_INDICATOR_SIGNAL);
@@ -344,12 +373,7 @@ bool smart_alarm_face_loop(movement_event_t event, void *context) {
                     watch_set_indicator(WATCH_INDICATOR_SIGNAL);
                     _smart_alarm_display_window(state);
                     // Persist settings immediately after window is confirmed
-                    {
-                        uint32_t bkup = (state->window_start  & 0x7F)       |
-                                        ((state->window_end   & 0x7F) << 7)  |
-                                        ((state->alarm_enabled & 0x01) << 14);
-                        watch_store_backup_data(bkup, 3);
-                    }
+                    _smart_alarm_save(state);
                     break;
             }
             break;
@@ -374,13 +398,7 @@ bool smart_alarm_face_loop(movement_event_t event, void *context) {
                     watch_clear_indicator(WATCH_INDICATOR_SIGNAL);
                     movement_set_alarm_enabled(false);
                 }
-                // Persist the toggled alarm_enabled state immediately
-                {
-                    uint32_t bkup = (state->window_start  & 0x7F)       |
-                                    ((state->window_end   & 0x7F) << 7)  |
-                                    ((state->alarm_enabled & 0x01) << 14);
-                    watch_store_backup_data(bkup, 3);
-                }
+                _smart_alarm_save(state);
             }
             break;
 
@@ -419,19 +437,37 @@ bool smart_alarm_face_loop(movement_event_t event, void *context) {
             }
             break;
 
-        case EVENT_BACKGROUND_TASK:
-            // Alarm triggered - start alarming sequence with LED breathing
+        case EVENT_BACKGROUND_TASK: {
+            watch_date_time_t now = movement_get_local_date_time();
+            state->last_fired_day = watch_utility_days_since_new_year(
+                now.unit.year + WATCH_RTC_REFERENCE_YEAR,
+                now.unit.month,
+                now.unit.day
+            );
             state->alarming = true;
             state->alarm_ticks = 0;
-            movement_request_tick_frequency(8);  // 8Hz for smooth LED breathing
+            // Only switch faces if not already active (avoid calling resign() and self-aborting)
+            if (movement_state.current_face_idx != state->watch_face_index) {
+                movement_move_to_face(state->watch_face_index);
+            } else {
+                movement_request_tick_frequency(8);  // 8Hz for smooth LED breathing
+            }
             movement_play_sequence((int8_t *)smart_alarm_tune, BUZZER_PRIORITY_ALARM);
             break;
+        }
 
         case EVENT_TIMEOUT:
-            movement_move_to_face(0);
+            if (!state->alarming) {
+                movement_move_to_face(0);
+            }
             break;
 
         case EVENT_LOW_ENERGY_UPDATE:
+            if (state->alarming) {
+                state->alarming = false;
+                movement_force_led_off();
+                watch_buzzer_abort_sequence();
+            }
             break;
 
         default:
@@ -439,27 +475,25 @@ bool smart_alarm_face_loop(movement_event_t event, void *context) {
             break;
     }
 
-    return true;
+    return !state->alarming;
 }
 
 movement_watch_face_advisory_t smart_alarm_face_advise(void *context) {
     smart_alarm_state_t *state = (smart_alarm_state_t *)context;
     movement_watch_face_advisory_t retval = { 0 };
 
-    if (state->alarm_enabled) {
+    if (state->alarm_enabled && !state->alarming) {
         watch_date_time_t now = movement_get_local_date_time();
-        
-        // Convert current time to increment index
+        uint16_t today = watch_utility_days_since_new_year(
+            now.unit.year + WATCH_RTC_REFERENCE_YEAR,
+            now.unit.month,
+            now.unit.day
+        );
         uint8_t current_increment = _time_to_increment(now.unit.hour, now.unit.minute);
-        
-        // Check if we're within the alarm window
-        // Note: This is a simplified check. The actual smart alarm logic
-        // (monitoring for light sleep) is handled in movement.c via the
-        // is_approaching_alarm_window() and is_light_sleep_detected() functions.
-        
-        // Request background task if we're at or past the window end time
-        // (fallback behavior if no light sleep detected)
-        retval.wants_background_task = (current_increment == state->window_end);
+        // Trigger once per day at exact start minute of window_end
+        retval.wants_background_task = (current_increment == state->window_end &&
+                                        (now.unit.minute % 15) == 0 &&
+                                        state->last_fired_day != today);
     }
 
     return retval;

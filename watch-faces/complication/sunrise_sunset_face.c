@@ -34,12 +34,61 @@
 #include "watch_common_display.h"
 #include "filesystem.h"
 #include "sunriset.h"
+#ifdef PHASE_ENGINE_ENABLED
+#include "../../lib/phase/homebase.h"
+#endif
 
 #if __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
 
 static const uint8_t _location_count = sizeof(longLatPresets) / sizeof(long_lat_presets_t);
+
+static movement_location_t _load_effective_location(void) {
+    movement_location_t location = {0};
+    filesystem_read_file("location.u32", (char *) &location.reg, sizeof(movement_location_t));
+#ifdef PHASE_ENGINE_ENABLED
+    if (location.reg == 0 && (homebase_metadata.latitude_e6 != 0 || homebase_metadata.longitude_e6 != 0)) {
+        location.bit.latitude = (int16_t)(homebase_metadata.latitude_e6 / 10000);
+        location.bit.longitude = (int16_t)(homebase_metadata.longitude_e6 / 10000);
+    }
+#endif
+    return location;
+}
+
+static watch_date_time_t _normalize_solar_time(watch_date_time_t base_date, double solar_hours) {
+    int32_t day_shift = 0;
+    while (solar_hours < 0.0) {
+        solar_hours += 24.0;
+        day_shift--;
+    }
+    while (solar_hours >= 24.0) {
+        solar_hours -= 24.0;
+        day_shift++;
+    }
+
+    int32_t total_minutes = (int32_t)floor(solar_hours * 60.0 + 0.5);
+    while (total_minutes >= 1440) {
+        total_minutes -= 1440;
+        day_shift++;
+    }
+    while (total_minutes < 0) {
+        total_minutes += 1440;
+        day_shift--;
+    }
+
+    watch_date_time_t result = base_date;
+    result.unit.hour = (uint8_t)(total_minutes / 60);
+    result.unit.minute = (uint8_t)(total_minutes % 60);
+    result.unit.second = 0;
+
+    if (day_shift != 0) {
+        uint32_t ts = watch_utility_date_time_to_unix_time(result, 0);
+        ts = (uint32_t)((int64_t)ts + (int64_t)day_shift * 86400LL);
+        result = watch_utility_date_time_from_unix_time(ts, 0);
+    }
+    return result;
+}
 
 static void persist_location_to_filesystem(movement_location_t new_location) {
     movement_location_t maybe_location = {0};
@@ -50,14 +99,6 @@ static void persist_location_to_filesystem(movement_location_t new_location) {
     }
 }
 
-static movement_location_t load_location_from_filesystem() {
-    movement_location_t location = {0};
-
-    filesystem_read_file("location.u32", (char *) &location.reg, sizeof(movement_location_t));
-
-    return location;
-}
-
 static void _sunrise_sunset_set_expiration(sunrise_sunset_state_t *state, watch_date_time_t next_rise_set) {
     uint32_t timestamp = watch_utility_date_time_to_unix_time(next_rise_set, 0);
     state->rise_set_expires = watch_utility_date_time_from_unix_time(timestamp + 60, 0);
@@ -65,11 +106,11 @@ static void _sunrise_sunset_set_expiration(sunrise_sunset_state_t *state, watch_
 
 static void _sunrise_sunset_face_update(sunrise_sunset_state_t *state) {
     char buf[14];
-    double rise, set, minutes, seconds;
+    double rise, set;
     bool show_next_match = false;
     movement_location_t movement_location;
     if (state->longLatToUse == 0 || _location_count <= 1)
-        movement_location = load_location_from_filesystem();
+        movement_location = _load_effective_location();
     else{
         movement_location.bit.latitude = longLatPresets[state->longLatToUse].latitude;
         movement_location.bit.longitude = longLatPresets[state->longLatToUse].longitude;
@@ -120,25 +161,8 @@ static void _sunrise_sunset_face_update(sunrise_sunset_state_t *state) {
         rise += hours_from_utc;
         set += hours_from_utc;
 
-        minutes = 60.0 * fmod(rise, 1);
-        seconds = 60.0 * fmod(minutes, 1);
-        scratch_time.unit.hour = floor(rise);
-        if (seconds < 30) scratch_time.unit.minute = floor(minutes);
-        else scratch_time.unit.minute = ceil(minutes);
-
-        // Handle hour overflow from timezone conversion
-        while (scratch_time.unit.hour >= 24) {
-            scratch_time.unit.hour -= 24;
-            // Increment day (this will be handled by the date arithmetic)
-            uint32_t timestamp = watch_utility_date_time_to_unix_time(scratch_time, 0);
-            timestamp += 86400;
-            scratch_time = watch_utility_date_time_from_unix_time(timestamp, 0);
-        }
-
-        if (scratch_time.unit.minute == 60) {
-            scratch_time.unit.minute = 0;
-            scratch_time.unit.hour = (scratch_time.unit.hour + 1) % 24;
-        }
+        watch_date_time_t base_date = scratch_time;
+        scratch_time = _normalize_solar_time(base_date, rise);
 
         if (date_time.reg < scratch_time.reg) _sunrise_sunset_set_expiration(state, scratch_time);
 
@@ -159,25 +183,7 @@ static void _sunrise_sunset_face_update(sunrise_sunset_state_t *state) {
             }
         }
 
-        minutes = 60.0 * fmod(set, 1);
-        seconds = 60.0 * fmod(minutes, 1);
-        scratch_time.unit.hour = floor(set);
-        if (seconds < 30) scratch_time.unit.minute = floor(minutes);
-        else scratch_time.unit.minute = ceil(minutes);
-
-        // Handle hour overflow from timezone conversion
-        while (scratch_time.unit.hour >= 24) {
-            scratch_time.unit.hour -= 24;
-            // Increment day (this will be handled by the date arithmetic)
-            uint32_t timestamp = watch_utility_date_time_to_unix_time(scratch_time, 0);
-            timestamp += 86400;
-            scratch_time = watch_utility_date_time_from_unix_time(timestamp, 0);
-        }
-
-        if (scratch_time.unit.minute == 60) {
-            scratch_time.unit.minute = 0;
-            scratch_time.unit.hour = (scratch_time.unit.hour + 1) % 24;
-        }
+        scratch_time = _normalize_solar_time(base_date, set);
 
         if (date_time.reg < scratch_time.reg) _sunrise_sunset_set_expiration(state, scratch_time);
 
@@ -477,7 +483,7 @@ void sunrise_sunset_face_activate(void *context) {
 #endif
 
     sunrise_sunset_state_t *state = (sunrise_sunset_state_t *)context;
-    movement_location_t movement_location = load_location_from_filesystem();
+    movement_location_t movement_location = _load_effective_location();
     state->working_latitude = _sunrise_sunset_face_struct_from_latlon(movement_location.bit.latitude);
     state->working_longitude = _sunrise_sunset_face_struct_from_latlon(movement_location.bit.longitude);
 }
@@ -540,6 +546,8 @@ bool sunrise_sunset_face_loop(movement_event_t event, void *context) {
             if (state->page == 0 && _location_count > 1) {
                 state->longLatToUse = (state->longLatToUse + 1) % _location_count;
                 _sunrise_sunset_face_update(state);
+            } else {
+                return movement_default_loop_handler(event);
             }
             break;
         case EVENT_ALARM_BUTTON_UP:
@@ -567,12 +575,13 @@ bool sunrise_sunset_face_loop(movement_event_t event, void *context) {
             else {
                 state->active_digit = 0;
                 state->page = 0;
+                movement_request_tick_frequency(1);
                 _sunrise_sunset_face_update_location_register(state);
                 _sunrise_sunset_face_update(state);
             }
             break;
         case EVENT_TIMEOUT:
-            if (load_location_from_filesystem().reg == 0) {
+            if (_load_effective_location().reg == 0) {
                 // if no location set, return home
                 movement_move_to_face(0);
             } else if (state->page || state->rise_index) {

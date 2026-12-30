@@ -79,7 +79,7 @@ static void _draw(timer_state_t *state, uint8_t subsecond) {
                 return;
             // fall through
         case running:
-            delta = state->target_ts - state->now_ts;
+            delta = (state->target_ts > state->now_ts) ? (state->target_ts - state->now_ts) : 0;
             result = div(delta, 60);
             sec = result.rem;
             result = div(result.quot, 60);
@@ -266,7 +266,7 @@ bool timer_face_loop(movement_event_t event, void *context) {
                 case running:
                     state->mode = pausing;
                     state->pausing_seconds = 0;
-                    state->paused_left = state->target_ts - state->now_ts;
+                    state->paused_left = (state->target_ts > state->now_ts) ? (state->target_ts - state->now_ts) : 0;
                     movement_cancel_background_task();
                     break;
                 case pausing:
@@ -357,5 +357,6 @@ void timer_face_resign(void *context) {
     if (state->mode == setting) {
         state->settings_state = 0;
         state->mode = waiting;
+        movement_request_tick_frequency(1);
     }
 }

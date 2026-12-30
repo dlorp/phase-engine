@@ -130,7 +130,7 @@ static void _compute_oracle(oracle_face_state_t *state, uint8_t year_val) {
     // Word B: phase zone (4 zones with 14, 14, 14, 13 words)
     // Get phase score (0-100) from Phase Engine or fallback to circadian midpoint
 #ifdef PHASE_ENGINE_ENABLED
-    extern movement_state_t movement_state;
+    extern volatile movement_state_t movement_state;
     uint16_t phase_score = movement_state.phase.last_phase_score;
 #else
     // Fallback: use circadian score as phase proxy when Phase Engine disabled
@@ -151,10 +151,9 @@ static void _compute_oracle(oracle_face_state_t *state, uint8_t year_val) {
                          (zone == 1) ? 14 :
                          (zone == 2) ? 28 : 42;
     
-    // Index within zone: day_of_year * 7 cycles through zone words
-    // gcd(7,14)=7 → visits 2 words in 14-word zones before repeating
-    // gcd(7,13)=1 → visits all 13 words in Descent zone
-    uint8_t inner_b = (state->day_of_year * 7) % words_per_zone[zone];
+    // Index within zone: day_of_year * 5 cycles through all words in every zone
+    // gcd(5,14)=1 and gcd(5,13)=1 -> visits all 55 words across all 4 zones
+    uint8_t inner_b = (state->day_of_year * 5) % words_per_zone[zone];
     state->word_b_idx = zone_offset + inner_b;
 
     // Reading mode: 85% full reading, ~7.5% A only, ~7.5% B only
@@ -198,11 +197,12 @@ static void _refresh_oracle(oracle_face_state_t *state) {
 static void _update_display(oracle_face_state_t *state) {
     char buf[16];
 
-    watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "OR", "Oracle");
+    watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "ORA", "Or");
 
     // Birthday view — bell on, show BDAY message
     if (state->is_birthday_today && state->view == ORACLE_VIEW_BDAY) {
-        watch_display_text(WATCH_POSITION_BOTTOM, " BDAY");
+        watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
+        watch_display_text(WATCH_POSITION_BOTTOM, " BDAY ");
         watch_set_indicator(WATCH_INDICATOR_BELL);
         return;
     }
@@ -218,23 +218,30 @@ static void _update_display(oracle_face_state_t *state) {
 
     switch (v) {
         case ORACLE_VIEW_WORD_A:
-            watch_display_text(WATCH_POSITION_BOTTOM, words_a[state->word_a_idx]);
+            watch_display_text(WATCH_POSITION_TOP_RIGHT, " 1");
+            snprintf(buf, sizeof(buf), "%-6.6s", words_a[state->word_a_idx]);
+            watch_display_text(WATCH_POSITION_BOTTOM, buf);
             break;
 
         case ORACLE_VIEW_WORD_B:
-            watch_display_text(WATCH_POSITION_BOTTOM, words_b[state->word_b_idx]);
+            watch_display_text(WATCH_POSITION_TOP_RIGHT, " 2");
+            snprintf(buf, sizeof(buf), "%-6.6s", words_b[state->word_b_idx]);
+            watch_display_text(WATCH_POSITION_BOTTOM, buf);
             break;
 
         case ORACLE_VIEW_INFO:
-            snprintf(buf, sizeof(buf), "%s%3d", _moon_name(state->moon_phase), state->circadian_score);
+            watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
+            snprintf(buf, sizeof(buf), "%-3.3s%3d", _moon_name(state->moon_phase), state->circadian_score);
             watch_display_text(WATCH_POSITION_BOTTOM, buf);
             break;
 
         case ORACLE_VIEW_STATS: {
+            watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
 #ifdef PHASE_ENGINE_ENABLED
-            extern movement_state_t movement_state;
+            extern volatile movement_state_t movement_state;
             uint16_t streak = movement_state.phase.zone_check_streak;
-            snprintf(buf, sizeof(buf), "Str %d", streak);
+            if (streak > 99) streak = 99;
+            snprintf(buf, sizeof(buf), "Str %2u", (unsigned)streak);
 #else
             snprintf(buf, sizeof(buf), "Str  0");
 #endif
@@ -284,24 +291,25 @@ bool oracle_face_loop(movement_event_t event, void *context) {
 
     switch (event.event_type) {
         case EVENT_ACTIVATE:
-        case EVENT_TICK:
             _update_display(state);
+            break;
+
+        case EVENT_TICK:
+            // Static daily reading; no need to redraw every second
             break;
 
         case EVENT_ALARM_BUTTON_UP: {
             // Cycle respects today's reading mode:
-            //   BOTH:   BDAY → Word A → Word B → Info → loop
-            //   A only: BDAY → Word A → Info → loop
-            //   B only: BDAY → Word B → Info → loop
+            //   BOTH:   BDAY -> Word A -> Word B -> Info -> Stats -> loop
+            //   A only: BDAY -> Word A -> Info -> Stats -> loop
+            //   B only: BDAY -> Word B -> Info -> Stats -> loop
             oracle_view_t next;
             switch (state->view) {
                 case ORACLE_VIEW_BDAY:
-                    // After birthday message, go to first oracle word
                     next = (state->mode == ORACLE_MODE_B_ONLY)
                            ? ORACLE_VIEW_WORD_B : ORACLE_VIEW_WORD_A;
                     break;
                 case ORACLE_VIEW_WORD_A:
-                    // A-only and BOTH diverge here
                     next = (state->mode == ORACLE_MODE_BOTH)
                            ? ORACLE_VIEW_WORD_B : ORACLE_VIEW_INFO;
                     break;
@@ -309,7 +317,9 @@ bool oracle_face_loop(movement_event_t event, void *context) {
                     next = ORACLE_VIEW_INFO;
                     break;
                 case ORACLE_VIEW_INFO:
-                    // Loop back to first view
+                    next = ORACLE_VIEW_STATS;
+                    break;
+                case ORACLE_VIEW_STATS:
                     if (state->is_birthday_today)
                         next = ORACLE_VIEW_BDAY;
                     else if (state->mode == ORACLE_MODE_B_ONLY)

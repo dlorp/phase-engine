@@ -31,6 +31,7 @@
  */
 
 #include <stdlib.h>
+#include <string.h>
 #include "clock_face.h"
 #include "watch.h"
 #include "watch_utility.h"
@@ -116,7 +117,7 @@ static void clock_display_all(watch_date_time_t date_time) {
     snprintf(
         buf,
         sizeof(buf),
-        movement_clock_mode_24h() == MOVEMENT_CLOCK_MODE_024H ? "%02d%02d%02d%02d" : "%2d%2d%02d%02d",
+        movement_clock_mode_24h() == MOVEMENT_CLOCK_MODE_024H ? "%2d%02d%02d%02d" : "%2d%2d%02d%02d",
         date_time.unit.day,
         date_time.unit.hour,
         date_time.unit.minute,
@@ -171,7 +172,11 @@ static void clock_display_clock(clock_state_t *state, watch_date_time_t current)
     }
 }
 
-static void clock_display_low_energy(watch_date_time_t date_time) {
+static void clock_display_low_energy(clock_state_t *state, watch_date_time_t date_time) {
+    clock_indicate_time_signal(state);
+    clock_indicate_alarm();
+    clock_indicate_24h();
+    clock_indicate_low_available_power(state);
     if (movement_clock_mode_24h() == MOVEMENT_CLOCK_MODE_12H) {
         clock_indicate_pm(date_time);
         date_time = clock_24h_to_12h(date_time);
@@ -181,12 +186,13 @@ static void clock_display_low_energy(watch_date_time_t date_time) {
     snprintf(
         buf,
         sizeof(buf),
-        movement_clock_mode_24h() == MOVEMENT_CLOCK_MODE_024H ? "%02d%02d%02d  " : "%2d%2d%02d  ",
+        movement_clock_mode_24h() == MOVEMENT_CLOCK_MODE_024H ? "%2d%02d%02d  " : "%2d%2d%02d  ",
         date_time.unit.day,
         date_time.unit.hour,
         date_time.unit.minute
     );
 
+    watch_set_colon();
     watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, watch_utility_get_long_weekday(date_time), watch_utility_get_weekday(date_time));
     watch_display_text(WATCH_POSITION_TOP_RIGHT, buf);
     watch_display_text(WATCH_POSITION_BOTTOM, buf + 2);
@@ -211,6 +217,7 @@ void clock_face_setup(uint8_t watch_face_index, void ** context_ptr) {
 
     if (*context_ptr == NULL) {
         *context_ptr = malloc(sizeof(clock_state_t));
+        memset(*context_ptr, 0, sizeof(clock_state_t));
         clock_state_t *state = (clock_state_t *) *context_ptr;
         state->time_signal_enabled = false;
         state->watch_face_index = watch_face_index;
@@ -239,7 +246,7 @@ bool clock_face_loop(movement_event_t event, void *context) {
     switch (event.event_type) {
         case EVENT_LOW_ENERGY_UPDATE:
             clock_start_tick_tock_animation();
-            clock_display_low_energy(movement_get_local_date_time());
+            clock_display_low_energy(state, movement_get_local_date_time());
             break;
         case EVENT_TICK:
         case EVENT_ACTIVATE:

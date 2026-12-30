@@ -42,9 +42,11 @@
  */
 
 typedef enum {
-    PHASE_MODE_SCORE = 0,      // Display current score
+    PHASE_MODE_SCORE = 0,      // Display current phase score
     PHASE_MODE_TREND,          // Display 6-hour trend
     PHASE_MODE_RECOMMENDATION, // Display recommendation
+    PHASE_MODE_WAKE_ELAPSED,   // Wake-Elapsed time (HH:MM since wake/active start)
+    PHASE_MODE_PHASE_REMAIN,   // Phase-Remaining time (HH:MM to next anchor)
     PHASE_MODE_LAST            // Sentinel (not used)
 } minimal_phase_mode_t;
 

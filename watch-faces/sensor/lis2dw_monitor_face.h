@@ -64,6 +64,8 @@ typedef struct {
     uint8_t settings_page:3;    /* Subpage in settings */
     lis2dw_settings_t *settings;        /* Settings config */
     uint8_t show_title:6;       /* Display face title */
+    lis2dw_data_rate_t prev_bg_rate;    /* Saved background rate to restore on resign */
+    bool rate_modified;         /* True if user explicitly changed settings */
 } lis2dw_monitor_state_t;
 
 void lis2dw_monitor_face_setup(uint8_t watch_face_index, void **context_ptr);

@@ -189,7 +189,7 @@ void watch_display_text(watch_position_t location, const char *string) {
                     watch_clear_pixel(0, 22);
                 }
                 int i = 0;
-                while (string[i] != 0) {
+                while (string[i] != 0 && (4 + i) < 10) {
                     watch_display_character(string[i], 4 + i);
                     i++;
                 }

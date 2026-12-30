@@ -387,7 +387,7 @@ static void _monitor_display(lis2dw_monitor_state_t *state)
 {
     char buf[10];
 
-    snprintf(buf, sizeof(buf), " %C ", "XYZ"[state->axis]);
+    snprintf(buf, sizeof(buf), " %c ", "XYZ"[state->axis]);
     watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, buf, buf);
 
     snprintf(buf, sizeof(buf), "%2d", state->axis + 1);
@@ -478,9 +478,10 @@ static bool _monitor_loop(movement_event_t event, void *context)
             _monitor_display(state);
             break;
         case EVENT_LIGHT_BUTTON_DOWN:
-            /* Do nothing. */
-            break;
+            /* Illuminate via default handler (also handles led_duration==0 cleanly on UP) */
+            return movement_default_loop_handler(event);
         case EVENT_LIGHT_LONG_PRESS:
+            movement_force_led_off();
             _switch_to_settings(state);
             _beep();
             break;
@@ -506,6 +507,7 @@ static bool _settings_loop(movement_event_t event, void *context)
             state->settings[state->settings_page].display(context, event.subsecond);
             break;
         case EVENT_MODE_BUTTON_UP:
+            state->rate_modified = true;
             _lis2dw_set_state(&state->ds);
             _lis2dw_print_state(&state->ds);
             _switch_to_monitor(state);
@@ -533,41 +535,45 @@ void lis2dw_monitor_face_setup(uint8_t watch_face_index, void **context_ptr)
     if (*context_ptr == NULL) {
         *context_ptr = malloc(sizeof(lis2dw_monitor_state_t));
         memset(*context_ptr, 0, sizeof(lis2dw_monitor_state_t));
+        lis2dw_monitor_state_t *state = (lis2dw_monitor_state_t *) *context_ptr;
+
+        /* Allocate settings table once at boot (fixes 56 B leak on every deep-sleep wake) */
+        state->settings = malloc(NUM_SETTINGS * sizeof(lis2dw_settings_t));
+        if (state->settings) {
+            uint8_t settings_page = 0;
+            state->settings[settings_page].display = _settings_mode_display;
+            state->settings[settings_page].advance = _settings_mode_advance;
+            settings_page++;
+            state->settings[settings_page].display = _settings_data_rate_display;
+            state->settings[settings_page].advance = _settings_data_rate_advance;
+            settings_page++;
+            state->settings[settings_page].display = _settings_low_power_display;
+            state->settings[settings_page].advance = _settings_low_power_advance;
+            settings_page++;
+            state->settings[settings_page].display = _settings_bwf_mode_display;
+            state->settings[settings_page].advance = _settings_bwf_mode_advance;
+            settings_page++;
+            state->settings[settings_page].display = _settings_range_display;
+            state->settings[settings_page].advance = _settings_range_advance;
+            settings_page++;
+            state->settings[settings_page].display = _settings_filter_display;
+            state->settings[settings_page].advance = _settings_filter_advance;
+            settings_page++;
+            state->settings[settings_page].display = _settings_low_noise_display;
+            state->settings[settings_page].advance = _settings_low_noise_advance;
+            settings_page++;
+        }
     }
-    lis2dw_monitor_state_t *state = (lis2dw_monitor_state_t *) * context_ptr;
-
-    /* Default setup */
+    lis2dw_monitor_state_t *state = (lis2dw_monitor_state_t *) *context_ptr;
     state->axis = 0;
-
-    /* Initialize settings */
-    uint8_t settings_page = 0;
-    state->settings = malloc(NUM_SETTINGS * sizeof(lis2dw_settings_t));
-    state->settings[settings_page].display = _settings_mode_display;
-    state->settings[settings_page].advance = _settings_mode_advance;
-    settings_page++;
-    state->settings[settings_page].display = _settings_data_rate_display;
-    state->settings[settings_page].advance = _settings_data_rate_advance;
-    settings_page++;
-    state->settings[settings_page].display = _settings_low_power_display;
-    state->settings[settings_page].advance = _settings_low_power_advance;
-    settings_page++;
-    state->settings[settings_page].display = _settings_bwf_mode_display;
-    state->settings[settings_page].advance = _settings_bwf_mode_advance;
-    settings_page++;
-    state->settings[settings_page].display = _settings_range_display;
-    state->settings[settings_page].advance = _settings_range_advance;
-    settings_page++;
-    state->settings[settings_page].display = _settings_filter_display;
-    state->settings[settings_page].advance = _settings_filter_advance;
-    settings_page++;
-    state->settings[settings_page].display = _settings_low_noise_display;
-    state->settings[settings_page].advance = _settings_low_noise_advance;
-    settings_page++;
 }
 
 void lis2dw_monitor_face_activate(void *context)
 {
     lis2dw_monitor_state_t *state = (lis2dw_monitor_state_t *) context;
+
+    state->prev_bg_rate = movement_get_accelerometer_background_rate();
+    state->rate_modified = false;
 
     /* Setup lis2dw to run in background at 12.5 Hz sampling rate. */
     movement_set_accelerometer_background_rate(LIS2DW_DATA_RATE_12_5_HZ);
@@ -599,9 +605,12 @@ bool lis2dw_monitor_face_loop(movement_event_t event, void *context)
 
 void lis2dw_monitor_face_resign(void *context)
 {
-    (void) context;
+    lis2dw_monitor_state_t *state = (lis2dw_monitor_state_t *) context;
     lis2dw_clear_fifo();
     lis2dw_disable_fifo();
+    if (!state->rate_modified) {
+        movement_set_accelerometer_background_rate(state->prev_bg_rate);
+    }
 }
 
 movement_watch_face_advisory_t lis2dw_monitor_face_advise(void *context)

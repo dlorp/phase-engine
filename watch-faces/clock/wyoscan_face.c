@@ -102,8 +102,13 @@ void wyoscan_face_setup(uint8_t watch_face_index, void ** context_ptr) {
 
 void wyoscan_face_activate(void *context) {
     wyoscan_state_t *state = (wyoscan_state_t *)context;
-    movement_request_tick_frequency(32);
+    watch_clear_display();
+    state->animate = false;
+    state->start = 0;
+    state->end = 0;
+    state->animation = 0;
     state->total_frames = 64;
+    movement_request_tick_frequency(16);
 }
 
 bool wyoscan_face_loop(movement_event_t event, void *context) {
@@ -113,15 +118,28 @@ bool wyoscan_face_loop(movement_event_t event, void *context) {
     switch (event.event_type) {
         case EVENT_ACTIVATE:
             break;
-        case EVENT_TICK:            
+        case EVENT_TICK:
             if (!state->animate) {
-                date_time = watch_rtc_get_date_time();
-                state->start = 0; 
+                date_time = movement_get_local_date_time();
+                uint8_t hr = date_time.unit.hour;
+                if (!movement_clock_mode_24h()) {
+                    if (hr >= 12) {
+                        watch_set_indicator(WATCH_INDICATOR_PM);
+                    } else {
+                        watch_clear_indicator(WATCH_INDICATOR_PM);
+                    }
+                    hr %= 12;
+                    if (hr == 0) hr = 12;
+                } else {
+                    watch_clear_indicator(WATCH_INDICATOR_PM);
+                    watch_set_indicator(WATCH_INDICATOR_24H);
+                }
+                state->start = 0;
                 state->end = 0;
                 state->animation = 0;
                 state->animate = true;
-                state->time_digits[0] = date_time.unit.hour / 10;
-                state->time_digits[1] = date_time.unit.hour % 10;
+                state->time_digits[0] = hr / 10;
+                state->time_digits[1] = hr % 10;
                 state->time_digits[2] = date_time.unit.minute / 10;
                 state->time_digits[3] = date_time.unit.minute % 10;
                 state->time_digits[4] = date_time.unit.second / 10;
@@ -186,8 +204,24 @@ bool wyoscan_face_loop(movement_event_t event, void *context) {
                 state->animation = (state->animation + 1);
             } 
             break;
-        case EVENT_LOW_ENERGY_UPDATE:
+        case EVENT_LOW_ENERGY_UPDATE: {
+            char buf[8];
+            date_time = movement_get_local_date_time();
+            uint8_t hr = date_time.unit.hour;
+            watch_clear_display();
+            if (movement_clock_mode_24h()) {
+                watch_set_indicator(WATCH_INDICATOR_24H);
+            } else {
+                if (hr >= 12) watch_set_indicator(WATCH_INDICATOR_PM);
+                else watch_clear_indicator(WATCH_INDICATOR_PM);
+                hr %= 12;
+                if (hr == 0) hr = 12;
+            }
+            watch_set_colon();
+            snprintf(buf, sizeof(buf), "%2u%02u  ", (unsigned)hr, (unsigned)date_time.unit.minute);
+            watch_display_text(WATCH_POSITION_BOTTOM, buf);
             break;
+        }
         case EVENT_BACKGROUND_TASK:
             break;
         default:
@@ -198,8 +232,8 @@ bool wyoscan_face_loop(movement_event_t event, void *context) {
 }
 
 void wyoscan_face_resign(void *context) {
-    (void) context;
-
-    // handle any cleanup before your watch face goes off-screen.
+    wyoscan_state_t *state = (wyoscan_state_t *)context;
+    state->animate = false;
+    movement_request_tick_frequency(1);
 }
 

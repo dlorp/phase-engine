@@ -110,9 +110,16 @@ static int8_t decode_manchester_bit(bool first_half, bool second_half) {
 
 // Start RX reception
 void optical_rx_start(comms_face_state_t *state) {
+    // Cut LED and any active smooth fade immediately before optical calibration/sync
+    extern volatile movement_state_t movement_state;
+    movement_force_led_on(0, 0, 0);
+    watch_set_led_off();
+    movement_state.light_on = false;
+
     // Reset RX state
     memset(&state->rx_state, 0, sizeof(optical_rx_state_t));
     state->bytes_received = 0;
+    state->rx_error_code = RX_ERROR_NONE;
 
     // Enable light sensor
     optical_rx_enable(state);
@@ -143,6 +150,7 @@ void optical_rx_stop(comms_face_state_t *state) {
 static void process_packet(comms_face_state_t *state) {
     if (state->bytes_received < 3) {
         // Too short (need at least LEN + TYPE + CRC8)
+        state->rx_error_code = RX_ERROR_INVALID_LENGTH;
         state->mode = COMMS_MODE_RX_ERROR;
         return;
     }
@@ -150,8 +158,9 @@ static void process_packet(comms_face_state_t *state) {
     uint8_t len  = state->rx_state.rx_buffer[0];
     uint8_t type = state->rx_state.rx_buffer[1];
 
-    // Validate length
-    if (len > 64 || len + 3 != state->bytes_received) {
+    // Validate length: LEN + TYPE + DATA[len] + CRC8 must fit in rx_buffer[64]
+    if (len > (sizeof(state->rx_state.rx_buffer) - 3) || (uint8_t)(len + 3) != state->bytes_received) {
+        state->rx_error_code = RX_ERROR_INVALID_LENGTH;
         state->mode = COMMS_MODE_RX_ERROR;
         return;
     }
@@ -161,6 +170,7 @@ static void process_packet(comms_face_state_t *state) {
     uint8_t calculated_crc = crc8(state->rx_state.rx_buffer, state->bytes_received - 1);
 
     if (expected_crc != calculated_crc) {
+        state->rx_error_code = RX_ERROR_CRC_FAIL;
         state->mode = COMMS_MODE_RX_ERROR;
         return;
     }
@@ -195,6 +205,7 @@ static void process_packet(comms_face_state_t *state) {
                 // (timestamp % 3600 / 60).  That dead check passed epoch 0 and any garbage
                 // value.  Test the raw timestamp directly instead.
                 if (timestamp < 1577836800UL || timestamp > 4133980799UL) {
+                    state->rx_error_code = RX_ERROR_INVALID_TYPE;
                     state->mode = COMMS_MODE_RX_ERROR;
                     break;
                 }
@@ -202,6 +213,7 @@ static void process_packet(comms_face_state_t *state) {
                 watch_rtc_set_unix_time(timestamp);  // pass raw UTC
                 state->mode = COMMS_MODE_RX_DONE;
             } else {
+                state->rx_error_code = RX_ERROR_INVALID_LENGTH;
                 state->mode = COMMS_MODE_RX_ERROR;
             }
             break;
@@ -218,6 +230,7 @@ static void process_packet(comms_face_state_t *state) {
 
         default:
             // Unknown packet type
+            state->rx_error_code = RX_ERROR_INVALID_TYPE;
             state->mode = COMMS_MODE_RX_ERROR;
             break;
     }
@@ -280,6 +293,7 @@ void optical_rx_poll(comms_face_state_t *state) {
                 state->rx_state.bit_count = 0;
             }
         } else if (state->rx_state.rx_timeout > RX_SYNC_TIMEOUT_TICKS) {
+            state->rx_error_code = RX_ERROR_SYNC_TIMEOUT;
             state->mode = COMMS_MODE_RX_ERROR;
         }
 
@@ -298,6 +312,7 @@ void optical_rx_poll(comms_face_state_t *state) {
             int8_t bit = decode_manchester_bit(state->rx_state.last_state, current);
             if (bit < 0) {
                 // No transition at midpoint -- framing error.
+                state->rx_error_code = RX_ERROR_BIT_TIMEOUT;
                 state->mode = COMMS_MODE_RX_ERROR;
                 return;
             }
@@ -313,6 +328,7 @@ void optical_rx_poll(comms_face_state_t *state) {
                 // Complete byte received.
                 if (state->rx_state.rx_index >= sizeof(state->rx_state.rx_buffer)) {
                     // Buffer overflow.
+                    state->rx_error_code = RX_ERROR_BUFFER_OVERFLOW;
                     state->mode = COMMS_MODE_RX_ERROR;
                     return;
                 }
@@ -334,6 +350,7 @@ void optical_rx_poll(comms_face_state_t *state) {
 
         // Bit-level timeout: signal has been flat too long -- missed transition.
         if (state->rx_state.rx_timeout > RX_BIT_TIMEOUT_TICKS) {
+            state->rx_error_code = RX_ERROR_BIT_TIMEOUT;
             state->mode = COMMS_MODE_RX_ERROR;
         }
     }

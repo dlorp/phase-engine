@@ -59,7 +59,7 @@ static void clock_setting_display(uint8_t subsecond) {
 }
 
 static void clock_setting_advance(void) {
-    movement_set_clock_mode_24h(((movement_clock_mode_24h() + 1) % MOVEMENT_NUM_CLOCK_MODES));
+    movement_set_clock_mode_24h(movement_clock_mode_24h() ? MOVEMENT_CLOCK_MODE_12H : MOVEMENT_CLOCK_MODE_24H);
 }
 
 static void beep_setting_display(uint8_t subsecond) {
@@ -373,7 +373,7 @@ static void phase_engine_setting_display(uint8_t subsecond) {
             watch_display_text(WATCH_POSITION_TOP_RIGHT, " N");
         }
         #else
-        watch_display_text(WATCH_POSITION_TOP_RIGHT, "n-a");
+        watch_display_text(WATCH_POSITION_TOP_RIGHT, " -");
         #endif
     }
 }
@@ -521,6 +521,8 @@ bool settings_face_loop(movement_event_t event, void *context) {
             return true;
         case EVENT_ALARM_BUTTON_UP:
             state->settings_screens[state->current_page].advance();
+            watch_clear_display();
+            state->settings_screens[state->current_page].display(1);
             break;
         case EVENT_TIMEOUT:
             movement_move_to_face(0);

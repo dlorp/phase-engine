@@ -53,13 +53,16 @@ void moon_phase_face_activate(void *context) {
     (void) context;
 }
 
-static void _update(moon_phase_state_t *state, uint32_t offset) {
+static void _update(moon_phase_state_t *state, int32_t offset) {
     (void)state;
     char buf[4];
     watch_date_time_t date_time = watch_rtc_get_date_time();
-    uint32_t now = watch_utility_date_time_to_unix_time(date_time, movement_get_current_timezone_offset()) + offset;
-    date_time = watch_utility_date_time_from_unix_time(now, movement_get_current_timezone_offset());
-    double currentfrac = fmod(now - FIRST_MOON, LUNAR_SECONDS) / LUNAR_SECONDS;
+    uint32_t now_utc = watch_utility_date_time_to_unix_time(date_time, 0);
+    int64_t target_utc = (int64_t)now_utc + (int64_t)offset;
+    if (target_utc < (int64_t)FIRST_MOON) target_utc = (int64_t)FIRST_MOON;
+    date_time = watch_utility_date_time_from_unix_time((uint32_t)target_utc, movement_get_current_timezone_offset());
+    double currentfrac = fmod((double)(target_utc - (int64_t)FIRST_MOON), LUNAR_SECONDS) / LUNAR_SECONDS;
+    if (currentfrac < 0.0) currentfrac += 1.0;
     double currentday = currentfrac * LUNAR_DAYS;
     uint8_t phase_index = 0;
 

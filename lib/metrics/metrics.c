@@ -40,8 +40,9 @@ static inline int16_t safe_abs16(int16_t x) {
     return (x == INT16_MIN) ? INT16_MAX : ((x < 0) ? -x : x);
 }
 
-// Forward declaration from movement (defined in movement.c)
+// Forward declarations from movement (defined in movement.c)
 extern uint8_t movement_claim_backup_register(void);
+extern watch_date_time_t movement_get_local_date_time(void);
 
 // Current metric values (computed on each update)
 static metrics_snapshot_t _current_metrics;
@@ -98,8 +99,8 @@ void metrics_update(metrics_engine_t *engine,
     // Update cadence tracking
     engine->last_update_hour = hour;
     
-    // Get current date for lunar calculation
-    watch_date_time_t now = watch_rtc_get_date_time();
+    // Get current local date for lunar calculation (matches local hour/day_of_year)
+    watch_date_time_t now = movement_get_local_date_time();
     uint16_t year = 2020 + now.unit.year;  // Convert from offset to absolute year
     uint8_t month = now.unit.month;
     uint8_t day = now.unit.day;
