@@ -70,4 +70,5 @@ SRCS += \
   ./watch-faces/complication/active_face.c \
   ./watch-faces/complication/descent_face.c \
   ./watch-faces/complication/zone_display_face.c \
+  ./watch-faces/complication/minimal_phase_face.c \
 # New watch faces go above this line.

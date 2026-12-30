@@ -48,58 +48,53 @@
 #include "movement_faces.h"
 
 const watch_face_t watch_faces[] = {
-    // PRIMARY FACES (MODE cycles through 0 → 13, skipping 2-5)
+    // PRIMARY FACES
     wyoscan_face,               // 0: Always visible
-    clock_face,                 // 1: Main clock (long-press ALARM → playlist)
-    
-#ifdef PHASE_ENGINE_ENABLED
-    // TERTIARY (Zone faces - skipped in MODE rotation, after clocks)
-    emergence_face,             // 2: Emergence (0-25)
-    momentum_face,              // 3: Momentum (26-50)
-    active_face,                // 4: Active (51-75)
-    descent_face,               // 5: Descent (76-100)
-#endif
-    
-    timer_face,                 // 6: Countdown
-    fast_stopwatch_face,        // 7: Quick timing
-    advanced_alarm_face,        // 8: 16 alarms with day modes
-    sleep_tracker_face,         // 9: Sleep review
-    circadian_score_face,       // 10: Circadian alignment
-    oracle_face,                // 11: Daily 2-word reading
-    world_clock_face,           // 12: Timezone
-    moon_phase_face,            // 13: Lunar phase
-    sunrise_sunset_face,        // 14: Solar timing
-    // End of PRIMARY faces (MODE cycles 0→1→6→7→...→14)
-    
-    // SECONDARY FACES (Long-press MODE from face 0 → 15)
-    comms_face,                 // 15: Phase telemetry export
-    lis2dw_monitor_face,        // 16: Accelerometer data
+    clock_face,                 // 1: Main clock (long-press ALARM -> playlist when PE enabled)
+    timer_face,                 // 2: Countdown
+    fast_stopwatch_face,        // 3: Quick timing
+    advanced_alarm_face,        // 4: 16 alarms with day modes
+    sleep_tracker_face,         // 5: Sleep review
+    circadian_score_face,       // 6: Circadian alignment
+    oracle_face,                // 7: Daily 2-word reading
+    world_clock_face,           // 8: Timezone
+    moon_phase_face,            // 9: Lunar phase
+    sunrise_sunset_face,        // 10: Solar timing
+
+    // SECONDARY FACES (Long-press MODE from face 0)
+    comms_face,                 // 11: Phase telemetry export & optical/serial config RX
+    lis2dw_monitor_face,        // 12: Accelerometer data
 #ifdef HAS_IR_SENSOR
-    light_sensor_face,          // 17: Light sensor data
+    light_sensor_face,          // 13: Light sensor data
 #endif
-    voltage_face,               // 18: Battery voltage
-    settings_face,              // 19: Configuration
+    voltage_face,               // 14 (or 13): Battery voltage
+    settings_face,              // 15 (or 14): Configuration
+
+#ifdef PHASE_ENGINE_ENABLED
+    // TERTIARY FACES (Long-press ALARM from face 0; also Phase Engine zone faces)
+    emergence_face,             // Emergence (0-25)
+    momentum_face,              // Momentum (26-50)
+    active_face,                // Active (51-75)
+    descent_face,               // Descent (76-100)
+#endif
 };
 
 #define MOVEMENT_NUM_FACES (sizeof(watch_faces) / sizeof(watch_face_t))
 
-/* Determines what face to go to from the first face on long press of the Mode button.
- * Also excludes these faces from the normal rotation.
- * In the default firmware, this lets you access temperature and battery voltage with a long press of Mode.
- * Some folks also like to use this to hide the preferences and time set faces from the normal rotation.
- * If you don't want any faces to be excluded, set this to 0 and a long Mode press will have no effect.
+/* Contiguous tier boundaries: [Primary | Secondary | Tertiary].
+ * Set an index to 0 to disable that tier.
  */
-#ifdef HAS_IR_SENSOR
-#define MOVEMENT_SECONDARY_FACE_INDEX (MOVEMENT_NUM_FACES - 5)  // Last 5 faces: comms, lis2dw, light_sensor, voltage, settings
-#else
-#define MOVEMENT_SECONDARY_FACE_INDEX (MOVEMENT_NUM_FACES - 4)  // Last 4 faces: comms, lis2dw, voltage, settings
-#endif
+#define MOVEMENT_SECONDARY_FACE_INDEX 11
+#define MOVEMENT_CLOCK_FACE_INDEX 1
 
-/* Tertiary navigation for phase engine zone faces */
 #ifdef PHASE_ENGINE_ENABLED
-#define MOVEMENT_TERTIARY_FACE_INDEX 2  // Zone faces start at index 2
+#define MOVEMENT_TERTIARY_FACE_INDEX (MOVEMENT_NUM_FACES - 4)
+#define PHASE_ZONE_FACE_EMERGENCE_INDEX (MOVEMENT_TERTIARY_FACE_INDEX + 0)
+#define PHASE_ZONE_FACE_MOMENTUM_INDEX  (MOVEMENT_TERTIARY_FACE_INDEX + 1)
+#define PHASE_ZONE_FACE_ACTIVE_INDEX    (MOVEMENT_TERTIARY_FACE_INDEX + 2)
+#define PHASE_ZONE_FACE_DESCENT_INDEX   (MOVEMENT_TERTIARY_FACE_INDEX + 3)
 #else
-#define MOVEMENT_TERTIARY_FACE_INDEX 0  // No tertiary faces when phase engine disabled
+#define MOVEMENT_TERTIARY_FACE_INDEX 0
 #endif
 
 /* Custom hourly chime tune. Check movement_custom_signal_tunes.h for options. */

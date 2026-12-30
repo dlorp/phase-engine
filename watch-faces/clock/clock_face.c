@@ -259,8 +259,12 @@ bool clock_face_loop(movement_event_t event, void *context) {
             state->date_time.previous = current;
 
             break;
-        case EVENT_ALARM_LONG_PRESS:
+        case EVENT_ALARM_LONG_UP:
             clock_toggle_time_signal(state);
+            break;
+        case EVENT_ALARM_LONG_PRESS:
+            // Wait for release (LONG_UP) to toggle hourly chime so holding to REALLY_LONG_PRESS
+            // reaches movement_default_loop_handler() for Tertiary/Playlist without flipping chime.
             break;
         case EVENT_BACKGROUND_TASK:
             // uncomment this line to snap back to the clock face when the hour signal sounds:

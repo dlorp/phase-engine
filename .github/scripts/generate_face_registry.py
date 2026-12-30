@@ -237,10 +237,40 @@ def category_from_path(src_path):
     return "other"
 
 
+def load_optional_json(path):
+    if not os.path.isfile(path):
+        return {}
+    with open(path, "r") as f:
+        return json.load(f)
+
+
 def generate_registry(repo_root):
-    """Main logic: scan repo and return the registry dict."""
+    """Main logic: scan repo, merge manifest + measured sizes, return registry dict."""
     mk_path = os.path.join(repo_root, "watch-faces.mk")
     config_path = os.path.join(repo_root, "movement_config.h")
+    manifest_path = os.path.join(repo_root, "builder", "face_params_manifest.json")
+    sizes_path = os.path.join(repo_root, "builder", "face_sizes.json")
+
+    manifest = load_optional_json(manifest_path)
+    manifest_faces = manifest.get("faces", {}) if isinstance(manifest, dict) else {}
+    shared_libs = manifest.get("shared_libs", {}) if isinstance(manifest, dict) else {}
+
+    sizes_data = load_optional_json(sizes_path)
+    measured_faces = sizes_data.get("faces", {}) if isinstance(sizes_data, dict) else {}
+    flash_model = sizes_data.get("flash_model", {
+        "usable_flash_bytes": 245760,
+        "static_ram_budget_bytes": 24576,
+        "warn_flash_pct": 85,
+        "hard_block_flash_pct": 96,
+        "baselines": {
+            "sensorwatch_pro":   {"flash_bytes": 112000, "ram_bytes": 5600},
+            "sensorwatch_green": {"flash_bytes": 109500, "ram_bytes": 5500},
+            "sensorwatch_red":   {"flash_bytes": 108500, "ram_bytes": 5400},
+            "sensorwatch_blue":  {"flash_bytes": 108500, "ram_bytes": 5400},
+        },
+        "phase_engine_overhead": {"flash_bytes": 15400, "ram_bytes": 1850},
+        "smooth_fade_overhead": {"flash_bytes": 260, "ram_bytes": 8},
+    })
 
     srcs = parse_srcs_from_mk(mk_path)
     defaults = parse_default_faces(config_path)
@@ -249,16 +279,13 @@ def generate_registry(repo_root):
     seen_ids = set()
 
     for src in srcs:
-        # src is like ./watch-faces/clock/clock_face.c
-        # Build absolute paths, verifying each stays within the repo root.
-        src_rel = src  # keep the ./ prefix for output
+        src_rel = src
         try:
             abs_src = safe_resolve(repo_root, src.lstrip("./"))
         except ValueError as exc:
             print(f"  [error] {src}: {exc}", file=sys.stderr)
             continue
 
-        # Derive header path
         header_rel = re.sub(r"\.c$", ".h", src_rel)
         try:
             abs_header = safe_resolve(repo_root, header_rel.lstrip("./"))
@@ -266,11 +293,8 @@ def generate_registry(repo_root):
             print(f"  [error] {header_rel}: {exc}", file=sys.stderr)
             continue
 
-        # Extract face id from header
         face_id = face_id_from_header(abs_header)
         if face_id is None:
-            # No watch_face_t macro found - may be a helper file (e.g. comms_rx.c)
-            # Skip silently
             print(f"  [skip] {src}: no watch_face_t macro found", file=sys.stderr)
             continue
 
@@ -286,10 +310,12 @@ def generate_registry(repo_root):
         is_default = face_id in defaults
         default_position = defaults.get(face_id, None)
 
-        # requires_sensor: heuristic - sensor category or known sensor faces
         requires_sensor = None
         if category == "sensor":
             requires_sensor = "sensor"
+
+        meta = manifest_faces.get(face_id, {})
+        sz = measured_faces.get(face_id, {})
 
         entry = {
             "id": face_id,
@@ -301,10 +327,21 @@ def generate_registry(repo_root):
             "requires_sensor": requires_sensor,
             "default": is_default,
             "default_position": default_position,
+            "flash_bytes": sz.get("flash_bytes", 1800),
+            "ram_bytes": sz.get("ram_bytes", 32),
+            "requires_board": meta.get("requires_board", []),
+            "requires_phase_engine": bool(meta.get("requires_phase_engine", False)),
+            "lib_deps": meta.get("lib_deps", []),
+            "extra_sources": meta.get("extra_sources", []),
+            "params": meta.get("params", []),
         }
+        if meta.get("hardware_badge"):
+            entry["hardware_badge"] = meta["hardware_badge"]
+        if meta.get("security_note"):
+            entry["security_note"] = meta["security_note"]
+
         faces.append(entry)
 
-    # Sort: defaults first (by position), then alphabetically by id
     def sort_key(f):
         if f["default"] and f["default_position"] is not None:
             return (0, f["default_position"], f["id"])
@@ -313,8 +350,12 @@ def generate_registry(repo_root):
     faces.sort(key=sort_key)
 
     registry = {
-        "version": "1.0",
+        "version": "2.0",
         "generated_from": "watch-faces.mk",
+        "meta": {
+            "flash_model": flash_model,
+            "shared_libs": shared_libs,
+        },
         "faces": faces,
         "categories": CATEGORIES,
     }

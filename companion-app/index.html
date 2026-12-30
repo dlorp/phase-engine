@@ -627,6 +627,80 @@
         .setting-summary::-webkit-details-marker {
             display: none;
         }
+
+        /* CFG SYNC VIEW */
+        .cfg-content {
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .cfg-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .cfg-field label {
+            display: block;
+            font-size: 9px;
+            color: var(--color-amber-dim);
+            margin-bottom: 3px;
+            letter-spacing: 0.06em;
+        }
+
+        .cfg-field input,
+        .cfg-field select {
+            width: 100%;
+            min-height: 32px;
+            background: var(--color-bg-recessed);
+            border: 1px solid var(--color-border);
+            color: var(--color-amber-hot);
+            padding: 4px 6px;
+            font-family: var(--font-mono);
+            font-size: 11px;
+        }
+
+        .cfg-check {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            color: var(--color-amber-bright);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .cfg-check input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+            accent-color: var(--color-amber-bright);
+        }
+
+        .cfg-checks-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .cfg-hex-box {
+            font-size: 10px;
+            color: var(--color-amber-mid);
+            background: var(--color-bg-recessed);
+            border: 1px solid var(--color-amber-trace);
+            padding: 6px;
+            word-break: break-all;
+            margin-top: 6px;
+        }
+
+        .cfg-btn-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
     </style>
 </head>
 <body>
@@ -661,6 +735,14 @@
                         <div>
                             <div class="mode-label">&gt;&gt; TX</div>
                             <div class="mode-desc">OPTICAL TIME SYNC</div>
+                        </div>
+                        <div class="mode-arrow">&gt;</div>
+                    </div>
+
+                    <div class="mode-card" id="homeCardCFG" onclick="navigate('#cfg')" tabindex="0" role="button" aria-label="SYNC CONFIG">
+                        <div>
+                            <div class="mode-label">&gt;&gt; CFG</div>
+                            <div class="mode-desc">LIVE SETTINGS / LOC / TIDE</div>
                         </div>
                         <div class="mode-arrow">&gt;</div>
                     </div>
@@ -826,6 +908,133 @@
     </div>
 </div>
 
+<div id="view-cfg" class="view">
+    <div class="terminal-app">
+        <div class="system-bar">
+            <span>UNIFIED COMMS</span>
+            <span id="cfgSystemStatus">00:00 | CFG</span>
+        </div>
+
+        <div class="mode-bar">
+            <button class="back-btn" onclick="navigate('#home')" aria-label="BACK">&lt; BACK</button>
+            <h2 class="mode-title">SYNC CONFIG</h2>
+            <div class="spacer"></div>
+        </div>
+
+        <div class="main-content cfg-content">
+            <div id="cfg-status" style="display:none"></div>
+
+            <div class="frame">
+                <label class="cfg-check"><input type="checkbox" id="cfgIncTime" checked onchange="updateCfgPreview()"> 0x01 TIME + TIMEZONE (5B)</label>
+                <div class="cfg-row">
+                    <div class="cfg-field" style="grid-column: span 2;">
+                        <label for="cfgUtz">TIMEZONE (UTZ)</label>
+                        <select id="cfgUtz" onchange="updateCfgPreview()"></select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="frame">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <label class="cfg-check"><input type="checkbox" id="cfgIncLoc" checked onchange="updateCfgPreview()"> 0x02 LOCATION + DECL (6B)</label>
+                    <button type="button" onclick="cfgUseGPS()" style="min-height:26px;font-size:10px;padding:0 8px;">USE GPS</button>
+                </div>
+                <div class="cfg-row">
+                    <div class="cfg-field">
+                        <label for="cfgLat">LATITUDE (-90..90)</label>
+                        <input id="cfgLat" type="number" step="0.01" min="-90" max="90" value="61.22" oninput="updateCfgPreview()">
+                    </div>
+                    <div class="cfg-field">
+                        <label for="cfgLon">LONGITUDE (-180..180)</label>
+                        <input id="cfgLon" type="number" step="0.01" min="-180" max="180" value="-149.90" oninput="updateCfgPreview()">
+                    </div>
+                </div>
+                <div class="cfg-row">
+                    <div class="cfg-field" style="grid-column: span 2;">
+                        <label for="cfgDecl">MAG DECLINATION DEG (+E / -W)</label>
+                        <input id="cfgDecl" type="number" step="0.1" min="-180" max="180" value="14.5" oninput="updateCfgPreview()">
+                    </div>
+                </div>
+            </div>
+
+            <div class="frame">
+                <label class="cfg-check"><input type="checkbox" id="cfgIncAh" checked onchange="updateCfgPreview()"> 0x03 ACTIVE HOURS (3B)</label>
+                <div class="cfg-row">
+                    <div class="cfg-field">
+                        <label for="cfgAhStart">WAKE START</label>
+                        <input id="cfgAhStart" type="time" step="900" value="04:00" oninput="updateCfgPreview()">
+                    </div>
+                    <div class="cfg-field">
+                        <label for="cfgAhEnd">SLEEP START</label>
+                        <input id="cfgAhEnd" type="time" step="900" value="23:00" oninput="updateCfgPreview()">
+                    </div>
+                </div>
+                <label class="cfg-check" style="margin-top:6px;"><input type="checkbox" id="cfgAhEn" checked onchange="updateCfgPreview()"> ENFORCE ACTIVE HOURS</label>
+            </div>
+
+            <div class="frame">
+                <label class="cfg-check"><input type="checkbox" id="cfgIncTide" onchange="updateCfgPreview()"> 0x04 TIDE PORT (7B)</label>
+                <div class="cfg-row">
+                    <div class="cfg-field" style="grid-column: span 2;">
+                        <label for="cfgTidePreset">COASTAL PRESET</label>
+                        <select id="cfgTidePreset" onchange="applyTidePreset()">
+                            <option value="">CUSTOM</option>
+                            <option value="ANC,318,88">ANCHORAGE (LTI 318M, 8.8M)</option>
+                            <option value="SFO,690,18">SAN FRANCISCO (LTI 690M, 1.8M)</option>
+                            <option value="SEA,276,34">SEATTLE (LTI 276M, 3.4M)</option>
+                            <option value="HNL,228,6">HONOLULU (LTI 228M, 0.6M)</option>
+                            <option value="NYC,485,14">NEW YORK (LTI 485M, 1.4M)</option>
+                            <option value="TYO,315,15">TOKYO BAY (LTI 315M, 1.5M)</option>
+                            <option value="CRN,295,48">CORNWALL UK (LTI 295M, 4.8M)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="cfg-row">
+                    <div class="cfg-field">
+                        <label for="cfgTideLti">LUNITIDAL MIN (0..745)</label>
+                        <input id="cfgTideLti" type="number" min="0" max="745" value="318" oninput="updateCfgPreview()">
+                    </div>
+                    <div class="cfg-field">
+                        <label for="cfgTideRng">RANGE DM (0..250)</label>
+                        <input id="cfgTideRng" type="number" min="0" max="250" value="88" oninput="updateCfgPreview()">
+                    </div>
+                </div>
+                <div class="cfg-row">
+                    <div class="cfg-field" style="grid-column: span 2;">
+                        <label for="cfgTideStn">STATION CODE (3 CHARS)</label>
+                        <input id="cfgTideStn" type="text" maxlength="3" value="ANC" oninput="updateCfgPreview()">
+                    </div>
+                </div>
+            </div>
+
+            <div class="frame">
+                <label class="cfg-check"><input type="checkbox" id="cfgIncPrefs" checked onchange="updateCfgPreview()"> 0x05 DISPLAY &amp; AUDIO PREFS (2B)</label>
+                <div class="cfg-checks-grid">
+                    <label class="cfg-check"><input type="checkbox" id="cfg24h" onchange="updateCfgPreview()"> 24H CLOCK</label>
+                    <label class="cfg-check"><input type="checkbox" id="cfgImperial" onchange="updateCfgPreview()"> IMPERIAL</label>
+                    <label class="cfg-check"><input type="checkbox" id="cfgSpectral" checked onchange="updateCfgPreview()"> SPECTRAL LED</label>
+                    <label class="cfg-check"><input type="checkbox" id="cfgPeEn" checked onchange="updateCfgPreview()"> PHASE ENGINE</label>
+                    <label class="cfg-check"><input type="checkbox" id="cfgQuietMute" onchange="updateCfgPreview()"> QUIET MUTE</label>
+                    <label class="cfg-check"><input type="checkbox" id="cfgBtnSound" checked onchange="updateCfgPreview()"> BTN SOUND</label>
+                </div>
+            </div>
+
+            <div class="frame">
+                <div class="frame-title">TLV PAYLOAD PREVIEW (<span id="cfgByteCount">0</span>/61 B | <span id="cfgEta">0</span>S OPTICAL)</div>
+                <div class="cfg-hex-box" id="cfgHexPreview">--</div>
+                <button type="button" onclick="copyCfgShellCmd()" style="width:100%;margin-top:6px;min-height:32px;font-size:10px;">COPY SHELL CMD (cfg &lt;HEX&gt;)</button>
+            </div>
+        </div>
+
+        <div class="action-bar">
+            <div class="cfg-btn-row">
+                <button id="sendCfgOpticalBtn" onclick="sendConfigOptical()" style="border-color:var(--color-border-active);color:var(--color-amber-hot);">OPTICAL TX (PRO)</button>
+                <button id="sendCfgSerialBtn" onclick="sendConfigSerial()">USB SERIAL (ALL)</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 /* FESKDecoder (inlined from decoder.js) */
 class FESKDecoder {
@@ -970,22 +1179,25 @@ class FESKDecoder {
 }
 
 /* NAVIGATION */
-const VIEWS = ['home', 'tx', 'rx'];
+const VIEWS = ['home', 'tx', 'rx', 'cfg'];
 
 function updateSystemStatus(viewKey) {
     const now = new Date();
     const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-    const labels = { home: 'HOME', tx: 'TX', rx: 'RX' };
+    const labels = { home: 'HOME', tx: 'TX', rx: 'RX', cfg: 'CFG' };
     const homeEl = document.getElementById('homeSystemStatus');
     const txEl = document.getElementById('txSystemStatus');
     const rxEl = document.getElementById('rxSystemStatus');
+    const cfgEl = document.getElementById('cfgSystemStatus');
     if (homeEl) homeEl.textContent = `${time} | ${viewKey === 'home' ? labels.home : 'IDLE'}`;
     if (txEl) txEl.textContent = `${time} | ${viewKey === 'tx' ? labels.tx : 'IDLE'}`;
     if (rxEl) rxEl.textContent = `${time} | ${viewKey === 'rx' ? labels.rx : 'IDLE'}`;
+    if (cfgEl) cfgEl.textContent = `${time} | ${viewKey === 'cfg' ? labels.cfg : 'IDLE'}`;
 }
 
 function navigate(hash) {
-    const viewKey = (hash || '#home').replace('#', '') || 'home';
+    const raw = (hash || '#home').replace('#', '');
+    const viewKey = raw.split('?')[0] || 'home';
     VIEWS.forEach(v => {
         const el = document.getElementById('view-' + v);
         if (el) el.classList.remove('active');
@@ -996,10 +1208,11 @@ function navigate(hash) {
     } else {
         document.getElementById('view-home').classList.add('active');
     }
-    const newHash = '#' + (VIEWS.includes(viewKey) ? viewKey : 'home');
+    const newHash = '#' + (VIEWS.includes(viewKey) ? raw : 'home');
     if (location.hash !== newHash) history.pushState(null, '', newHash);
     document.body.style.overflow = (viewKey === 'tx') ? 'hidden' : '';
     if (viewKey !== 'tx' && transmitting) cancelTransmission();
+    if (viewKey === 'cfg') updateCfgPreview();
     updateSystemStatus(VIEWS.includes(viewKey) ? viewKey : 'home');
 }
 
@@ -1012,6 +1225,9 @@ setInterval(() => {
 // Keyboard shortcuts on Home
 document.getElementById('homeCardTX').addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate('#tx'); }
+});
+document.getElementById('homeCardCFG').addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate('#cfg'); }
 });
 document.getElementById('homeCardRX').addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate('#rx'); }
@@ -1088,7 +1304,7 @@ async function flashPacket(data) {
     txFlashArea.classList.remove('light-phase');
 }
 
-async function sendTimeSync() {
+async function transmitOpticalPacket(packet) {
     if (transmitting) return;
     transmitting = true;
 
@@ -1099,25 +1315,9 @@ async function sendTimeSync() {
 
     await requestWakeLock();
 
-    const now            = Math.floor(Date.now() / 1000);
-    const tzOffset       = -new Date().getTimezoneOffset(); // minutes from UTC
-
-    // Packet: LEN(0x06) + TYPE(0x01) + timestamp(4 LE) + timezone(2 LE) + CRC
-    const packet = [
-        0x06,
-        0x01,
-        (now >>  0) & 0xFF,
-        (now >>  8) & 0xFF,
-        (now >> 16) & 0xFF,
-        (now >> 24) & 0xFF,
-        (tzOffset >> 0) & 0xFF,
-        (tzOffset >> 8) & 0xFF,
-    ];
-    packet.push(crc8(packet));
-
     const totalBytes       = packet.length + 1; // +1 for SYNC
     const estimatedSeconds = Math.ceil(totalBytes * 0.5);
-    let remainingSeconds = estimatedSeconds;
+    let remainingSeconds   = estimatedSeconds;
     txStatusEl.textContent = `TRANSMITTING... ${remainingSeconds}s REMAINING`;
     if (txCountdownTimer) clearInterval(txCountdownTimer);
     txCountdownTimer = setInterval(() => {
@@ -1148,6 +1348,258 @@ async function sendTimeSync() {
         txFlashArea.style.background = '#000000';
         txFlashArea.classList.remove('light-phase');
         if (wakeLock) { await wakeLock.release(); wakeLock = null; }
+    }
+}
+
+async function sendTimeSync() {
+    const now      = Math.floor(Date.now() / 1000);
+    const tzOffset = -new Date().getTimezoneOffset(); // minutes from UTC
+
+    // Packet: LEN(0x06) + TYPE(0x01) + timestamp(4 LE) + timezone(2 LE) + CRC
+    const packet = [
+        0x06,
+        0x01,
+        (now >>  0) & 0xFF,
+        (now >>  8) & 0xFF,
+        (now >> 16) & 0xFF,
+        (now >> 24) & 0xFF,
+        (tzOffset >> 0) & 0xFF,
+        (tzOffset >> 8) & 0xFF,
+    ];
+    packet.push(crc8(packet));
+    await transmitOpticalPacket(packet);
+}
+
+/* UNIFIED CONFIG TLV ENCODER (PACKET_TYPE_CONFIG = 0x02 & WebSerial `cfg`) */
+const UTZ_ZONES = [
+    [0, 'PAGO PAGO (UTC-11)', -660], [1, 'HONOLULU (UTC-10)', -600], [2, 'ANCHORAGE (UTC-9)', -540],
+    [3, 'LOS ANGELES (UTC-8)', -480], [4, 'DENVER (UTC-7)', -420], [5, 'PHOENIX (UTC-7 NO DST)', -420],
+    [6, 'CHICAGO (UTC-6)', -360], [7, 'REGINA (UTC-6 NO DST)', -360], [8, 'NEW YORK (UTC-5)', -300],
+    [9, 'HALIFAX (UTC-4)', -240], [10, 'MANAUS (UTC-4 NO DST)', -240], [11, 'SANTIAGO (UTC-4)', -240],
+    [12, 'SAO PAULO (UTC-3)', -180], [13, 'ST JOHNS (UTC-3:30)', -210], [14, 'NUUK (UTC-2)', -120],
+    [15, 'UTC (UTC+0)', 0], [16, 'LONDON (UTC+0)', 0], [17, 'LAGOS (UTC+1)', 60],
+    [18, 'BERLIN (UTC+1)', 60], [19, 'CAIRO (UTC+2)', 120], [20, 'MAPUTO (UTC+2)', 120],
+    [21, 'JERUSALEM (UTC+2)', 120], [22, 'HELSINKI (UTC+2)', 120], [23, 'NAIROBI (UTC+3)', 180],
+    [24, 'RIYADH (UTC+3)', 180], [25, 'MOSCOW (UTC+3)', 180], [26, 'TEHRAN (UTC+3:30)', 210],
+    [27, 'DUBAI (UTC+4)', 240], [28, 'KOLKATA (UTC+5:30)', 330], [29, 'KATHMANDU (UTC+5:45)', 345],
+    [30, 'YANGON (UTC+6:30)', 390], [31, 'BANGKOK (UTC+7)', 420], [32, 'SHANGHAI (UTC+8)', 480],
+    [33, 'HONG KONG (UTC+8)', 480], [34, 'SINGAPORE (UTC+8)', 480], [35, 'PERTH (UTC+8)', 480],
+    [36, 'TOKYO (UTC+9)', 540], [37, 'SEOUL (UTC+9)', 540], [38, 'DARWIN (UTC+9:30)', 570],
+    [39, 'ADELAIDE (UTC+9:30)', 570], [40, 'BRISBANE (UTC+10)', 600], [41, 'HOBART (UTC+10)', 600],
+    [42, 'SYDNEY (UTC+10)', 600], [43, 'GUAM (UTC+10)', 600], [44, 'TARAWA (UTC+12)', 720],
+    [45, 'AUCKLAND (UTC+12)', 720]
+];
+
+function initCfgPanel() {
+    const sel = document.getElementById('cfgUtz');
+    if (!sel) return;
+    sel.innerHTML = '';
+    const browserOff = -new Date().getTimezoneOffset();
+    let bestIdx = 15, bestDiff = 9999;
+    UTZ_ZONES.forEach(([idx, label, off]) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = label;
+        sel.appendChild(opt);
+        const diff = Math.abs(off - browserOff);
+        if (diff < bestDiff) { bestDiff = diff; bestIdx = idx; }
+    });
+    sel.value = String(bestIdx);
+
+    // Apply optional query params passed from Firmware Builder (#cfg?lat=...&lon=...&utz=...)
+    const qIndex = location.hash.indexOf('?');
+    if (qIndex !== -1) {
+        const params = new URLSearchParams(location.hash.slice(qIndex + 1));
+        if (params.has('utz')) sel.value = params.get('utz');
+        if (params.has('lat')) document.getElementById('cfgLat').value = params.get('lat');
+        if (params.has('lon')) document.getElementById('cfgLon').value = params.get('lon');
+        if (params.has('decl')) document.getElementById('cfgDecl').value = params.get('decl');
+        if (params.has('lti')) {
+            document.getElementById('cfgIncTide').checked = true;
+            document.getElementById('cfgTideLti').value = params.get('lti');
+        }
+        if (params.has('rng')) document.getElementById('cfgTideRng').value = params.get('rng');
+        if (params.has('stn')) document.getElementById('cfgTideStn').value = params.get('stn');
+        if (params.has('ah_start')) document.getElementById('cfgAhStart').value = params.get('ah_start');
+        if (params.has('ah_end')) document.getElementById('cfgAhEnd').value = params.get('ah_end');
+    }
+    updateCfgPreview();
+}
+
+function showCfgStatus(msg, type = 'success') {
+    const el = document.getElementById('cfg-status');
+    if (!el) return;
+    el.className = `status-msg ${type}`;
+    el.textContent = msg;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 5000);
+}
+
+function applyTidePreset() {
+    const val = document.getElementById('cfgTidePreset').value;
+    if (!val) return;
+    const [stn, lti, rng] = val.split(',');
+    document.getElementById('cfgTideStn').value = stn;
+    document.getElementById('cfgTideLti').value = lti;
+    document.getElementById('cfgTideRng').value = rng;
+    document.getElementById('cfgIncTide').checked = true;
+    updateCfgPreview();
+}
+
+function cfgUseGPS() {
+    if (!('geolocation' in navigator)) {
+        showCfgStatus('[ERR] GEOLOCATION UNAVAILABLE', 'error');
+        return;
+    }
+    showCfgStatus('QUERYING GPS...', 'success');
+    navigator.geolocation.getCurrentPosition(pos => {
+        document.getElementById('cfgLat').value = pos.coords.latitude.toFixed(2);
+        document.getElementById('cfgLon').value = pos.coords.longitude.toFixed(2);
+        document.getElementById('cfgIncLoc').checked = true;
+        updateCfgPreview();
+        showCfgStatus(`[OK] GPS LOCK ${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)}`, 'success');
+    }, err => {
+        showCfgStatus(`[ERR] GPS: ${err.message.toUpperCase()}`, 'error');
+    }, { timeout: 8000 });
+}
+
+function timeInputToQh(val, fallback) {
+    if (!val || !val.includes(':')) return fallback;
+    const [hh, mm] = val.split(':').map(n => parseInt(n, 10) || 0);
+    return Math.max(0, Math.min(95, hh * 4 + Math.floor(mm / 15)));
+}
+
+function pushInt16LE(arr, v) {
+    const n = v < 0 ? (0x10000 + v) : v;
+    arr.push(n & 0xFF, (n >> 8) & 0xFF);
+}
+
+function buildConfigTlvPayload() {
+    const tlv = [];
+    if (document.getElementById('cfgIncTime').checked) {
+        const now = Math.floor(Date.now() / 1000) >>> 0;
+        const parsedUtz = parseInt(document.getElementById('cfgUtz').value, 10);
+        const utz = Math.max(0, Math.min(45, Number.isFinite(parsedUtz) ? parsedUtz : 15));
+        tlv.push(0x01, 5, (now >>> 0) & 0xFF, (now >>> 8) & 0xFF, (now >>> 16) & 0xFF, (now >>> 24) & 0xFF, utz);
+    }
+    if (document.getElementById('cfgIncLoc').checked) {
+        const lat = Math.max(-9000, Math.min(9000, Math.round((parseFloat(document.getElementById('cfgLat').value) || 0) * 100)));
+        const lon = Math.max(-18000, Math.min(18000, Math.round((parseFloat(document.getElementById('cfgLon').value) || 0) * 100)));
+        const decl = Math.max(-1800, Math.min(1800, Math.round((parseFloat(document.getElementById('cfgDecl').value) || 0) * 10)));
+        tlv.push(0x02, 6);
+        pushInt16LE(tlv, lat);
+        pushInt16LE(tlv, lon);
+        pushInt16LE(tlv, decl);
+    }
+    if (document.getElementById('cfgIncAh').checked) {
+        const sQh = timeInputToQh(document.getElementById('cfgAhStart').value, 16);
+        const eQh = timeInputToQh(document.getElementById('cfgAhEnd').value, 92);
+        const en = document.getElementById('cfgAhEn').checked ? 1 : 0;
+        tlv.push(0x03, 3, sQh, eQh, en);
+    }
+    if (document.getElementById('cfgIncTide').checked) {
+        const parsedLti = parseInt(document.getElementById('cfgTideLti').value, 10);
+        const parsedRng = parseInt(document.getElementById('cfgTideRng').value, 10);
+        const lti = Math.max(0, Math.min(745, Number.isFinite(parsedLti) ? parsedLti : 0));
+        const rng = Math.max(0, Math.min(250, Number.isFinite(parsedRng) ? parsedRng : 0));
+        const stnRaw = (document.getElementById('cfgTideStn').value || '---')
+            .toUpperCase().replace(/[^\x20-\x7E]/g, '-').padEnd(3, '-').slice(0, 3);
+        tlv.push(0x04, 7, lti & 0xFF, (lti >> 8) & 0xFF, rng & 0xFF, (rng >> 8) & 0xFF,
+                 stnRaw.charCodeAt(0), stnRaw.charCodeAt(1), stnRaw.charCodeAt(2));
+    }
+    if (document.getElementById('cfgIncPrefs').checked) {
+        const mask = 0x7E; // bits 1..6 (24h, imperial, spectral, PE, quiet_mute, btn_sound)
+        let bits = 0;
+        if (document.getElementById('cfg24h').checked)       bits |= (1 << 1);
+        if (document.getElementById('cfgImperial').checked)  bits |= (1 << 2);
+        if (document.getElementById('cfgSpectral').checked)  bits |= (1 << 3);
+        if (document.getElementById('cfgPeEn').checked)      bits |= (1 << 4);
+        if (document.getElementById('cfgQuietMute').checked) bits |= (1 << 5);
+        if (document.getElementById('cfgBtnSound').checked)  bits |= (1 << 6);
+        tlv.push(0x05, 2, mask, bits);
+    }
+    return tlv;
+}
+
+function updateCfgPreview() {
+    const tlv = buildConfigTlvPayload();
+    const hex = tlv.map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const cntEl = document.getElementById('cfgByteCount');
+    const etaEl = document.getElementById('cfgEta');
+    const hexEl = document.getElementById('cfgHexPreview');
+    if (cntEl) cntEl.textContent = String(tlv.length);
+    if (etaEl) etaEl.textContent = String(Math.ceil((tlv.length + 4) * 0.5));
+    if (hexEl) hexEl.textContent = tlv.length ? `cfg ${hex}` : 'SELECT AT LEAST ONE BLOCK';
+}
+
+function copyCfgShellCmd() {
+    const tlv = buildConfigTlvPayload();
+    if (!tlv.length) { showCfgStatus('[ERR] SELECT AT LEAST ONE BLOCK', 'error'); return; }
+    const cmd = 'cfg ' + tlv.map(b => b.toString(16).padStart(2, '0')).join('');
+    navigator.clipboard.writeText(cmd).then(
+        () => showCfgStatus('[OK] COPIED SHELL COMMAND', 'success'),
+        () => showCfgStatus('[ERR] CLIPBOARD DENIED', 'error')
+    );
+}
+
+async function sendConfigOptical() {
+    const tlv = buildConfigTlvPayload();
+    if (!tlv.length || tlv.length > 61) {
+        showCfgStatus(`[ERR] PAYLOAD ${tlv.length}B MUST BE 1..61B`, 'error');
+        return;
+    }
+    const packet = [tlv.length, 0x02, ...tlv];
+    packet.push(crc8(packet));
+    navigate('#tx');
+    await transmitOpticalPacket(packet);
+}
+
+async function sendConfigSerial() {
+    const tlv = buildConfigTlvPayload();
+    if (!tlv.length || tlv.length > 61) {
+        showCfgStatus(`[ERR] PAYLOAD ${tlv.length}B MUST BE 1..61B`, 'error');
+        return;
+    }
+    if (!('serial' in navigator)) {
+        copyCfgShellCmd();
+        showCfgStatus('[INFO] WEBSERIAL UNSUPPORTED - COPIED `cfg` CMD', 'error');
+        return;
+    }
+    try {
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        const writer = port.writable.getWriter();
+        const hex = tlv.map(b => b.toString(16).padStart(2, '0')).join('');
+        await writer.write(new TextEncoder().encode(`cfg ${hex}\r\n`));
+        writer.releaseLock();
+
+        // Read back OK/ERR acknowledgement past shell command echo (max 126B echo + reply)
+        let reply = '';
+        if (port.readable) {
+            const reader = port.readable.getReader();
+            const timer = setTimeout(() => { reader.cancel().catch(() => {}); }, 1000);
+            try {
+                while (reply.length < 256) {
+                    const { value, done } = await reader.read();
+                    if (done || !value) break;
+                    reply += new TextDecoder().decode(value);
+                    if (/(^|\r?\n)(OK|ERR\b)/.test(reply)) break;
+                }
+            } finally {
+                clearTimeout(timer);
+                reader.releaseLock();
+            }
+        }
+        await port.close();
+        if (/(^|\r?\n)ERR\b/.test(reply)) {
+            showCfgStatus(`[ERR] WATCH REJECTED TLV: ${reply.trim().slice(-32).toUpperCase()}`, 'error');
+        } else if (/(^|\r?\n)OK(\r?\n|$)/.test(reply)) {
+            showCfgStatus(`[OK] WATCH APPLIED ${tlv.length}B OVER USB SERIAL`, 'success');
+        } else {
+            showCfgStatus(`[WARN] SENT ${tlv.length}B (NO OK REPLY RECEIVED)`, 'error');
+        }
+    } catch (err) {
+        showCfgStatus(`[ERR] SERIAL: ${err.message.toUpperCase()}`, 'error');
     }
 }
 
@@ -1491,9 +1943,10 @@ document.addEventListener('keydown', e => {
 });
 
 /* INIT */
+initCfgPanel();
 navigate(location.hash || '#home');
-console.log('UNIFIED COMMS v1.0 - SENSOR WATCH FESK');
-console.log('TX: MANCHESTER OPTICAL @ 10BPS | RX: 7-NIGHT CIRCADIAN DECODER');
+console.log('UNIFIED COMMS v2.0 - SENSOR WATCH FESK + TLV CONFIG');
+console.log('TX: MANCHESTER OPTICAL @ 16BPS (TIME + TLV 0x02) | USB SERIAL `cfg` | RX: 7-NIGHT DECODER');
 </script>
 
 <!-- RetroPass Background Renderer -->

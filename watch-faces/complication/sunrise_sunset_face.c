@@ -45,15 +45,7 @@
 static const uint8_t _location_count = sizeof(longLatPresets) / sizeof(long_lat_presets_t);
 
 static movement_location_t _load_effective_location(void) {
-    movement_location_t location = {0};
-    filesystem_read_file("location.u32", (char *) &location.reg, sizeof(movement_location_t));
-#ifdef PHASE_ENGINE_ENABLED
-    if (location.reg == 0 && (homebase_metadata.latitude_e6 != 0 || homebase_metadata.longitude_e6 != 0)) {
-        location.bit.latitude = (int16_t)(homebase_metadata.latitude_e6 / 10000);
-        location.bit.longitude = (int16_t)(homebase_metadata.longitude_e6 / 10000);
-    }
-#endif
-    return location;
+    return movement_get_location();
 }
 
 static watch_date_time_t _normalize_solar_time(watch_date_time_t base_date, double solar_hours) {
@@ -91,12 +83,7 @@ static watch_date_time_t _normalize_solar_time(watch_date_time_t base_date, doub
 }
 
 static void persist_location_to_filesystem(movement_location_t new_location) {
-    movement_location_t maybe_location = {0};
-
-    filesystem_read_file("location.u32", (char *) &maybe_location.reg, sizeof(movement_location_t));
-    if (new_location.reg != maybe_location.reg) {
-        filesystem_write_file("location.u32", (char *) &new_location.reg, sizeof(movement_location_t));
-    }
+    movement_set_location(new_location);
 }
 
 static void _sunrise_sunset_set_expiration(sunrise_sunset_state_t *state, watch_date_time_t next_rise_set) {

@@ -1465,6 +1465,143 @@
                 margin-bottom: 12px;
             }
         }
+
+        /* Sticky Flash & RAM Budget Bar (Schema v2) */
+        .budget-bar {
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            background: rgba(11, 9, 0, 0.96);
+            border-bottom: 1px solid var(--color-border);
+            padding: 8px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .budget-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 10px;
+            letter-spacing: 0.06em;
+            color: var(--color-amber-mid);
+        }
+        .budget-row strong { color: var(--color-amber-bright); }
+        .budget-row.warn strong { color: var(--color-alert); }
+        .budget-row.over strong { color: var(--color-critical); }
+        .budget-meter {
+            width: 100%;
+            height: 6px;
+            background: var(--color-bg-recessed);
+            border: 1px solid var(--color-amber-trace);
+            overflow: hidden;
+        }
+        .budget-fill {
+            height: 100%;
+            background: var(--color-amber-bright);
+            transition: width 0.2s ease;
+        }
+        .budget-fill.warn { background: var(--color-alert); }
+        .budget-fill.over { background: var(--color-critical); }
+
+        /* One-Click Preset Bar */
+        .preset-pill-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .preset-pill {
+            min-height: 32px;
+            padding: 4px 10px;
+            font-size: 10px;
+            border: 1px solid var(--color-border);
+            background: var(--color-bg-recessed);
+            color: var(--color-amber-mid);
+            cursor: pointer;
+            letter-spacing: 0.06em;
+        }
+        .preset-pill.active, .preset-pill:hover {
+            border-color: var(--color-amber-bright);
+            color: var(--color-amber-hot);
+            background: var(--color-bg-elevated);
+        }
+
+        /* Per-Face [CFG] Drawer & Compatibility Badges */
+        .face-cfg-btn {
+            min-height: 26px;
+            min-width: 36px;
+            padding: 0 6px;
+            margin-right: 4px;
+            font-size: 9px;
+            border: 1px solid var(--color-border);
+            background: var(--color-bg-recessed);
+            color: var(--color-amber-bright);
+            cursor: pointer;
+        }
+        .face-cfg-drawer {
+            margin: 6px 0 8px 28px;
+            padding: 8px;
+            background: var(--color-bg-recessed);
+            border: 1px solid var(--color-border);
+            font-size: 10px;
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .face-cfg-drawer.open { display: flex; }
+        .face-cfg-drawer label {
+            display: block;
+            color: var(--color-amber-dim);
+            font-size: 9px;
+            margin-bottom: 2px;
+        }
+        .face-cfg-drawer input, .face-cfg-drawer select, .face-cfg-drawer textarea {
+            width: 100%;
+            background: var(--color-bg);
+            border: 1px solid var(--color-border);
+            color: var(--color-amber-hot);
+            font-family: var(--font-mono);
+            font-size: 10px;
+            padding: 4px 6px;
+        }
+        .face-badge {
+            display: inline-block;
+            font-size: 9px;
+            padding: 1px 4px;
+            margin-left: 6px;
+            border: 1px solid var(--color-amber-trace);
+            color: var(--color-amber-dim);
+            vertical-align: middle;
+        }
+        .face-badge.req { border-color: var(--color-alert); color: var(--color-alert); }
+        .face-badge.size { border-color: var(--color-amber-trace); color: var(--color-amber-mid); }
+        .face-sec-warn {
+            margin: 4px 0 6px 28px;
+            padding: 6px 8px;
+            font-size: 9px;
+            border: 1px solid var(--color-alert);
+            color: var(--color-alert);
+            background: rgba(255, 107, 0, 0.08);
+        }
+        .pe-suggest-banner {
+            margin-top: 10px;
+            padding: 8px 10px;
+            border: 1px solid var(--color-amber-bright);
+            background: rgba(255, 176, 0, 0.08);
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 10px;
+            color: var(--color-amber-hot);
+        }
+        .io-btn-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-top: 8px;
+        }
     </style>
 </head>
 <body>
@@ -1505,7 +1642,27 @@
 
     <div class="app-title">
         <div class="app-title-main">SECOND MOVEMENT</div>
-        <div class="app-title-sub">FIRMWARE CONFIGURATION BUILDER v1.0</div>
+        <div class="app-title-sub">MODULAR FIRMWARE BUILDER v2.0</div>
+    </div>
+
+    <!-- STICKY LIVE FLASH & RAM BUDGET BAR -->
+    <div class="budget-bar" id="budgetBar" aria-live="polite">
+        <div class="budget-row" id="flashBudgetRow">
+            <span>FLASH BUDGET (240.0 KB USABLE)</span>
+            <strong id="flashBudgetText">-- / 240.0 KB</strong>
+        </div>
+        <div class="budget-meter"><div class="budget-fill" id="flashBudgetFill" style="width: 0%"></div></div>
+        <div class="budget-row" id="ramBudgetRow">
+            <span>STATIC RAM BUDGET (24.0 KB CAP)</span>
+            <strong id="ramBudgetText">-- / 24.0 KB</strong>
+        </div>
+    </div>
+
+    <!-- QUICK PRESET PACKS -->
+    <div class="section">
+        <div class="section-title">CURATED PRESETS (PICK A STARTING POINT OR CUSTOMIZE)</div>
+        <div class="preset-pill-bar" id="quickPresetBar"></div>
+        <div id="presetTagline" style="font-size: 10px; color: var(--color-amber-dim); margin-top: 6px; letter-spacing: 0.04em;"></div>
     </div>
 
     <!-- BOARD SELECTION -->
@@ -1576,6 +1733,14 @@
             Advanced circadian rhythm tracking with zone-based face playlist. Surfaces the right complications at the right time based on your biological cycle, not just clock time. Uses accelerometer, light sensor, and location data for phase computation.
             <br><br>
             <strong style="color: var(--color-amber-bright);">Requires sensor board (Pro) for full functionality.</strong>
+        </div>
+
+        <div class="pe-suggest-banner" id="peSuggestBanner">
+            <span>Location set. Load the 20-face Phase Engine flagship preset?</span>
+            <div style="display:flex;gap:6px;">
+                <button type="button" id="peAcceptPresetBtn" style="min-height:28px;font-size:9px;padding:0 8px;">[LOAD FLAGSHIP]</button>
+                <button type="button" id="peDismissPresetBtn" style="min-height:28px;font-size:9px;padding:0 8px;">[KEEP MINE]</button>
+            </div>
         </div>
     </section>
 
@@ -1804,6 +1969,32 @@
                 <button id="use-browser-location" style="flex: 1; min-height: 44px;">[USE BROWSER LOCATION]</button>
             </div>
         </div>
+
+        <div class="setting-row" style="margin-top: 10px;">
+            <span class="setting-label">WATCH TZ</span>
+            <div class="setting-control">
+                <select id="defaultTimezoneUtz" aria-label="First-boot watch timezone (UTZ)"></select>
+            </div>
+        </div>
+
+        <div class="setting-row">
+            <span class="setting-label">MAG DECL</span>
+            <div class="setting-control">
+                <input type="number" id="magDeclination" step="0.1" min="-180" max="180" value="0" placeholder="deg (+E/-W)" style="flex:1;min-height:38px;background:var(--color-bg-recessed);border:1px solid var(--color-border);color:var(--color-amber-bright);padding:4px 8px;font-family:var(--font-mono);font-size:11px;">
+            </div>
+        </div>
+
+        <div class="setting-row">
+            <span class="setting-label">TIDE PORT</span>
+            <div class="setting-control" style="display:grid;grid-template-columns:70px 1fr 1fr;gap:6px;width:100%;">
+                <input type="text" id="tideStation" maxlength="3" value="---" placeholder="STN" title="3-char station code" style="min-height:38px;background:var(--color-bg-recessed);border:1px solid var(--color-border);color:var(--color-amber-bright);padding:4px 6px;font-family:var(--font-mono);font-size:11px;text-transform:uppercase;">
+                <input type="number" id="tideLti" min="0" max="745" value="0" placeholder="LTI min" title="Lunitidal interval (0-745 min)" style="min-height:38px;background:var(--color-bg-recessed);border:1px solid var(--color-border);color:var(--color-amber-bright);padding:4px 6px;font-family:var(--font-mono);font-size:11px;">
+                <input type="number" id="tideRange" min="0" max="250" value="0" placeholder="Range dm" title="Mean tide range (0-250 dm)" style="min-height:38px;background:var(--color-bg-recessed);border:1px solid var(--color-border);color:var(--color-amber-bright);padding:4px 6px;font-family:var(--font-mono);font-size:11px;">
+            </div>
+        </div>
+        <div style="margin: 2px 0 6px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-text-dimmer);">
+            First-boot defaults baked into firmware. All of these can be updated live anytime via Unified Comms without re-flashing.
+        </div>
     </div>
 
         <!-- 24H MODE -->
@@ -1815,6 +2006,19 @@
                         <div class="toggle-thumb"></div>
                     </div>
                     <span class="toggle-label" id="label24h">OFF</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- IMPERIAL UNITS -->
+        <div class="setting-row">
+            <span class="setting-label">IMPERIAL</span>
+            <div class="setting-control">
+                <label class="toggle-wrap" aria-label="Imperial units toggle">
+                    <div class="toggle-track" id="toggleImperial" role="switch" aria-checked="false">
+                        <div class="toggle-thumb"></div>
+                    </div>
+                    <span class="toggle-label" id="labelImperial">OFF</span>
                 </label>
             </div>
         </div>
@@ -1918,6 +2122,33 @@
             </div>
         </div>
 
+        <!-- CIRCADIAN SPECTRAL LED -->
+        <div class="setting-row">
+            <span class="setting-label">SPECTRAL</span>
+            <div class="setting-control">
+                <label class="toggle-wrap" aria-label="Circadian spectral LED tint">
+                    <div class="toggle-track" id="toggleSpectralLed" role="switch" aria-checked="false">
+                        <div class="toggle-thumb"></div>
+                    </div>
+                    <span class="toggle-label" id="labelSpectralLed">OFF</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- LED DURATION -->
+        <div class="setting-row">
+            <span class="setting-label">LED DWELL</span>
+            <div class="setting-control">
+                <select id="ledDuration" aria-label="LED backlight dwell duration">
+                    <option value="0">Instant (while held)</option>
+                    <option value="1" selected>1 second</option>
+                    <option value="2">3 seconds</option>
+                    <option value="3">5 seconds</option>
+                    <option value="7">Disabled</option>
+                </select>
+            </div>
+        </div>
+
         <!-- BTN SOUND -->
         <div class="setting-row">
             <span class="setting-label">BTN SOUND</span>
@@ -1930,6 +2161,87 @@
                 </label>
             </div>
         </div>
+
+        <!-- QUIET MUTE -->
+        <div class="setting-row">
+            <span class="setting-label">QUIET MUTE</span>
+            <div class="setting-control">
+                <label class="toggle-wrap" aria-label="Mute hourly and zone chimes while keeping alarms">
+                    <div class="toggle-track" id="toggleQuietMute" role="switch" aria-checked="false">
+                        <div class="toggle-thumb"></div>
+                    </div>
+                    <span class="toggle-label" id="labelQuietMute">OFF</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- POWER & AUDIO VOLUMES (COLLAPSIBLE) -->
+        <details style="margin: 12px 14px; background: var(--color-bg-recessed); border: 1px solid var(--color-border); padding: 10px;">
+            <summary style="cursor:pointer;font-family:var(--font-mono);font-size:10px;letter-spacing:0.08em;color:var(--color-amber-bright);user-select:none;">[ POWER, VOLUMES &amp; DEBOUNCE ]</summary>
+            <div style="margin-top: 10px;">
+                <div class="setting-row">
+                    <span class="setting-label">BTN VOL</span>
+                    <div class="setting-control">
+                        <select id="btnVolume"><option value="SOFT">SOFT</option><option value="LOUD">LOUD</option></select>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">SIG VOL</span>
+                    <div class="setting-control">
+                        <select id="sigVolume"><option value="SOFT">SOFT</option><option value="LOUD" selected>LOUD</option></select>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">ALM VOL</span>
+                    <div class="setting-control">
+                        <select id="almVolume"><option value="SOFT">SOFT</option><option value="LOUD" selected>LOUD</option></select>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">TIMEOUT</span>
+                    <div class="setting-control">
+                        <select id="timeoutInterval">
+                            <option value="0" selected>60 seconds</option>
+                            <option value="1">2 minutes</option>
+                            <option value="2">5 minutes</option>
+                            <option value="3">30 minutes</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">LOW ENERGY</span>
+                    <div class="setting-control">
+                        <select id="lowEnergyInterval">
+                            <option value="0">Never</option>
+                            <option value="1">10 minutes</option>
+                            <option value="2" selected>1 hour</option>
+                            <option value="3">2 hours</option>
+                            <option value="4">6 hours</option>
+                            <option value="5">12 hours</option>
+                            <option value="6">1 day</option>
+                            <option value="7">7 days</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">DEBOUNCE</span>
+                    <div class="setting-control">
+                        <input type="number" id="debounceTicks" min="0" max="16" value="0" style="width:100%;min-height:36px;background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-amber-bright);padding:4px 8px;font-family:var(--font-mono);font-size:11px;">
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">NOSLEEP</span>
+                    <div class="setting-control">
+                        <label class="toggle-wrap" aria-label="Forbid low energy sleep">
+                            <div class="toggle-track" id="toggleNoSleep" role="switch" aria-checked="false">
+                                <div class="toggle-thumb"></div>
+                            </div>
+                            <span class="toggle-label" id="labelNoSleep">OFF</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </details>
 
     <!-- ALARM TUNES -->
     <section class="panel" id="alarmTunesPanel">
@@ -2059,17 +2371,23 @@
         <a class="download-btn" id="downloadBtn" href="#" target="_blank" rel="noopener">[ DOWNLOAD UF2 ]</a>
     </div>
 
-    <!-- SHARE -->
+    <!-- SHARE & LOCAL BUILD EXPORT -->
     <div class="share-section">
-        <div class="share-title">SHARE CONFIG</div>
-        <button class="copy-btn" id="copyLinkBtn" onclick="copyLink()">[copy link]</button>
+        <div class="share-title">SHARE &amp; LOCAL BUILD (SCHEMA v2)</div>
+        <button class="copy-btn" id="copyLinkBtn" onclick="copyLink()">[COPY SHARE LINK (#v2)]</button>
+        <div class="io-btn-row">
+            <button class="copy-btn" id="exportJsonBtn" onclick="exportBuildConfigJson()">[EXPORT build_config.json]</button>
+            <button class="copy-btn" id="importJsonBtn" onclick="document.getElementById('importJsonInput').click()">[IMPORT JSON]</button>
+        </div>
+        <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none" onchange="importBuildConfigJson(event)">
+        <button class="copy-btn" id="copyLocalCmdBtn" onclick="copyLocalBuildCmd()" style="margin-top:6px;">[COPY LOCAL MAKE CMD]</button>
     </div>
 
-    <!-- OPTICAL COMMS -->
+    <!-- UNIFIED COMMS LIVE SYNC -->
     <div class="share-section" style="border-top: 1px solid var(--color-amber-trace);">
-        <div class="share-title">OPTICAL COMMS</div>
-        <div style="color: var(--color-amber-dim); font-size: 10px; margin-bottom: 8px; letter-spacing: 0.06em;">TIME SYNC VIA SCREEN FLASH (TIMEX DATALINK-STYLE)</div>
-        <a href="../companion-app/index.html" class="copy-btn" style="display: block; text-align: center; text-decoration: none; line-height: 44px;">OPEN COMPANION APP →</a>
+        <div class="share-title">UNIFIED COMMS (LIVE RUNTIME SYNC)</div>
+        <div style="color: var(--color-amber-dim); font-size: 10px; margin-bottom: 8px; letter-spacing: 0.06em;">UPDATE TIME, TIMEZONE, LOCATION, TIDE &amp; ACTIVE HOURS AFTER FLASHING (NO RE-FLASH)</div>
+        <a id="companionSyncLink" href="../companion-app/index.html#cfg" class="copy-btn" style="display: block; text-align: center; text-decoration: none; line-height: 44px;">OPEN UNIFIED COMMS (SYNC LIVE SETTINGS) →</a>
     </div>
 
     <div class="footer-pad"></div>
@@ -3245,37 +3563,77 @@ const REGISTRY_MOCK = {
 // STATE
 // ============================================================
 let registry = null;
+let loadedPresets = [];
+
+const UTZ_OPTIONS = [
+    ['UTZ_PAGO_PAGO', 'Pago Pago (UTC-11)', -660, 0], ['UTZ_HONOLULU', 'Honolulu (UTC-10)', -600, 1],
+    ['UTZ_ANCHORAGE', 'Anchorage (UTC-9)', -540, 2], ['UTZ_LOS_ANGELES', 'Los Angeles (UTC-8)', -480, 3],
+    ['UTZ_DENVER', 'Denver (UTC-7)', -420, 4], ['UTZ_PHOENIX', 'Phoenix (UTC-7 no DST)', -420, 5],
+    ['UTZ_CHICAGO', 'Chicago (UTC-6)', -360, 6], ['UTZ_REGINA', 'Regina (UTC-6 no DST)', -360, 7],
+    ['UTZ_NEW_YORK', 'New York (UTC-5)', -300, 8], ['UTZ_HALIFAX', 'Halifax (UTC-4)', -240, 9],
+    ['UTZ_MANAUS', 'Manaus (UTC-4 no DST)', -240, 10], ['UTZ_SANTIAGO', 'Santiago (UTC-4)', -240, 11],
+    ['UTZ_SAO_PAULO', 'Sao Paulo (UTC-3)', -180, 12], ['UTZ_ST_JOHNS', 'St Johns (UTC-3:30)', -210, 13],
+    ['UTZ_NUUK', 'Nuuk (UTC-2)', -120, 14], ['UTZ_UTC', 'UTC (UTC+0)', 0, 15],
+    ['UTZ_LONDON', 'London (UTC+0)', 0, 16], ['UTZ_LAGOS', 'Lagos (UTC+1)', 60, 17],
+    ['UTZ_BERLIN', 'Berlin (UTC+1)', 60, 18], ['UTZ_CAIRO', 'Cairo (UTC+2)', 120, 19],
+    ['UTZ_MAPUTO', 'Maputo (UTC+2)', 120, 20], ['UTZ_JERUSALEM', 'Jerusalem (UTC+2)', 120, 21],
+    ['UTZ_HELSINKI', 'Helsinki (UTC+2)', 120, 22], ['UTZ_NAIROBI', 'Nairobi (UTC+3)', 180, 23],
+    ['UTZ_RIYADH', 'Riyadh (UTC+3)', 180, 24], ['UTZ_MOSCOW', 'Moscow (UTC+3)', 180, 25],
+    ['UTZ_TEHRAN', 'Tehran (UTC+3:30)', 210, 26], ['UTZ_DUBAI', 'Dubai (UTC+4)', 240, 27],
+    ['UTZ_KOLKATA', 'Kolkata (UTC+5:30)', 330, 28], ['UTZ_KATHMANDU', 'Kathmandu (UTC+5:45)', 345, 29],
+    ['UTZ_YANGON', 'Yangon (UTC+6:30)', 390, 30], ['UTZ_BANGKOK', 'Bangkok (UTC+7)', 420, 31],
+    ['UTZ_SHANGHAI', 'Shanghai (UTC+8)', 480, 32], ['UTZ_HONG_KONG', 'Hong Kong (UTC+8)', 480, 33],
+    ['UTZ_SINGAPORE', 'Singapore (UTC+8)', 480, 34], ['UTZ_PERTH', 'Perth (UTC+8)', 480, 35],
+    ['UTZ_TOKYO', 'Tokyo (UTC+9)', 540, 36], ['UTZ_SEOUL', 'Seoul (UTC+9)', 540, 37],
+    ['UTZ_DARWIN', 'Darwin (UTC+9:30)', 570, 38], ['UTZ_ADELAIDE', 'Adelaide (UTC+9:30)', 570, 39],
+    ['UTZ_BRISBANE', 'Brisbane (UTC+10)', 600, 40], ['UTZ_HOBART', 'Hobart (UTC+10)', 600, 41],
+    ['UTZ_SYDNEY', 'Sydney (UTC+10)', 600, 42], ['UTZ_GUAM', 'Guam (UTC+10)', 600, 43],
+    ['UTZ_TARAWA', 'Tarawa (UTC+12)', 720, 44], ['UTZ_AUCKLAND', 'Auckland (UTC+12)', 720, 45]
+];
 
 let state = {
-    board: 'sensorwatch_red',
+    presetId: 'custom',
+    board: 'sensorwatch_pro',
     display: 'classic',
-    branch: 'main',  // Build branch (only main is offered)
-    activeFaces: [], // array of face ids (includes '__secondary__' divider sentinel)
+    branch: 'main',
+    activeFaces: [],
+    timezoneUtz: 'UTZ_UTC',
     clock24h: false,
+    useImperialUnits: false,
     ledRed: 0,
     ledGreen: 15,
     ledBlue: 0,
-    smoothLEDFade: false,  // PR #71: Smooth LED fade animation (optional)
-    btnSound: false,
+    ledDuration: 1,
+    smoothLEDFade: true,
+    circadianSpectralLed: false,
+    btnSound: true,
+    quietMute: false,
+    buttonVolume: 'SOFT',
+    signalVolume: 'LOUD',
+    alarmVolume: 'LOUD',
     hourlyChimeTune: 'SIGNAL_TUNE_DEFAULT',
     alarmTune: 'SIGNAL_TUNE_DEFAULT',
     smartAlarmTune: 'SIGNAL_TUNE_DEFAULT',
-    // First-boot defaults (BKUP[2]: active hours)
+    timeoutInterval: 0,
+    lowEnergyInterval: 2,
+    nosleep: false,
+    debounceTicks: 0,
     activeHoursEnabled: true,
-    activeHoursStart: 16,  // 04:00
-    activeHoursEnd: 92,    // 23:00
-    // Homebase location (explicitly null by default so hash/inputs never emit "undefined")
+    activeHoursStart: 16,
+    activeHoursEnd: 92,
     homebaseLat: null,
     homebaseLon: null,
     homebaseTz: null,
-    // Phase 3: Zone thresholds
+    declinationDeg10: 0,
+    tideStation: '---',
+    tideLtiMin: 0,
+    tideRangeDm: 0,
     zoneEmergenceMax: 25,
     zoneMomentumMax: 50,
     zoneActiveMax: 75,
-    // Phase 4: Zone swap toggle
     zoneSwapEnabled: false,
-    // Phase Engine toggle
-    phaseEngineEnabled: false
+    phaseEngineEnabled: false,
+    faceConfig: {}
 };
 
 let buildId = null;
@@ -3414,6 +3772,8 @@ function loadTemplate(tmplState) {
     renderBoards();
     renderDisplays();
     renderBranches();
+    syncV2ControlsFromState();
+    renderQuickPresets();
     renderActiveFaces();
     renderAvailFaces();
     updateHash();
@@ -3424,9 +3784,10 @@ function renderTemplates() {
     const userContainer = document.getElementById('user-templates');
     const noSaved = document.getElementById('no-saved-templates');
 
-    // Render presets
+    // Render presets from canonical presets.json (falling back to PRESET_TEMPLATES if offline)
     presetContainer.innerHTML = '';
-    PRESET_TEMPLATES.forEach(tmpl => {
+    const presetList = loadedPresets.length > 0 ? loadedPresets : PRESET_TEMPLATES;
+    presetList.forEach(tmpl => {
         const row = document.createElement('div');
         row.className = 'template-row';
         const nameSpan = document.createElement('span');
@@ -3434,12 +3795,15 @@ function renderTemplates() {
         nameSpan.textContent = tmpl.name;
         const descSpan = document.createElement('span');
         descSpan.className = 'template-desc';
-        descSpan.textContent = tmpl.description;
+        descSpan.textContent = tmpl.tagline || tmpl.description || '';
         const loadBtn = document.createElement('button');
         loadBtn.className = 'template-load-btn';
         loadBtn.textContent = '[load]';
         loadBtn.setAttribute('data-id', tmpl.id);
-        loadBtn.addEventListener('click', () => loadTemplate(tmpl.state));
+        loadBtn.addEventListener('click', () => {
+            if (tmpl.config) applyBuildConfigV2(tmpl.config);
+            else loadTemplate(tmpl.state);
+        });
         row.appendChild(nameSpan);
         row.appendChild(descSpan);
         row.appendChild(loadBtn);
@@ -3496,6 +3860,346 @@ async function loadRegistry() {
     } catch (e) {
         registry = REGISTRY_MOCK;
     }
+}
+
+async function loadPresets() {
+    try {
+        const resp = await fetch('./presets.json');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        loadedPresets = Array.isArray(data.presets) ? data.presets : [];
+    } catch (e) {
+        loadedPresets = [];
+    }
+    renderQuickPresets();
+}
+
+function renderQuickPresets() {
+    const bar = document.getElementById('quickPresetBar');
+    const tagEl = document.getElementById('presetTagline');
+    if (!bar) return;
+    bar.innerHTML = '';
+    loadedPresets.forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-pill' + (state.presetId === p.id ? ' active' : '');
+        btn.textContent = p.name.toUpperCase();
+        btn.onclick = () => {
+            applyBuildConfigV2(p.config);
+            if (tagEl) tagEl.textContent = p.tagline || '';
+        };
+        bar.appendChild(btn);
+    });
+    const customBtn = document.createElement('button');
+    customBtn.type = 'button';
+    customBtn.className = 'preset-pill' + (state.presetId === 'custom' ? ' active' : '');
+    customBtn.textContent = 'CUSTOM';
+    customBtn.onclick = () => {
+        state.presetId = 'custom';
+        renderQuickPresets();
+        if (tagEl) tagEl.textContent = 'Pick any combination of faces and settings below.';
+    };
+    bar.appendChild(customBtn);
+}
+
+function splitFaceTiers() {
+    const secIdx = state.activeFaces.indexOf('__secondary__');
+    const terIdx = state.activeFaces.indexOf('__tertiary__');
+    const primary = [];
+    const secondary = [];
+    const tertiary = [];
+    let tier = 'primary';
+    state.activeFaces.forEach(id => {
+        if (id === '__secondary__') { tier = 'secondary'; return; }
+        if (id === '__tertiary__') { tier = 'tertiary'; return; }
+        if (tier === 'primary') primary.push(id);
+        else if (tier === 'secondary') secondary.push(id);
+        else tertiary.push(id);
+    });
+    return { primary, secondary, tertiary };
+}
+
+function parseIntSafe(val, fallback) {
+    const n = parseInt(val, 10);
+    return Number.isFinite(n) ? n : fallback;
+}
+
+function buildConfigV2() {
+    const { primary, secondary, tertiary } = splitFaceTiers();
+    return {
+        schema_version: 2,
+        preset_id: state.presetId || 'custom',
+        hardware: {
+            board: state.board,
+            display: state.display
+        },
+        faces: { primary, secondary, tertiary },
+        global: {
+            timezone_utz: state.timezoneUtz || 'UTZ_UTC',
+            location: {
+                lat: state.homebaseLat != null && state.homebaseLat !== '' ? Number(state.homebaseLat) : 0.0,
+                lon: state.homebaseLon != null && state.homebaseLon !== '' ? Number(state.homebaseLon) : 0.0,
+                tz: state.homebaseTz || 'UTC',
+                declination_deg10: Math.round(Number(state.declinationDeg10) || 0)
+            },
+            tide: {
+                station_code: (state.tideStation || '---').toUpperCase().slice(0, 3),
+                lunitidal_min: parseIntSafe(state.tideLtiMin, 0),
+                range_dm: parseIntSafe(state.tideRangeDm, 0)
+            },
+            clock_24h: !!state.clock24h,
+            use_imperial_units: !!state.useImperialUnits,
+            active_hours: {
+                enabled: !!state.activeHoursEnabled,
+                start_qh: parseIntSafe(state.activeHoursStart, 16),
+                end_qh: parseIntSafe(state.activeHoursEnd, 92)
+            },
+            led: {
+                red: parseIntSafe(state.ledRed, 0),
+                green: parseIntSafe(state.ledGreen, 0),
+                blue: parseIntSafe(state.ledBlue, 0),
+                duration: parseIntSafe(state.ledDuration, 1),
+                smooth_fade: !!state.smoothLEDFade,
+                circadian_spectral: !!state.circadianSpectralLed
+            },
+            audio: {
+                button_sound: !!state.btnSound,
+                quiet_mute: !!state.quietMute,
+                button_volume: state.buttonVolume || 'SOFT',
+                signal_volume: state.signalVolume || 'LOUD',
+                alarm_volume: state.alarmVolume || 'LOUD',
+                hourly_chime_tune: state.hourlyChimeTune || 'SIGNAL_TUNE_DEFAULT',
+                alarm_tune: state.alarmTune || 'SIGNAL_TUNE_DEFAULT',
+                smart_alarm_tune: state.smartAlarmTune || 'SIGNAL_TUNE_DEFAULT'
+            },
+            power: {
+                timeout_interval: parseIntSafe(state.timeoutInterval, 0),
+                low_energy_interval: parseIntSafe(state.lowEnergyInterval, 2),
+                nosleep: !!state.nosleep,
+                debounce_ticks: parseIntSafe(state.debounceTicks, 0)
+            },
+            phase_engine: {
+                enabled: !!state.phaseEngineEnabled,
+                default_active_on_boot: !!state.phaseEngineEnabled,
+                zone_boundaries: [
+                    parseIntSafe(state.zoneEmergenceMax, 25),
+                    parseIntSafe(state.zoneMomentumMax, 50),
+                    parseIntSafe(state.zoneActiveMax, 75)
+                ],
+                zone_swap_enabled: !!state.zoneSwapEnabled
+            }
+        },
+        face_config: state.faceConfig || {}
+    };
+}
+
+function syncV2ControlsFromState() {
+    const tzEl = document.getElementById('defaultTimezoneUtz');
+    if (tzEl) tzEl.value = state.timezoneUtz || 'UTZ_UTC';
+    const declEl = document.getElementById('magDeclination');
+    if (declEl) declEl.value = ((state.declinationDeg10 || 0) / 10).toFixed(1);
+    const stnEl = document.getElementById('tideStation');
+    if (stnEl) stnEl.value = state.tideStation || '---';
+    const ltiEl = document.getElementById('tideLti');
+    if (ltiEl) ltiEl.value = state.tideLtiMin || 0;
+    const rngEl = document.getElementById('tideRange');
+    if (rngEl) rngEl.value = state.tideRangeDm || 0;
+    setToggle('toggleImperial', 'labelImperial', !!state.useImperialUnits);
+    setToggle('toggleSpectralLed', 'labelSpectralLed', !!state.circadianSpectralLed);
+    setToggle('toggleQuietMute', 'labelQuietMute', !!state.quietMute);
+    setToggle('toggleNoSleep', 'labelNoSleep', !!state.nosleep);
+    const durEl = document.getElementById('ledDuration');
+    if (durEl) durEl.value = String(state.ledDuration ?? 1);
+    const bvEl = document.getElementById('btnVolume');
+    if (bvEl) bvEl.value = state.buttonVolume || 'SOFT';
+    const svEl = document.getElementById('sigVolume');
+    if (svEl) svEl.value = state.signalVolume || 'LOUD';
+    const avEl = document.getElementById('almVolume');
+    if (avEl) avEl.value = state.alarmVolume || 'LOUD';
+    const toEl = document.getElementById('timeoutInterval');
+    if (toEl) toEl.value = String(state.timeoutInterval ?? 0);
+    const leEl = document.getElementById('lowEnergyInterval');
+    if (leEl) leEl.value = String(state.lowEnergyInterval ?? 2);
+    const dbEl = document.getElementById('debounceTicks');
+    if (dbEl) dbEl.value = String(state.debounceTicks ?? 0);
+    updateCompanionSyncLink();
+}
+
+function applyBuildConfigV2(cfg) {
+    if (!cfg || typeof cfg !== 'object') return;
+    const hw = cfg.hardware || {};
+    const faces = cfg.faces || {};
+    const g = cfg.global || {};
+    const loc = g.location || {};
+    const tide = g.tide || {};
+    const ah = g.active_hours || {};
+    const led = g.led || {};
+    const audio = g.audio || {};
+    const power = g.power || {};
+    const pe = g.phase_engine || {};
+
+    state.presetId = cfg.preset_id || 'custom';
+    state.board = VALID_BOARDS.includes(hw.board) ? hw.board : 'sensorwatch_pro';
+    state.display = VALID_DISPLAYS.includes(hw.display) ? hw.display : 'classic';
+
+    const validIds = new Set((registry?.faces || []).map(f => f.id));
+    const p = (faces.primary || []).filter(id => validIds.has(id));
+    const s = (faces.secondary || []).filter(id => validIds.has(id));
+    const t = (faces.tertiary || []).filter(id => validIds.has(id));
+    state.activeFaces = [...p];
+    if (s.length) state.activeFaces.push('__secondary__', ...s);
+    if (t.length) state.activeFaces.push('__tertiary__', ...t);
+
+    state.timezoneUtz = g.timezone_utz || 'UTZ_UTC';
+    state.homebaseLat = (loc.lat != null && (loc.lat !== 0 || loc.lon !== 0)) ? loc.lat : null;
+    state.homebaseLon = (loc.lon != null && (loc.lat !== 0 || loc.lon !== 0)) ? loc.lon : null;
+    state.homebaseTz = loc.tz || null;
+    state.declinationDeg10 = loc.declination_deg10 || 0;
+    state.tideStation = tide.station_code || '---';
+    state.tideLtiMin = tide.lunitidal_min || 0;
+    state.tideRangeDm = tide.range_dm || 0;
+
+    state.clock24h = !!g.clock_24h;
+    state.useImperialUnits = !!g.use_imperial_units;
+    state.activeHoursEnabled = ah.enabled !== false;
+    state.activeHoursStart = ah.start_qh ?? 16;
+    state.activeHoursEnd = ah.end_qh ?? 92;
+
+    state.ledRed = led.red ?? 0;
+    state.ledGreen = led.green ?? 15;
+    state.ledBlue = led.blue ?? 0;
+    state.ledDuration = led.duration ?? 1;
+    state.smoothLEDFade = !!led.smooth_fade;
+    state.circadianSpectralLed = !!led.circadian_spectral;
+
+    state.btnSound = audio.button_sound !== false;
+    state.quietMute = !!audio.quiet_mute;
+    state.buttonVolume = audio.button_volume || 'SOFT';
+    state.signalVolume = audio.signal_volume || 'LOUD';
+    state.alarmVolume = audio.alarm_volume || 'LOUD';
+    state.hourlyChimeTune = audio.hourly_chime_tune || 'SIGNAL_TUNE_DEFAULT';
+    state.alarmTune = audio.alarm_tune || 'SIGNAL_TUNE_DEFAULT';
+    state.smartAlarmTune = audio.smart_alarm_tune || 'SIGNAL_TUNE_DEFAULT';
+
+    state.timeoutInterval = power.timeout_interval ?? 0;
+    state.lowEnergyInterval = power.low_energy_interval ?? 2;
+    state.nosleep = !!power.nosleep;
+    state.debounceTicks = power.debounce_ticks ?? 0;
+
+    state.phaseEngineEnabled = !!pe.enabled;
+    const zb = Array.isArray(pe.zone_boundaries) ? pe.zone_boundaries : [25, 50, 75];
+    state.zoneEmergenceMax = zb[0] ?? 25;
+    state.zoneMomentumMax = zb[1] ?? 50;
+    state.zoneActiveMax = zb[2] ?? 75;
+    state.zoneSwapEnabled = !!pe.zone_swap_enabled;
+    state.faceConfig = JSON.parse(JSON.stringify(cfg.face_config || {}));
+
+    // Sync all DOM elements
+    document.getElementById('ledRed').value = state.ledRed;
+    document.getElementById('ledRedVal').textContent = state.ledRed;
+    document.getElementById('ledGreen').value = state.ledGreen;
+    document.getElementById('ledGreenVal').textContent = state.ledGreen;
+    document.getElementById('ledBlue').value = state.ledBlue;
+    document.getElementById('ledBlueVal').textContent = state.ledBlue;
+    document.getElementById('hourlyChimeTune').value = state.hourlyChimeTune;
+    document.getElementById('alarmTune').value = state.alarmTune;
+    document.getElementById('smartAlarmTune').value = state.smartAlarmTune;
+    setToggle('toggle24h', 'label24h', state.clock24h);
+    setToggle('toggleBtn', 'labelBtn', state.btnSound);
+    setToggle('toggleSmoothLED', 'labelSmoothLED', state.smoothLEDFade);
+    setToggle('toggleAhEn', 'labelAhEn', state.activeHoursEnabled);
+    document.getElementById('ahStart').innerHTML = buildTimeOptions(state.activeHoursStart);
+    document.getElementById('ahEnd').innerHTML = buildTimeOptions(state.activeHoursEnd);
+    updateAhTimeVisibility();
+    document.getElementById('homebase-lat').value = state.homebaseLat != null ? state.homebaseLat : '';
+    document.getElementById('homebase-lon').value = state.homebaseLon != null ? state.homebaseLon : '';
+    document.getElementById('homebase-tz').value = state.homebaseTz || '';
+    setToggle('toggleZoneSwap', 'labelZoneSwap', state.zoneSwapEnabled);
+    setToggle('togglePhaseEngine', 'labelPhaseEngine', state.phaseEngineEnabled);
+    const zoneSection = document.getElementById('zone-config');
+    if (zoneSection) zoneSection.style.display = state.phaseEngineEnabled ? 'block' : 'none';
+
+    syncV2ControlsFromState();
+    updateLEDPreview();
+    updateLEDFadePreview();
+    updateZoneBar();
+    updateZonePreview();
+    updateZoneDescriptions();
+    renderQuickPresets();
+    renderBoards();
+    renderDisplays();
+    renderBranches();
+    renderActiveFaces();
+    renderAvailFaces();
+    updateHash();
+}
+
+function exportBuildConfigJson() {
+    const json = JSON.stringify(buildConfigV2(), null, 2) + '\n';
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `build_config_${state.board}_${state.display}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showStatus('[OK] EXPORTED build_config.json (SCHEMA v2)', 'success');
+}
+
+function importBuildConfigJson(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+        try {
+            const parsed = JSON.parse(String(reader.result));
+            applyBuildConfigV2(parsed);
+            showStatus('[OK] IMPORTED build_config.json', 'success');
+        } catch (err) {
+            showStatus('[ERR] INVALID JSON: ' + err.message, 'error');
+        }
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+}
+
+function copyLocalBuildCmd() {
+    const flags = [
+        `BOARD=${state.board}`,
+        `DISPLAY=${state.display}`,
+        state.phaseEngineEnabled ? 'PHASE_ENGINE_ENABLED=1' : '',
+        state.smoothLEDFade ? 'SMOOTH_LED_FADE=1' : '',
+        state.nosleep ? 'NOSLEEP=1' : ''
+    ].filter(Boolean).join(' ');
+    const cmd = `python3 .github/scripts/apply_build_config.py --config build_config.json && make clean && make ${flags}`;
+    navigator.clipboard.writeText(cmd).then(
+        () => showStatus('[OK] COPIED LOCAL BUILD COMMAND', 'success'),
+        () => showStatus('[ERR] CLIPBOARD DENIED', 'error')
+    );
+}
+
+function qhToHHMM(qh) {
+    const m = Math.max(0, Math.min(95, parseInt(qh, 10) || 0)) * 15;
+    return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+}
+
+function updateCompanionSyncLink() {
+    const link = document.getElementById('companionSyncLink');
+    if (!link) return;
+    const utzRow = UTZ_OPTIONS.find(r => r[0] === state.timezoneUtz);
+    const params = new URLSearchParams();
+    if (utzRow) params.set('utz', String(utzRow[3]));
+    if (state.homebaseLat != null && state.homebaseLat !== '') params.set('lat', String(state.homebaseLat));
+    if (state.homebaseLon != null && state.homebaseLon !== '') params.set('lon', String(state.homebaseLon));
+    if (state.declinationDeg10) params.set('decl', (state.declinationDeg10 / 10).toFixed(1));
+    if (state.tideLtiMin > 0) {
+        params.set('lti', String(state.tideLtiMin));
+        params.set('rng', String(state.tideRangeDm || 0));
+        params.set('stn', (state.tideStation || '---').toUpperCase());
+    }
+    params.set('ah_start', qhToHHMM(state.activeHoursStart));
+    params.set('ah_end', qhToHHMM(state.activeHoursEnd));
+    link.href = '../companion-app/index.html#cfg?' + params.toString();
 }
 
 // ============================================================
@@ -4054,6 +4758,25 @@ async function init() {
     setInterval(updateClock, 30000);
 
     await loadRegistry();
+    await loadPresets();
+
+    // Populate UTZ timezone dropdown and auto-detect browser default
+    const tzSelect = document.getElementById('defaultTimezoneUtz');
+    if (tzSelect) {
+        tzSelect.innerHTML = '';
+        const browserOff = -new Date().getTimezoneOffset();
+        let bestUtz = 'UTZ_UTC', bestDiff = 9999;
+        UTZ_OPTIONS.forEach(([id, label, off]) => {
+            const opt = document.createElement('option');
+            opt.value = id;
+            opt.textContent = label;
+            tzSelect.appendChild(opt);
+            const diff = Math.abs(off - browserOff);
+            if (diff < bestDiff) { bestDiff = diff; bestUtz = id; }
+        });
+        state.timezoneUtz = bestUtz;
+        tzSelect.value = bestUtz;
+    }
 
     // restore token from sessionStorage
     const savedToken = sessionStorage.getItem('sm_github_token');
@@ -4064,16 +4787,21 @@ async function init() {
         updateTokenStatus(result);
     }
 
-    // parse hash or apply defaults
+    // parse hash or apply clean flagship preset default (zero validation errors on fresh load)
     const hashState = parseHash();
     if (hashState) {
         Object.assign(state, hashState);
+    } else if (loadedPresets.length > 0) {
+        const flagship = JSON.parse(JSON.stringify(loadedPresets[0].config));
+        flagship.global.timezone_utz = state.timezoneUtz || flagship.global.timezone_utz;
+        applyBuildConfigV2(flagship);
+        const tagEl = document.getElementById('presetTagline');
+        if (tagEl) tagEl.textContent = loadedPresets[0].tagline || '';
     } else {
-        // default active faces from registry
+        // fallback if presets.json unavailable: filter out PE-only faces when PE is off
         state.activeFaces = registry.faces
-            .filter(f => f.default)
+            .filter(f => f.default && (!f.requires_phase_engine || state.phaseEngineEnabled))
             .map(f => f.id);
-        // insert secondary divider after first non-settings face
         const settingsIdx = state.activeFaces.findIndex(id => {
             const f = registry.faces.find(r => r.id === id);
             return f && f.category === 'settings';
@@ -4138,8 +4866,67 @@ async function init() {
     renderBoards();
     renderDisplays();
     renderBranches();
+    syncV2ControlsFromState();
+    renderQuickPresets();
     renderActiveFaces();
     renderAvailFaces();
+
+    // Wire Schema v2 global controls
+    const bindInput = (id, fn) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', () => { state.presetId = 'custom'; fn(el.value); renderQuickPresets(); updateCompanionSyncLink(); updateFlashUsage(); updateHash(); });
+    };
+    bindInput('defaultTimezoneUtz', v => { state.timezoneUtz = v; });
+    bindInput('magDeclination', v => { state.declinationDeg10 = Math.round((parseFloat(v) || 0) * 10); });
+    bindInput('tideStation', v => { state.tideStation = (v || '---').toUpperCase().slice(0, 3); });
+    bindInput('tideLti', v => { state.tideLtiMin = Math.max(0, Math.min(745, parseIntSafe(v, 0))); });
+    bindInput('tideRange', v => { state.tideRangeDm = Math.max(0, Math.min(250, parseIntSafe(v, 0))); });
+    bindInput('ledDuration', v => { state.ledDuration = parseIntSafe(v, 1); });
+    bindInput('btnVolume', v => { state.buttonVolume = v; });
+    bindInput('sigVolume', v => { state.signalVolume = v; });
+    bindInput('almVolume', v => { state.alarmVolume = v; });
+    bindInput('timeoutInterval', v => { state.timeoutInterval = parseIntSafe(v, 0); });
+    bindInput('lowEnergyInterval', v => { state.lowEnergyInterval = parseIntSafe(v, 2); });
+    bindInput('debounceTicks', v => { state.debounceTicks = Math.max(0, Math.min(16, parseIntSafe(v, 0))); });
+
+    const bindToggle = (trackId, labelId, key) => {
+        const el = document.getElementById(trackId);
+        if (!el) return;
+        const wrap = el.closest('.toggle-wrap') || el;
+        wrap.addEventListener('click', () => {
+            state[key] = !state[key];
+            state.presetId = 'custom';
+            setToggle(trackId, labelId, state[key]);
+            renderQuickPresets();
+            updateFlashUsage();
+            updateHash();
+        });
+    };
+    bindToggle('toggleImperial', 'labelImperial', 'useImperialUnits');
+    bindToggle('toggleSpectralLed', 'labelSpectralLed', 'circadianSpectralLed');
+    bindToggle('toggleQuietMute', 'labelQuietMute', 'quietMute');
+    bindToggle('toggleNoSleep', 'labelNoSleep', 'nosleep');
+
+    const peAcc = document.getElementById('peAcceptPresetBtn');
+    const peDis = document.getElementById('peDismissPresetBtn');
+    if (peAcc) peAcc.onclick = () => {
+        const pePreset = loadedPresets.find(p => p.id === 'phase_engine');
+        if (pePreset) {
+            const cfgCopy = JSON.parse(JSON.stringify(pePreset.config));
+            if (state.homebaseLat != null) cfgCopy.global.location.lat = state.homebaseLat;
+            if (state.homebaseLon != null) cfgCopy.global.location.lon = state.homebaseLon;
+            if (state.homebaseTz) cfgCopy.global.location.tz = state.homebaseTz;
+            cfgCopy.global.timezone_utz = state.timezoneUtz || cfgCopy.global.timezone_utz;
+            applyBuildConfigV2(cfgCopy);
+        }
+        const b = document.getElementById('peSuggestBanner');
+        if (b) b.style.display = 'none';
+    };
+    if (peDis) peDis.onclick = () => {
+        phaseEngineAutoPopulated = true;
+        const b = document.getElementById('peSuggestBanner');
+        if (b) b.style.display = 'none';
+    };
 
     // check cooldown
     const cooldownStored = parseInt(localStorage.getItem('sm_cooldown_end') || '0', 10);
@@ -4367,7 +5154,11 @@ async function init() {
             } else {
                 removePhaseFacesFromTertiary();
             }
-            
+
+            state.presetId = 'custom';
+            renderQuickPresets();
+            renderAvailFaces();
+            updateFlashUsage();
             updateHash();
         });
     }
@@ -4758,55 +5549,15 @@ function updateLEDFadePreview() {
 let phaseEngineAutoPopulated = false; // Track if we've already auto-populated
 
 function checkPhaseEngineAutoPopulate() {
-    // Only auto-populate once when both lat and lon are valid
+    // Non-destructive opt-in banner instead of silently overwriting a user's face list
     if (phaseEngineAutoPopulated) return;
-    
-    if (state.homebaseLat !== null && state.homebaseLon !== null) {
-        // Phase Engine enabled - auto-populate dogfooding config
-        const defaultFaces = [
-            'wyoscan_face',
-            'clock_face',
-            'timer_face',
-            'emergence_face',
-            'momentum_face',
-            'active_face',
-            'descent_face',
-            'fast_stopwatch_face',
-            'advanced_alarm_face',
-            'sleep_tracker_face',
-            'circadian_score_face',
-            'world_clock_face',
-            'moon_phase_face',
-            'sunrise_sunset_face',
-            'comms_face',
-            'lis2dw_monitor_face',
-            'voltage_face',
-            '__secondary__',
-            'settings_face'
-        ];
-        
-        // Only auto-populate if user hasn't customized faces yet (still has default config)
-        const currentFaceCount = state.activeFaces.filter(id => id !== '__secondary__' && id !== '__tertiary__').length;
-        if (currentFaceCount <= 5) { // Assume <5 faces means they haven't customized yet
-            state.activeFaces = defaultFaces;
-            renderActiveFaces();
-            renderAvailFaces();
-            updateHash();
-            phaseEngineAutoPopulated = true;
-            
-            // Show a subtle notification
-            const statusEl = document.getElementById('buildStatus');
-            const prevText = statusEl.textContent;
-            statusEl.textContent = 'PHASE ENGINE ENABLED - LOADED 18-FACE DOGFOODING CONFIG';
-            statusEl.className = 'build-status success active';
-            setTimeout(() => {
-                statusEl.className = 'build-status';
-                if (statusEl.textContent === 'PHASE ENGINE ENABLED - LOADED 18-FACE DOGFOODING CONFIG') {
-                    statusEl.textContent = prevText;
-                }
-            }, 3000);
-        }
+    const banner = document.getElementById('peSuggestBanner');
+    if (!banner) return;
+    const currentFaceCount = state.activeFaces.filter(id => id !== '__secondary__' && id !== '__tertiary__').length;
+    if (state.homebaseLat !== null && state.homebaseLon !== null && !state.phaseEngineEnabled && currentFaceCount <= 8) {
+        banner.style.display = 'flex';
     }
+    updateCompanionSyncLink();
 }
 
 // ============================================================
@@ -4824,7 +5575,11 @@ function renderBoards() {
         btn.innerHTML = '<span class="dot">' + (state.board === b.id ? '*' : ' ') + '</span> ' + b.name;
         btn.onclick = () => {
             state.board = b.id;
+            state.presetId = 'custom';
             renderBoards();
+            renderQuickPresets();
+            renderAvailFaces();
+            updateFlashUsage();
             updateHash();
         };
         el.appendChild(btn);
@@ -4990,13 +5745,17 @@ function renderActiveFaces() {
         animation: 120,
         ghostClass: 'sortable-ghost',
         dragClass: 'sortable-drag',
+        draggable: 'li.face-item',
         handle: '.face-handle',
         group: 'faces',
         onEnd: function() {
-            // Reconstruct activeFaces from three lists
-            const primary = Array.from(document.getElementById('primaryList').children).map(li => li.getAttribute('data-id'));
-            const secondary = Array.from(document.getElementById('secondaryList').children).map(li => li.getAttribute('data-id'));
-            const tertiary = Array.from(document.getElementById('tertiaryList').children).map(li => li.getAttribute('data-id'));
+            // Reconstruct activeFaces strictly from li.face-item[data-id] (ignores cfg drawers & security banners)
+            const readIds = listId => Array.from(document.getElementById(listId).querySelectorAll(':scope > li.face-item[data-id]'))
+                .map(li => li.getAttribute('data-id'))
+                .filter(Boolean);
+            const primary = readIds('primaryList');
+            const secondary = readIds('secondaryList');
+            const tertiary = readIds('tertiaryList');
             
             state.activeFaces = [...primary];
             if (secondary.length > 0) {
@@ -5006,6 +5765,8 @@ function renderActiveFaces() {
                 state.activeFaces.push('__tertiary__', ...tertiary);
             }
             
+            state.presetId = 'custom';
+            renderQuickPresets();
             renderActiveFaces();
             renderAvailFaces();
             updateHash();
@@ -5055,7 +5816,71 @@ function renderFaceTier(listId, faces, startNum) {
         const nameSpan = document.createElement('span');
         nameSpan.className = 'face-name';
         nameSpan.textContent = name;
-        
+        if (face && face.flash_bytes) {
+            const szBadge = document.createElement('span');
+            szBadge.className = 'face-badge size';
+            szBadge.textContent = '+' + (face.flash_bytes / 1024).toFixed(1) + 'K';
+            nameSpan.appendChild(szBadge);
+        }
+
+        const hasParams = face && Array.isArray(face.params) && face.params.length > 0;
+        let cfgBtn = null;
+        let cfgDrawer = null;
+        if (hasParams) {
+            cfgBtn = document.createElement('button');
+            cfgBtn.type = 'button';
+            cfgBtn.className = 'face-cfg-btn';
+            cfgBtn.textContent = 'CFG';
+            cfgBtn.setAttribute('aria-label', 'Configure ' + name);
+
+            cfgDrawer = document.createElement('div');
+            cfgDrawer.className = 'face-cfg-drawer';
+            face.params.forEach(param => {
+                const wrap = document.createElement('div');
+                const lbl = document.createElement('label');
+                lbl.textContent = param.label;
+                wrap.appendChild(lbl);
+                const curVal = (state.faceConfig && state.faceConfig[id] && state.faceConfig[id][param.key] !== undefined)
+                    ? state.faceConfig[id][param.key]
+                    : (param.default ?? '');
+                let inputEl;
+                if (param.type === 'select') {
+                    inputEl = document.createElement('select');
+                    (param.options || []).forEach(opt => {
+                        const o = document.createElement('option');
+                        o.value = opt; o.textContent = opt;
+                        if (String(curVal) === String(opt)) o.selected = true;
+                        inputEl.appendChild(o);
+                    });
+                } else if (param.type === 'preset_latlon_lines' || param.type === 'preset_worldclock_lines') {
+                    inputEl = document.createElement('textarea');
+                    inputEl.rows = 2;
+                    inputEl.placeholder = param.placeholder || '';
+                    inputEl.value = String(curVal);
+                } else {
+                    inputEl = document.createElement('input');
+                    inputEl.type = param.type === 'int' ? 'number' : 'text';
+                    if (param.min !== undefined) inputEl.min = String(param.min);
+                    if (param.max !== undefined) inputEl.max = String(param.max);
+                    inputEl.placeholder = param.placeholder || '';
+                    inputEl.value = String(curVal);
+                }
+                inputEl.addEventListener('change', () => {
+                    if (!state.faceConfig) state.faceConfig = {};
+                    if (!state.faceConfig[id]) state.faceConfig[id] = {};
+                    state.faceConfig[id][param.key] = (param.type === 'int') ? (parseInt(inputEl.value, 10) || 0) : inputEl.value;
+                    state.presetId = 'custom';
+                    updateHash();
+                });
+                wrap.appendChild(inputEl);
+                cfgDrawer.appendChild(wrap);
+            });
+            cfgBtn.addEventListener('click', e => {
+                e.stopPropagation();
+                cfgDrawer.classList.toggle('open');
+            });
+        }
+
         const removeBtn = document.createElement('button');
         removeBtn.className = 'face-remove';
         removeBtn.setAttribute('aria-label', 'Remove ' + name);
@@ -5067,9 +5892,17 @@ function renderFaceTier(listId, faces, startNum) {
         li.appendChild(handleSpan);
         li.appendChild(iconImg);
         li.appendChild(nameSpan);
+        if (cfgBtn) li.appendChild(cfgBtn);
         li.appendChild(removeBtn);
         
         ul.appendChild(li);
+        if (cfgDrawer) ul.appendChild(cfgDrawer);
+        if (face && face.security_note) {
+            const secDiv = document.createElement('div');
+            secDiv.className = 'face-sec-warn';
+            secDiv.textContent = 'SECURITY: ' + face.security_note;
+            ul.appendChild(secDiv);
+        }
         faceNum++;
     });
 
@@ -5086,33 +5919,102 @@ function renderFaceTier(listId, faces, startNum) {
     });
 }
 
-function updateFlashUsage() {
-    const faceIds = state.activeFaces.filter(id => id !== '__secondary__' && id !== '__tertiary__');
-    const totalBytes = faceIds.reduce((sum, id) => {
-        const face = registry.faces.find(f => f.id === id);
-        return sum + (face?.estimated_flash_bytes || 2048);
-    }, 0);
+function computeBudget() {
+    const fm = registry?.meta?.flash_model || {};
+    const slibs = registry?.meta?.shared_libs || {};
+    const usableFlash = fm.usable_flash_bytes || 245760;
+    const ramCap = fm.static_ram_budget_bytes || 24576;
+    const base = (fm.baselines && fm.baselines[state.board]) || { flash_bytes: 112000, ram_bytes: 5600 };
 
-    const totalKB = Math.ceil(totalBytes / 1024);
-    const limitKB = 230; // Conservative limit (256KB flash - bootloader - margins)
-    const warningKB = 210; // 90% threshold warning
-    
+    let flashBytes = base.flash_bytes;
+    let ramBytes = base.ram_bytes;
+
+    if (state.phaseEngineEnabled) {
+        flashBytes += (fm.phase_engine_overhead?.flash_bytes || 15114);
+        ramBytes += (fm.phase_engine_overhead?.ram_bytes || 1959);
+    }
+    if (state.smoothLEDFade) {
+        flashBytes += (fm.smooth_fade_overhead?.flash_bytes || 260);
+        ramBytes += (fm.smooth_fade_overhead?.ram_bytes || 8);
+    }
+
+    const faceIds = state.activeFaces.filter(id => id !== '__secondary__' && id !== '__tertiary__');
+    const seenFaces = new Set();
+    const seenLibs = new Set();
+
+    if (state.phaseEngineEnabled) {
+        seenLibs.add('sunriset');
+        flashBytes += (slibs.sunriset?.flash_bytes || 12800);
+        ramBytes += (slibs.sunriset?.ram_bytes || 0);
+    }
+
+    faceIds.forEach(id => {
+        const face = registry?.faces?.find(f => f.id === id);
+        if (!face) return;
+        if (!seenFaces.has(id)) {
+            seenFaces.add(id);
+            flashBytes += (face.flash_bytes ?? 1800);
+            ramBytes += (face.ram_bytes ?? 32);
+            (face.lib_deps || []).forEach(lib => {
+                if (!seenLibs.has(lib)) {
+                    seenLibs.add(lib);
+                    flashBytes += (slibs[lib]?.flash_bytes || 0);
+                    ramBytes += (slibs[lib]?.ram_bytes || 0);
+                }
+            });
+        } else {
+            ramBytes += 16; // duplicate instance context RAM only
+        }
+    });
+
+    return {
+        flashBytes,
+        usableFlash,
+        flashPct: Math.round((flashBytes / usableFlash) * 100),
+        ramBytes,
+        ramCap,
+        ramPct: Math.round((ramBytes / ramCap) * 100),
+        warnPct: fm.warn_flash_pct || 85,
+        blockPct: fm.hard_block_flash_pct || 96
+    };
+}
+
+function updateFlashUsage() {
+    const b = computeBudget();
+    const flashKB = (b.flashBytes / 1024).toFixed(1);
+    const usableKB = (b.usableFlash / 1024).toFixed(1);
+    const ramKB = (b.ramBytes / 1024).toFixed(1);
+    const ramCapKB = (b.ramCap / 1024).toFixed(1);
+
+    const fText = document.getElementById('flashBudgetText');
+    const fFill = document.getElementById('flashBudgetFill');
+    const fRow = document.getElementById('flashBudgetRow');
+    const rText = document.getElementById('ramBudgetText');
+    const rRow = document.getElementById('ramBudgetRow');
+
+    if (fText) fText.textContent = `${flashKB} / ${usableKB} KB (${b.flashPct}%)`;
+    if (fFill) {
+        fFill.style.width = Math.min(100, b.flashPct) + '%';
+        fFill.className = 'budget-fill' + (b.flashPct >= b.blockPct ? ' over' : (b.flashPct >= b.warnPct ? ' warn' : ''));
+    }
+    if (fRow) fRow.className = 'budget-row' + (b.flashPct >= b.blockPct ? ' over' : (b.flashPct >= b.warnPct ? ' warn' : ''));
+    if (rText) rText.textContent = `${ramKB} / ${ramCapKB} KB (${b.ramPct}%)`;
+    if (rRow) rRow.className = 'budget-row' + (b.ramPct >= 95 ? ' over' : (b.ramPct >= 80 ? ' warn' : ''));
+
     const buildBtn = document.getElementById('buildBtn');
     const statusEl = document.getElementById('buildStatus');
-    
-    if (totalKB > limitKB) {
-        // Over limit - disable build
+
+    if (b.flashPct >= b.blockPct) {
         buildBtn.disabled = true;
-        statusEl.textContent = `WARNING: TOO MANY FACES: ${totalKB} KB / ${limitKB} KB LIMIT - REMOVE ${Math.ceil((totalKB - limitKB) / 15)} FACES`;
+        statusEl.textContent = `FLASH LIMIT EXCEEDED: ${flashKB} / ${usableKB} KB (${b.flashPct}%) - REMOVE FACES`;
         statusEl.className = 'build-status error active';
-    } else if (totalKB > warningKB) {
-        // Near limit - warn but allow
+    } else if (b.flashPct >= b.warnPct) {
         buildBtn.disabled = false;
-        statusEl.textContent = `WARNING: NEAR FLASH LIMIT: ${totalKB} KB / ${limitKB} KB - BUILD MAY FAIL`;
+        statusEl.textContent = `WARNING: FLASH AT ${b.flashPct}% (${flashKB} / ${usableKB} KB)`;
         statusEl.className = 'build-status error active';
     } else {
-        // Normal - clear warning if not building
-        if (!statusEl.textContent.includes('BUILDING') && !statusEl.textContent.includes('QUEUED')) {
+        buildBtn.disabled = false;
+        if (statusEl && !statusEl.textContent.includes('BUILDING') && !statusEl.textContent.includes('QUEUED')) {
             statusEl.className = 'build-status';
         }
     }
@@ -5180,26 +6082,53 @@ function renderAvailFaces() {
 
         catFaces.forEach(face => {
             const alreadyAdded = state.activeFaces.includes(face.id);
+            const boardBlocked = Array.isArray(face.requires_board) && face.requires_board.length > 0 && !face.requires_board.includes(state.board);
+            const peBlocked = !!face.requires_phase_engine && !state.phaseEngineEnabled;
+            const disabled = alreadyAdded || boardBlocked || peBlocked;
+
             const btn = document.createElement('button');
             btn.className = 'avail-face-btn' + (alreadyAdded ? ' already-added' : '');
+            if (boardBlocked || peBlocked) btn.style.opacity = '0.5';
             btn.setAttribute('aria-label', (alreadyAdded ? 'Already added: ' : 'Add: ') + face.name);
-            if (alreadyAdded) btn.setAttribute('disabled', '');
+            if (disabled) btn.setAttribute('disabled', '');
+
             const iconSpan = document.createElement('span');
             iconSpan.className = 'avail-add-icon';
-            iconSpan.textContent = alreadyAdded ? '*' : '[+]';
+            iconSpan.textContent = alreadyAdded ? '*' : (disabled ? '[!]' : '[+]');
+
             const faceNameSpan = document.createElement('span');
             faceNameSpan.className = 'avail-face-name';
             faceNameSpan.textContent = face.name.toUpperCase();
+
+            if (face.flash_bytes) {
+                const sz = document.createElement('span');
+                sz.className = 'face-badge size';
+                sz.textContent = '+' + (face.flash_bytes / 1024).toFixed(1) + 'K';
+                faceNameSpan.appendChild(sz);
+            }
+            if (face.hardware_badge) {
+                const hb = document.createElement('span');
+                hb.className = 'face-badge req';
+                hb.textContent = face.hardware_badge;
+                faceNameSpan.appendChild(hb);
+            }
+            if (face.requires_phase_engine) {
+                const pb = document.createElement('span');
+                pb.className = 'face-badge req';
+                pb.textContent = 'PE';
+                faceNameSpan.appendChild(pb);
+            }
+
             const faceDescSpan = document.createElement('span');
             faceDescSpan.className = 'avail-face-desc';
-            // Descriptions are sentence-case; show as-is (not uppercased)
             const desc = face.description || '';
             faceDescSpan.textContent = desc.length > 120 ? desc.slice(0, 117) + '...' : desc;
+
             btn.appendChild(iconSpan);
             btn.appendChild(faceNameSpan);
             btn.appendChild(faceDescSpan);
-            if (!alreadyAdded) {
-                btn.onclick = () => addFace(face.id);
+            if (!disabled) {
+                btn.onclick = () => { state.presetId = 'custom'; renderQuickPresets(); addFace(face.id); };
             }
             facesDiv.appendChild(btn);
         });
@@ -5249,71 +6178,101 @@ function wireSlider(id, valId, cb) {
 // HASH ENCODE / DECODE
 // ============================================================
 function updateHash() {
-    const faces = state.activeFaces.filter(id => id !== '__secondary__' && id !== '__tertiary__').join(',');
-    const secIdx = state.activeFaces.indexOf('__secondary__');
-    // count non-sentinel items before the divider
-    const secondaryAt = secIdx >= 0
-        ? state.activeFaces.slice(0, secIdx).filter(id => id !== '__secondary__' && id !== '__tertiary__').length
-        : state.activeFaces.filter(id => id !== '__secondary__' && id !== '__tertiary__').length;
-
-    const params = [
-        'board=' + state.board,
-        'display=' + state.display,
-        'branch=' + encodeURIComponent(state.branch),
-        'faces=' + encodeURIComponent(faces),
-        'secondary=' + secondaryAt,
-        '24h=' + state.clock24h,
-        'led_r=' + state.ledRed,
-        'led_g=' + state.ledGreen,
-        'led_b=' + state.ledBlue,
-        'smooth_fade=' + state.smoothLEDFade,
-        'btn=' + state.btnSound,
-        'hc_tune=' + encodeURIComponent(state.hourlyChimeTune),
-        'al_tune=' + encodeURIComponent(state.alarmTune),
-        'sa_tune=' + encodeURIComponent(state.smartAlarmTune),
-        'ah_en=' + state.activeHoursEnabled,
-        'ah_start=' + state.activeHoursStart,
-        'ah_end=' + state.activeHoursEnd
-    ];
-    
-    // Add homebase params if set
-    if (state.homebaseLat != null && state.homebaseLat !== '') {
-        params.push('hb_lat=' + encodeURIComponent(state.homebaseLat));
+    try {
+        const cfg = buildConfigV2();
+        const json = JSON.stringify(cfg);
+        const bytes = new TextEncoder().encode(json);
+        let bin = '';
+        bytes.forEach(b => { bin += String.fromCharCode(b); });
+        const b64url = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        history.replaceState(null, '', '#v2=' + b64url);
+    } catch (e) {
+        console.warn('Hash encode failed:', e);
     }
-    if (state.homebaseLon != null && state.homebaseLon !== '') {
-        params.push('hb_lon=' + encodeURIComponent(state.homebaseLon));
-    }
-    if (state.homebaseTz != null && state.homebaseTz !== '') {
-        params.push('hb_tz=' + encodeURIComponent(state.homebaseTz));
-    }
-    
-    // Add zone thresholds if non-default (Phase 3)
-    if (state.zoneEmergenceMax !== undefined && state.zoneEmergenceMax !== 25) {
-        params.push('zem=' + encodeURIComponent(state.zoneEmergenceMax));
-    }
-    if (state.zoneMomentumMax !== undefined && state.zoneMomentumMax !== 50) {
-        params.push('zmm=' + encodeURIComponent(state.zoneMomentumMax));
-    }
-    if (state.zoneActiveMax !== undefined && state.zoneActiveMax !== 75) {
-        params.push('zam=' + encodeURIComponent(state.zoneActiveMax));
-    }
-    
-    // Add zone swap flag if enabled (Phase 4)
-    if (state.zoneSwapEnabled) {
-        params.push('zswap=1');
-    }
-    
-    // Add phase engine flag if enabled
-    if (state.phaseEngineEnabled) {
-        params.push('phase_engine=1');
-    }
-    
-    history.replaceState(null, '', '#' + params.join('&'));
+    updateCompanionSyncLink();
 }
 
 function parseHash() {
     const hash = window.location.hash.replace('#', '');
     if (!hash) return null;
+
+    // Schema v2 canonical hash (#v2=<base64url JSON>)
+    if (hash.startsWith('v2=')) {
+        try {
+            let b64 = hash.slice(3).replace(/-/g, '+').replace(/_/g, '/');
+            while (b64.length % 4) b64 += '=';
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const cfg = JSON.parse(new TextDecoder().decode(bytes));
+            if (cfg && cfg.schema_version === 2) {
+                const validIds = new Set((registry ? registry.faces : []).map(f => f.id));
+                const faces = cfg.faces || {};
+                const p = (faces.primary || []).filter(id => validIds.has(id));
+                const s = (faces.secondary || []).filter(id => validIds.has(id));
+                const t = (faces.tertiary || []).filter(id => validIds.has(id));
+                const activeFaces = [...p];
+                if (s.length) activeFaces.push('__secondary__', ...s);
+                if (t.length) activeFaces.push('__tertiary__', ...t);
+                const g = cfg.global || {};
+                const loc = g.location || {};
+                const tide = g.tide || {};
+                const ah = g.active_hours || {};
+                const led = g.led || {};
+                const audio = g.audio || {};
+                const power = g.power || {};
+                const pe = g.phase_engine || {};
+                const zb = Array.isArray(pe.zone_boundaries) ? pe.zone_boundaries : [25, 50, 75];
+                return {
+                    presetId: cfg.preset_id || 'custom',
+                    board: VALID_BOARDS.includes(cfg.hardware?.board) ? cfg.hardware.board : 'sensorwatch_pro',
+                    display: VALID_DISPLAYS.includes(cfg.hardware?.display) ? cfg.hardware.display : 'classic',
+                    branch: 'main',
+                    activeFaces,
+                    timezoneUtz: g.timezone_utz || 'UTZ_UTC',
+                    clock24h: !!g.clock_24h,
+                    useImperialUnits: !!g.use_imperial_units,
+                    ledRed: led.red ?? 0,
+                    ledGreen: led.green ?? 15,
+                    ledBlue: led.blue ?? 0,
+                    ledDuration: led.duration ?? 1,
+                    smoothLEDFade: !!led.smooth_fade,
+                    circadianSpectralLed: !!led.circadian_spectral,
+                    btnSound: audio.button_sound !== false,
+                    quietMute: !!audio.quiet_mute,
+                    buttonVolume: audio.button_volume || 'SOFT',
+                    signalVolume: audio.signal_volume || 'LOUD',
+                    alarmVolume: audio.alarm_volume || 'LOUD',
+                    hourlyChimeTune: audio.hourly_chime_tune || 'SIGNAL_TUNE_DEFAULT',
+                    alarmTune: audio.alarm_tune || 'SIGNAL_TUNE_DEFAULT',
+                    smartAlarmTune: audio.smart_alarm_tune || 'SIGNAL_TUNE_DEFAULT',
+                    timeoutInterval: power.timeout_interval ?? 0,
+                    lowEnergyInterval: power.low_energy_interval ?? 2,
+                    nosleep: !!power.nosleep,
+                    debounceTicks: power.debounce_ticks ?? 0,
+                    activeHoursEnabled: ah.enabled !== false,
+                    activeHoursStart: ah.start_qh ?? 16,
+                    activeHoursEnd: ah.end_qh ?? 92,
+                    homebaseLat: (loc.lat != null && (loc.lat !== 0 || loc.lon !== 0)) ? loc.lat : null,
+                    homebaseLon: (loc.lon != null && (loc.lat !== 0 || loc.lon !== 0)) ? loc.lon : null,
+                    homebaseTz: loc.tz || null,
+                    declinationDeg10: loc.declination_deg10 || 0,
+                    tideStation: tide.station_code || '---',
+                    tideLtiMin: tide.lunitidal_min || 0,
+                    tideRangeDm: tide.range_dm || 0,
+                    zoneEmergenceMax: zb[0] ?? 25,
+                    zoneMomentumMax: zb[1] ?? 50,
+                    zoneActiveMax: zb[2] ?? 75,
+                    zoneSwapEnabled: !!pe.zone_swap_enabled,
+                    phaseEngineEnabled: !!pe.enabled,
+                    faceConfig: cfg.face_config || {}
+                };
+            }
+        } catch (e) {
+            console.warn('Invalid #v2 hash:', e);
+            return null;
+        }
+    }
 
     const params = {};
     hash.split('&').forEach(part => {
@@ -5449,34 +6408,51 @@ function genBuildId() {
 function validateConfiguration() {
     const warnings = [];
     const errors = [];
-    
-    // Check Phase Engine vs Homebase
+
     const phaseEnabled = state.phaseEngineEnabled;
     const latitude = state.homebaseLat;
     const longitude = state.homebaseLon;
-    
-    if (phaseEnabled) {
-        // Check for missing homebase
-        if (latitude === null && longitude === null) {
-            errors.push('Phase Engine enabled but homebase coordinates not set');
+    const faceIds = state.activeFaces.filter(id => id !== '__secondary__' && id !== '__tertiary__');
+
+    // Hardware & Phase Engine compatibility checks
+    faceIds.forEach(id => {
+        const face = registry?.faces?.find(f => f.id === id);
+        if (!face) return;
+        if (Array.isArray(face.requires_board) && face.requires_board.length > 0 && !face.requires_board.includes(state.board)) {
+            errors.push(`${face.name} requires ${face.requires_board.join('/')} (incompatible with ${state.board})`);
         }
-        
-        // Check coordinate bounds
+        if (face.requires_phase_engine && !phaseEnabled) {
+            errors.push(`${face.name} requires Phase Engine to be enabled`);
+        }
+        if (face.id === 'totp_face') {
+            warnings.push('totp_face selected: prefer totp_lfs_face for public CI builds so secrets never pass through GitHub Actions');
+        }
+    });
+
+    const b = computeBudget();
+    if (b.flashPct >= b.blockPct) {
+        errors.push(`Estimated flash ${(b.flashBytes / 1024).toFixed(1)} KB exceeds safe ceiling (${b.blockPct}% of 240 KB)`);
+    } else if (b.flashPct >= b.warnPct) {
+        warnings.push(`Estimated flash is high: ${(b.flashBytes / 1024).toFixed(1)} / 240.0 KB (${b.flashPct}%)`);
+    }
+
+    if (phaseEnabled) {
+        if (latitude === null || longitude === null) {
+            errors.push('Phase Engine enabled but homebase latitude/longitude not both set');
+        }
         if (latitude !== null && (latitude < -90 || latitude > 90)) {
             errors.push('Invalid latitude (must be -90 to 90)');
         }
         if (longitude !== null && (longitude < -180 || longitude > 180)) {
             errors.push('Invalid longitude (must be -180 to 180)');
         }
-        
-        // Warn if homebase looks like placeholder
         if (latitude !== null && longitude !== null) {
             if (Math.abs(latitude) < 0.001 && Math.abs(longitude) < 0.001) {
                 warnings.push('Homebase coordinates look like placeholder values');
             }
         }
     }
-    
+
     return { warnings, errors };
 }
 
@@ -5560,57 +6536,17 @@ async function triggerBuild() {
         return;
     }
 
+    const cfgV2 = buildConfigV2();
+    cfgV2.hardware.board = safeBoard;
+
+    // Schema v2 5-input workflow dispatch (replaces legacy 25-input ceiling)
     const inputs = {
-        faces: faces.join(','),
+        build_id: buildId,
         board: safeBoard,
         display: state.display,
-        secondary_index: String(secondaryIndex),
-        clock_24h: String(state.clock24h),
-        led_red: String(state.ledRed),
-        led_green: String(state.ledGreen),
-        led_blue: String(state.ledBlue),
-        smooth_led_fade: String(state.smoothLEDFade),
-        button_sound: String(state.btnSound),
-        hourly_chime_tune: state.hourlyChimeTune,
-        alarm_tune: state.alarmTune,
-        smart_alarm_tune: state.smartAlarmTune,
-        active_hours_enabled: String(state.activeHoursEnabled),
-        active_hours_start: String(state.activeHoursStart),
-        active_hours_end: String(state.activeHoursEnd),
-        build_id: buildId
+        build_wasm: 'false',
+        config_json: JSON.stringify(cfgV2)
     };
-    
-    // Add homebase params if set (optional - for circadian phase tracking)
-    if (state.homebaseLat !== null) {
-        inputs.homebase_lat = String(state.homebaseLat);
-    }
-    if (state.homebaseLon !== null) {
-        inputs.homebase_lon = String(state.homebaseLon);
-    }
-    if (state.homebaseTz !== null) {
-        inputs.homebase_tz = String(state.homebaseTz);
-    }
-    
-    // Add tertiary_index if __tertiary__ divider exists
-    if (tertiaryIndex >= 0) {
-        inputs.tertiary_index = String(tertiaryIndex);
-    }
-    
-    // Add zone thresholds (Phase 3 - phase engine configuration)
-    if (zem !== 25) {
-        inputs.zone_emergence_max = String(zem);
-    }
-    if (zmm !== 50) {
-        inputs.zone_momentum_max = String(zmm);
-    }
-    if (zam !== 75) {
-        inputs.zone_active_max = String(zam);
-    }
-    
-    // Add zone swap flag (Phase 4)
-    if (state.zoneSwapEnabled) {
-        inputs.zone_swap_enabled = '1';
-    }
 
     showStatus('DISPATCHING BUILD ' + buildId + '...', '');
     document.getElementById('buildBtn').disabled = true;
