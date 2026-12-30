@@ -86,14 +86,15 @@
 
 #include "sensors.h"
 #include "rls_filter.h"
-#include "lis2dw.h"
 #include "watch.h"
+#include "adc.h"
+#include "lis2dw.h"
 #include "movement.h"
 #include <string.h>
 #include <stdlib.h>
 
 static uint16_t _compute_variance(const uint16_t *buffer, uint8_t count);
-static uint16_t _abs16(int16_t val);
+static uint16_t _isqrt32(uint32_t n);
 
 void sensors_init(struct sensor_state_t *state, bool has_accel) {
     memset(state, 0, sizeof(struct sensor_state_t));
@@ -140,6 +141,7 @@ void sensors_configure_accel(struct sensor_state_t *state) {
      */
     lis2dw_set_mode(LIS2DW_MODE_LOW_POWER);              // CTRL1[3:2] = 00
     lis2dw_set_low_power_mode(LIS2DW_LP_MODE_1);          // CTRL1[1:0] = 00 (12-bit)
+    movement_set_accelerometer_background_rate(LIS2DW_DATA_RATE_LOWEST); // Keep Movement state synced
     lis2dw_set_data_rate(LIS2DW_DATA_RATE_LOWEST);        // CTRL1[7:4] = 0001 (1.6Hz)
     lis2dw_set_low_noise_mode(false);                      // CTRL6[2] = 0 (power save)
     lis2dw_set_range(LIS2DW_RANGE_2_G);                    // CTRL6[5:4] = 00 (±2g)
@@ -184,7 +186,15 @@ void sensors_update(struct sensor_state_t *state) {
         }
         
         lis2dw_reading_t raw = lis2dw_get_raw_reading();
-        uint16_t mag = _abs16(raw.x) + _abs16(raw.y) + _abs16(raw.z);
+        // Gravity-subtracted integer ENMO (Euclidean Norm Minus One) in ~mg.
+        // At +/-2g left-justified 16-bit, raw >> 4 is 12-bit signed with 1g = 1024.
+        // Unlike L1 |x|+|y|+|z|, ENMO is rotation-invariant at rest (~0 mg).
+        int32_t ax = (int32_t)(raw.x >> 4);
+        int32_t ay = (int32_t)(raw.y >> 4);
+        int32_t az = (int32_t)(raw.z >> 4);
+        uint32_t norm_sq = (uint32_t)(ax * ax + ay * ay + az * az);
+        uint16_t norm = _isqrt32(norm_sq);
+        uint16_t mag = (norm > 1024u) ? (uint16_t)(((uint32_t)(norm - 1024u) * 1000u) >> 10) : 0u;
         
         state->motion_buffer[state->motion_buf_idx] = mag;
         state->motion_buf_idx = (state->motion_buf_idx + 1) % SENSOR_MOTION_BUFFER_SIZE;
@@ -195,8 +205,6 @@ void sensors_update(struct sensor_state_t *state) {
         state->motion_magnitude = mag;
         state->motion_variance = _compute_variance(state->motion_buffer, state->motion_buf_count);
         // Adaptive EMA: tracks fast motion events while smoothing rest noise.
-        // Replaces fixed EMA (alpha=0.25) that couldn't distinguish between
-        // noise floor jitter and real movement transitions.
         state->motion_intensity = (uint16_t)aema_update(&state->motion_aema, (int16_t)mag);
     }
     
@@ -236,12 +244,24 @@ static uint16_t _compute_variance(const uint16_t *buffer, uint8_t count) {
     return (var > UINT16_MAX) ? UINT16_MAX : (uint16_t)var;
 }
 
-static uint16_t _abs16(int16_t val) {
-    return (val < 0) ? (uint16_t)(-val) : (uint16_t)val;
+static uint16_t _isqrt32(uint32_t n) {
+    uint32_t res = 0;
+    uint32_t bit = 1UL << 30;
+    while (bit > n) bit >>= 2;
+    while (bit != 0) {
+        if (n >= res + bit) {
+            n -= res + bit;
+            res = (res >> 1) + bit;
+        } else {
+            res >>= 1;
+        }
+        bit >>= 2;
+    }
+    return (uint16_t)res;
 }
 
 // ============================================================================
-// PR #66: Lux + Temperature Integration
+// PR #66: Lux + Temperature Integration (Pro ALS-PT19 photopic sensor)
 // ============================================================================
 
 void sensors_sample_lux(struct sensor_state_t *state) {
@@ -249,27 +269,42 @@ void sensors_sample_lux(struct sensor_state_t *state) {
         return;
     }
     
-#if HAS_LIGHT_SENSOR
-    // Pro board: sample ADC, apply EMA filter
-    watch_enable_adc();
+#ifdef HAS_IR_SENSOR
+#if !__EMSCRIPTEN__
+    // Do not clobber ADC / IR_ENABLE if an active face (e.g. comms_rx or light_sensor_face) owns ADC.
+    if (adc_is_enabled()) {
+        return;
+    }
+#endif
+
+    // Pro board: enable active-low phototransistor bias (IR_ENABLE / PB22),
+    // sample Everlight ALS-PT19 on IRSENSE (PA04), then power bias back off.
+    HAL_GPIO_IR_ENABLE_out();
+    HAL_GPIO_IR_ENABLE_clr();
+    HAL_GPIO_IRSENSE_pmuxen(HAL_GPIO_PMUX_ADC);
+    adc_init();
+    adc_enable();
+    uint16_t raw = adc_get_analog_value(HAL_GPIO_IRSENSE_pin());
+    adc_disable();
+    HAL_GPIO_IRSENSE_pmuxdis();
+    HAL_GPIO_IRSENSE_off();
+    HAL_GPIO_IR_ENABLE_off();
     
-    // Read ambient light from A2 pin (light sensor on Pro board)
-    uint16_t raw = watch_get_analog_pin_level(HAL_GPIO_A2_pin());
-    
-    watch_disable_adc();
-    
-    // Convert raw ADC to approximate lux
-    // Raw 0-65535 → roughly 0-10000 lux (calibration TBD during dogfooding)
-    // Simple linear mapping: lux = raw / 6 (gives ~0-10922 range)
+    // Convert raw 16-bit ADC to approximate photopic lux proxy (~0-10922).
+    // Note: ALS-PT19 peaks near 550 nm (photopic V(lambda)), NOT 480 nm
+    // melanopsin; never label this value as CIE S 026 melanopic EDI.
     uint16_t lux = raw / 6;
     
     // Store raw sample for stuck detection
     state->lux_raw = lux;
     
-    // Stuck sensor detection: dark rooms legitimately read 0 for hours (sleep),
-    // so only flag constant non-zero readings or ADC railed at 0xFFFF.
-    uint16_t lux_filtered = (uint16_t)aema_get(&state->lux_aema);
-    bool suspect_stuck = (raw == 0xFFFF) || (lux > 0 && lux_filtered == lux);
+    // Stuck sensor detection: compare full 16-bit ADC readings (not quantized lux)
+    // so steady indoor lighting does not false-trigger; dark rooms read 0 legitimately.
+    static uint16_t prev_adc_raw = 0;
+    static bool has_prev_adc_raw = false;
+    bool suspect_stuck = (raw == 0xFFFF) || (has_prev_adc_raw && raw > 0 && raw == prev_adc_raw);
+    prev_adc_raw = raw;
+    has_prev_adc_raw = true;
     if (suspect_stuck) {
         if (state->lux_stuck_count < LUX_STUCK_THRESHOLD) {
             state->lux_stuck_count++;
@@ -282,19 +317,9 @@ void sensors_sample_lux(struct sensor_state_t *state) {
         state->lux_sensor_healthy = true;
     }
     
-    // EMA filter: now adaptive (replaces fixed alpha=0.25)
-    // The AEMA adapts based on prediction error:
-    //   - Stable indoor light → alpha drops to 0.0625 (heavy smoothing, 16-sample TC)
-    //   - Indoor/outdoor transition → alpha rises to 0.5 (fast tracking, 2-sample TC)
-    // This is strictly better than the fixed EMA: same smoothing during stable
-    // periods, but much faster response when the user walks outside.
-    //
-    // Stability: The AEMA's alpha is clamped to [alpha_min, alpha_max] ⊂ (0, 1),
-    // so the filter is Lyapunov-stable regardless of adaptation. The adaptation
-    // only moves the pole within this pre-verified stable range.
     aema_update(&state->lux_aema, (int16_t)lux);
 #else
-    // Non-Pro boards: no light sensor — AEMA stays at 0 (initialized state)
+    // Boards without ALS-PT19: no light sensor
     state->lux_raw = 0;
     state->lux_sensor_healthy = false;
 #endif
@@ -304,6 +329,12 @@ void sensors_sample_temperature(struct sensor_state_t *state) {
     if (!state || !state->initialized) {
         return;
     }
+#if !__EMSCRIPTEN__
+    // Do not reset/disable ADC via thermistor_driver if an active face (e.g. comms_rx or light_sensor_face) owns ADC.
+    if (adc_is_enabled()) {
+        return;
+    }
+#endif
     
     // Use existing Movement API (handles thermistor + LIS2DW fallback)
     // movement_get_temperature() checks movement_state.has_thermistor and
@@ -346,13 +377,6 @@ void sensors_tick_epoch(struct sensor_state_t *state) {
     }
     
     state->epoch_seconds++;
-    
-    // Check if light is currently detected (lux > threshold)
-    // Threshold: 10 lux (dim light detection)
-    uint16_t current_lux = (uint16_t)aema_get(&state->lux_aema);
-    if (current_lux > 10 && state->hourly_light_minutes < 60) {
-        state->hourly_light_minutes++;
-    }
 }
 
 uint8_t sensors_get_epoch_movement_count(const struct sensor_state_t *state) {

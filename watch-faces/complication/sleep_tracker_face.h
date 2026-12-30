@@ -116,8 +116,9 @@ typedef struct sleep_tracker_state_t {
     
     // UI state
     sleep_display_mode_t display_mode;
-    bool tracking_active;  // True when sleep tracking is running
-    bool session_complete; // True when sleep session ended (for review)
+    uint8_t feedback_ticks; // Auto-clear START/END feedback after 1s
+    bool tracking_active;   // True when sleep tracking is running
+    bool session_complete;  // True when sleep session ended (for review)
     
     // Tuning parameters (can be adjusted for validation)
     int16_t light_modifiers[4];  // Threshold adjustments per light class

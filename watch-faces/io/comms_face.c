@@ -12,6 +12,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "comms_face.h"
+#include "comms_rx.h"
 #include "circadian_score.h"
 #include "movement.h"
 
@@ -275,9 +276,9 @@ static void _update_display(comms_face_state_t *state) {
         case COMMS_MODE_IDLE: {
             // Top-left: TX or RX
             if (state->active_mode == COMMS_TX) {
-                watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "TX", "TX");
+                watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "TX ", "tS");
             } else {
-                watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "RX", "RX");
+                watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "RX ", "rC");
             }
             // Bottom: show selected data sub-mode
             switch (state->data_type) {
@@ -291,7 +292,7 @@ static void _update_display(comms_face_state_t *state) {
             break;
         }
         case COMMS_MODE_TX_ACTIVE: {
-            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "TX", "Trans");
+            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "TX ", "tS");
 
             // Calculate remaining time
             // FESK 4-FSK rate: 26 bps (bits per second) = 3.25 bytes/second
@@ -315,26 +316,24 @@ static void _update_display(comms_face_state_t *state) {
             break;
         }
         case COMMS_MODE_TX_DONE:
-            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "TX", "Trans");
+            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "TX ", "tS");
             watch_display_text(WATCH_POSITION_BOTTOM, " END  ");
             break;
         case COMMS_MODE_RX_ACTIVE:
-            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "RX", "Recv");
+            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "RX ", "rC");
             if (state->rx_state.synced) {
-                // Receiving data - show elapsed time
                 snprintf(buf, sizeof(buf), " %2ds  ", state->rx_seconds_elapsed);
                 watch_display_text(WATCH_POSITION_BOTTOM, buf);
             } else {
-                // Looking for sync
                 watch_display_text(WATCH_POSITION_BOTTOM, " SYNC ");
             }
             break;
         case COMMS_MODE_RX_DONE:
-            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "RX", "Recv");
+            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "RX ", "rC");
             watch_display_text(WATCH_POSITION_BOTTOM, "  OK  ");
             break;
         case COMMS_MODE_RX_ERROR:
-            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "RX", "Recv");
+            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "RX ", "rC");
             switch (state->rx_error_code) {
                 case RX_ERROR_SYNC_TIMEOUT:    watch_display_text(WATCH_POSITION_BOTTOM, "ER SYN"); break;
                 case RX_ERROR_CRC_FAIL:        watch_display_text(WATCH_POSITION_BOTTOM, "ER CRC"); break;
@@ -363,8 +362,12 @@ void comms_face_activate(void *context) {
     state->mode = COMMS_MODE_IDLE;
     state->transmission_active = false;
     state->tx_elapsed_seconds = 0;
-    state->active_mode = COMMS_RX;  // Default to RX mode
-    state->data_type = COMMS_DATA_ALL; // Default: all data types
+#ifdef HAS_IR_SENSOR
+    state->active_mode = COMMS_RX;
+#else
+    state->active_mode = COMMS_TX;
+#endif
+    state->data_type = COMMS_DATA_ALL;
     state->light_sensor_active = false;
     _update_display(state);
 }
@@ -384,12 +387,13 @@ bool comms_face_loop(movement_event_t event, void *context) {
             #ifdef HAS_IR_SENSOR
             if (state->mode == COMMS_MODE_RX_ACTIVE) {
                 optical_rx_poll(state);
-
-                // Track elapsed time (increment every 64 ticks = 1 second @ 64 Hz)
-                if (state->rx_state.synced) {
+                if (state->mode != COMMS_MODE_RX_ACTIVE && state->light_sensor_active) {
+                    // RX finished or errored: disable IR ADC & drop 64 Hz tick while preserving RX_DONE/RX_ERROR display
+                    optical_rx_disable(state);
+                    movement_request_tick_frequency(1);
+                } else if (state->rx_state.synced) {
                     state->rx_tick_counter++;
                     if (state->rx_tick_counter >= 64) {
-                        // Prevent overflow (uint16_t supports up to 18 hours)
                         if (state->rx_seconds_elapsed < UINT16_MAX) {
                             state->rx_seconds_elapsed++;
                         }
@@ -427,15 +431,31 @@ bool comms_face_loop(movement_event_t event, void *context) {
                 _update_display(state);
             }
             break;
-        case EVENT_LIGHT_BUTTON_UP:
-            // Light short press: cycle RX ↔ TX (only when idle)
-            // In non-idle TX mode, illuminate LED; in RX mode never use LED (interferes with sensor)
+        case EVENT_LIGHT_BUTTON_DOWN:
+            // Never illuminate LED during active RX (blinds ALS-PT19) or when IR idle toggles TX/RX
+            if (state->mode == COMMS_MODE_RX_ACTIVE) {
+                break;
+            }
+#ifdef HAS_IR_SENSOR
             if (state->mode == COMMS_MODE_IDLE) {
+                break;
+            }
+#endif
+            movement_default_loop_handler(event);
+            break;
+        case EVENT_LIGHT_BUTTON_UP:
+            // On IR boards in IDLE, short press cycles RX <-> TX; otherwise delegate LED release
+            if (state->mode == COMMS_MODE_IDLE) {
+#ifdef HAS_IR_SENSOR
                 state->active_mode = (state->active_mode == COMMS_TX) ? COMMS_RX : COMMS_TX;
                 _update_display(state);
-            } else if (state->active_mode == COMMS_TX) {
-                movement_illuminate_led();
+                break;
+#endif
             }
+            if (state->mode == COMMS_MODE_RX_ACTIVE) {
+                break;
+            }
+            movement_default_loop_handler(event);
             break;
         case EVENT_LIGHT_LONG_PRESS:
             // Light long press: cycle data sub-mode (all → sleep → light → activity → control → all)
@@ -457,10 +477,12 @@ bool comms_face_loop(movement_event_t event, void *context) {
             }
             break;
         default:
-            return movement_default_loop_handler(event);
+            movement_default_loop_handler(event);
+            break;
     }
     
-    return true;
+    // Prevent deep sleep while actively transmitting FESK audio or receiving optical RX
+    return (!state->transmission_active && state->mode != COMMS_MODE_RX_ACTIVE);
 }
 
 void comms_face_resign(void *context) {

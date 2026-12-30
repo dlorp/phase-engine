@@ -55,7 +55,7 @@
 #include "movement.h"
 
 typedef struct {
-    uint32_t offset;
+    int32_t offset;
 } moon_phase_state_t;
 
 void moon_phase_face_setup(uint8_t watch_face_index, void ** context_ptr);

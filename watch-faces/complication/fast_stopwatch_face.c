@@ -188,6 +188,9 @@ static void state_transition(fast_stopwatch_state_t *state, rtc_counter_t counte
                     state->start_counter = counter;
                     movement_request_tick_frequency(get_refresh_rate(state));
                     return;
+                case EVENT_LIGHT_BUTTON_DOWN:
+                    movement_illuminate_led();
+                    return;
                 case EVENT_LIGHT_LONG_PRESS:
                     state->slow_refresh = !state->slow_refresh;
                     return;

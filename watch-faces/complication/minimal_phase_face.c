@@ -12,153 +12,170 @@
 
 #ifdef PHASE_ENGINE_ENABLED
 #include "../../lib/phase/phase_engine.h"
+#include "sleep_tracker_face.h"
+extern volatile movement_state_t movement_state;
 #endif
 
 static void _minimal_phase_face_update_display(minimal_phase_state_t *state) {
-    char buf[11];
-    memset(buf, 0, sizeof(buf));
-    
+    char bot[8];
+
+    watch_clear_colon();
+
 #ifdef PHASE_ENGINE_ENABLED
-    watch_date_time_t now = watch_rtc_get_date_time();
+    watch_date_time_t now = movement_get_local_date_time();
     uint8_t hour = now.unit.hour;
-    uint16_t day_of_year = watch_utility_days_since_new_year(
-        now.unit.year + WATCH_RTC_REFERENCE_YEAR,
-        now.unit.month,
-        now.unit.day
-    );
-    if (day_of_year < 1) day_of_year = 1;
-    if (day_of_year > 366) day_of_year = 366;
-    
-    // Get sensor inputs - use defaults if sensors unavailable
-    // TODO: Integrate with actual sensors when available
-    uint16_t activity_level = 500;    // Moderate activity default
-    int16_t temp_c10 = 200;           // 20.0°C default
-    uint16_t light_lux = 100;         // Dim indoor light default
-    
-    // Compute current phase score
-    uint16_t phase_score = phase_compute(&state->phase,
-                                         hour,
-                                         day_of_year,
-                                         activity_level,
-                                         temp_c10,
-                                         light_lux);
-    
+    uint16_t now_min = (uint16_t)hour * 60u + now.unit.minute;
+
+    // Read live Phase Engine state from movement_state (fallback to local if not yet ticked)
+    const phase_state_t *live_phase = (const phase_state_t *)&movement_state.phase;
+    uint16_t phase_score = live_phase->initialized ? live_phase->last_phase_score : 50;
+
+    movement_active_hours_t active_hours = movement_get_active_hours();
+    uint16_t active_start_min = (uint16_t)(active_hours.bit.start_quarter_hours) * 15u;
+    uint16_t active_end_min = (uint16_t)(active_hours.bit.end_quarter_hours) * 15u;
+    uint8_t active_start = (uint8_t)(active_start_min / 60u);
+    uint8_t active_end = (uint8_t)(active_end_min / 60u);
+
     switch (state->mode) {
         case PHASE_MODE_SCORE:
-            // Display current phase score
-            sprintf(buf, "PH  %3d   ", (int)phase_score);
+            watch_display_text(WATCH_POSITION_TOP_LEFT, "PH");
+            watch_display_text(WATCH_POSITION_TOP_RIGHT, " 1");
+            snprintf(bot, sizeof(bot), "  %3u ", (unsigned)(phase_score > 100 ? 100 : phase_score));
             break;
-            
-        case PHASE_MODE_TREND:
-        {
-            // Display 6-hour trend
-            int16_t trend = phase_get_trend(&state->phase, 6);
+
+        case PHASE_MODE_TREND: {
+            int16_t trend = live_phase->initialized ? phase_get_trend(live_phase, 6) : 0;
+            if (trend > 99) trend = 99;
+            if (trend < -99) trend = -99;
             char sign = (trend >= 0) ? '+' : '-';
-            sprintf(buf, "TR %c%02d   ", sign, abs(trend));
+            watch_display_text(WATCH_POSITION_TOP_LEFT, "tr");
+            watch_display_text(WATCH_POSITION_TOP_RIGHT, " 2");
+            snprintf(bot, sizeof(bot), " %c%02d  ", sign, abs((int)trend));
             break;
         }
-        
-        case PHASE_MODE_RECOMMENDATION:
-        {
-            // Get active hours configuration
-            movement_active_hours_t active_hours = movement_get_active_hours();
-            uint8_t active_start = active_hours.bit.start_quarter_hours / 4;
-            uint8_t active_end = active_hours.bit.end_quarter_hours / 4;
-            
-            // Display recommendation
+
+        case PHASE_MODE_RECOMMENDATION: {
             uint8_t rec = phase_get_recommendation(phase_score, hour,
                                                    active_hours.bit.enabled,
                                                    active_start, active_end);
-            const char *rec_str[] = {"RST", "MOD", "ACT", "PEK"};
-            sprintf(buf, "RC %s   ", rec_str[rec]);
+            static const char *const rec_str[4] = {"rSt", "Std", "ACt", "PEA"};
+            watch_display_text(WATCH_POSITION_TOP_LEFT, "rC");
+            watch_display_text(WATCH_POSITION_TOP_RIGHT, " 3");
+            snprintf(bot, sizeof(bot), " %s  ", rec_str[rec & 0x03]);
             break;
         }
-        
+
+        case PHASE_MODE_WAKE_ELAPSED: {
+            // Wake-Elapsed Time (HH:MM since last detected wake or active_start)
+            uint16_t wake_min = active_start_min;
+            sleep_tracker_state_t *st = movement_get_sleep_tracker_state();
+            if (st != NULL && st->sleep_offset_time != 0 && !st->tracking_active) {
+                watch_date_time_t wake_dt = watch_utility_date_time_from_unix_time(
+                    st->sleep_offset_time, movement_get_current_timezone_offset());
+                wake_min = (uint16_t)wake_dt.unit.hour * 60u + wake_dt.unit.minute;
+            }
+            uint16_t elapsed = (now_min >= wake_min)
+                ? (uint16_t)(now_min - wake_min)
+                : (uint16_t)(1440u - wake_min + now_min);
+            watch_set_colon();
+            watch_display_text(WATCH_POSITION_TOP_LEFT, "uE");
+            watch_display_text(WATCH_POSITION_TOP_RIGHT, " 4");
+            snprintf(bot, sizeof(bot), "%2u%02u  ", (unsigned)(elapsed / 60u), (unsigned)(elapsed % 60u));
+            break;
+        }
+
+        case PHASE_MODE_PHASE_REMAIN: {
+            // Time remaining until next circadian anchor (active_end during day, active_start at night)
+            bool in_active = (active_start_min < active_end_min)
+                ? (now_min >= active_start_min && now_min < active_end_min)
+                : (now_min >= active_start_min || now_min < active_end_min);
+            uint16_t target_min = in_active ? active_end_min : active_start_min;
+            uint16_t remain = (target_min >= now_min)
+                ? (uint16_t)(target_min - now_min)
+                : (uint16_t)(1440u - now_min + target_min);
+            watch_set_colon();
+            watch_display_text(WATCH_POSITION_TOP_LEFT, in_active ? "dE" : "uA");
+            watch_display_text(WATCH_POSITION_TOP_RIGHT, " 5");
+            snprintf(bot, sizeof(bot), "%2u%02u  ", (unsigned)(remain / 60u), (unsigned)(remain % 60u));
+            break;
+        }
+
         default:
-            sprintf(buf, "PH  --    ");
+            watch_display_text(WATCH_POSITION_TOP_LEFT, "PH");
+            watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
+            snprintf(bot, sizeof(bot), "  --  ");
             break;
     }
 #else
-    // Phase engine not enabled - show error
-    sprintf(buf, "PH  --    ");
+    (void) state;
+    watch_display_text(WATCH_POSITION_TOP_LEFT, "PH");
+    watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
+    snprintf(bot, sizeof(bot), "  --  ");
 #endif
-    
-    watch_display_text(WATCH_POSITION_FULL, buf);
+
+    watch_display_text(WATCH_POSITION_BOTTOM, bot);
 }
 
 void minimal_phase_face_setup(uint8_t watch_face_index, void **context_ptr) {
     (void) watch_face_index;
-    
+
     if (*context_ptr == NULL) {
         *context_ptr = malloc(sizeof(minimal_phase_state_t));
         minimal_phase_state_t *state = (minimal_phase_state_t *)*context_ptr;
         memset(state, 0, sizeof(minimal_phase_state_t));
-        
+
 #ifdef PHASE_ENGINE_ENABLED
         phase_engine_init(&state->phase);
 #endif
         state->mode = PHASE_MODE_SCORE;
-        state->last_minute = 0xFF; // Force initial update
+        state->last_minute = 0xFF;
     }
 }
 
 void minimal_phase_face_activate(void *context) {
     minimal_phase_state_t *state = (minimal_phase_state_t *)context;
-    
-    // Force display update on activation
     state->last_minute = 0xFF;
-    _minimal_phase_face_update_display(state);
 }
 
 bool minimal_phase_face_loop(movement_event_t event, void *context) {
     minimal_phase_state_t *state = (minimal_phase_state_t *)context;
-    
+
     switch (event.event_type) {
         case EVENT_ACTIVATE:
+        case EVENT_LOW_ENERGY_UPDATE:
             _minimal_phase_face_update_display(state);
             break;
-            
-        case EVENT_TICK:
-        {
-            watch_date_time_t now = watch_rtc_get_date_time();
-            
-            // Update display once per minute
+
+        case EVENT_TICK: {
+            watch_date_time_t now = movement_get_local_date_time();
             if (now.unit.minute != state->last_minute) {
                 state->last_minute = now.unit.minute;
                 _minimal_phase_face_update_display(state);
             }
             break;
         }
-        
+
         case EVENT_ALARM_BUTTON_UP:
-            // Cycle through display modes
             state->mode = (state->mode + 1) % PHASE_MODE_LAST;
             _minimal_phase_face_update_display(state);
             break;
-            
-        case EVENT_MODE_BUTTON_UP:
-            // Exit face
-            movement_move_to_next_face();
-            return false;
-            
+
         case EVENT_LIGHT_BUTTON_DOWN:
-            // Illuminate display
             movement_illuminate_led();
             break;
-            
+
         case EVENT_TIMEOUT:
-            // Return to clock face after timeout
             movement_move_to_face(0);
             break;
-            
+
         default:
             return movement_default_loop_handler(event);
     }
-    
+
     return true;
 }
 
 void minimal_phase_face_resign(void *context) {
     (void) context;
-    // Nothing to clean up
+    watch_clear_colon();
 }

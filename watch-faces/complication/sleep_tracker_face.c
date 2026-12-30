@@ -56,71 +56,83 @@ static const int16_t DEFAULT_LIGHT_MODIFIERS[4] = {
 // Utility Functions
 //
 
-static void _sleep_tracker_display_duration(sleep_tracker_state_t *state) {
-    char buf[11];
-    uint8_t hours = state->total_sleep_minutes / 60;
-    uint8_t minutes = state->total_sleep_minutes % 60;
-    
-    if (hours > 0) {
-        snprintf(buf, sizeof(buf), "%dh%02d  ", hours, minutes);
-    } else {
-        snprintf(buf, sizeof(buf), "%d  ", minutes);
-        watch_display_text(WATCH_POSITION_TOP_RIGHT, "min");
-    }
-    
-    watch_display_text(WATCH_POSITION_BOTTOM, buf);
-}
-
-static void _sleep_tracker_display_efficiency(sleep_tracker_state_t *state) {
-    uint16_t efficiency = sleep_tracker_calculate_efficiency(state);
-    char buf[11];
-    snprintf(buf, sizeof(buf), "%d%% ", efficiency);
-    watch_display_text(WATCH_POSITION_BOTTOM, buf);
-}
-
-static void _sleep_tracker_display_waso(sleep_tracker_state_t *state) {
-    char buf[11];
-    snprintf(buf, sizeof(buf), "%d  ", state->total_wake_minutes);
-    watch_display_text(WATCH_POSITION_TOP_RIGHT, "min");
-    watch_display_text(WATCH_POSITION_BOTTOM, buf);
-}
-
-static void _sleep_tracker_display_awakenings(sleep_tracker_state_t *state) {
-    char buf[11];
-    snprintf(buf, sizeof(buf), "%d  ", state->num_awakenings);
-    watch_display_text(WATCH_POSITION_BOTTOM, buf);
-}
-
-static void _sleep_tracker_display_score(sleep_tracker_state_t *state) {
-    // Calculate single-night sleep score (only when session is complete)
-    if (!state->session_complete) {
-        watch_display_text(WATCH_POSITION_FULL, "SL  --");
-        return;
-    }
-    
-    // Build night data structure for scoring
-    uint16_t total_minutes = state->total_sleep_minutes + state->total_wake_minutes;
-    uint8_t efficiency = (total_minutes > 0) ? 
-        (state->total_sleep_minutes * 100 / total_minutes) : 0;
-    uint8_t light_quality = (total_minutes > 0) ?
-        (state->total_dark_minutes * 100 / total_minutes) : 0;
-    
-    circadian_sleep_night_t night = {
-        .onset_timestamp = state->sleep_onset_time,
-        .offset_timestamp = state->sleep_offset_time,
-        .duration_min = state->total_sleep_minutes,
-        .efficiency = efficiency,
-        .waso_min = state->total_wake_minutes,
-        .awakenings = state->num_awakenings,
-        .light_quality = light_quality,
-        .valid = true
-    };
-    
-    uint8_t score = circadian_score_calculate_sleep_score(&night);
-    
+static void _sleep_tracker_render(sleep_tracker_state_t *state) {
     char buf[8];
-    snprintf(buf, sizeof(buf), "SL  %2d", score);
-    watch_display_text(WATCH_POSITION_FULL, buf);
+    watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
+    if (state->tracking_active) {
+        watch_set_indicator(WATCH_INDICATOR_BELL);
+    } else {
+        watch_clear_indicator(WATCH_INDICATOR_BELL);
+    }
+
+    switch (state->display_mode) {
+        case SLEEP_DISPLAY_SCORE: {
+            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "SLP", "SL");
+            if (!state->session_complete) {
+                watch_display_text(WATCH_POSITION_BOTTOM, "  --  ");
+                return;
+            }
+            uint16_t total_minutes = state->total_sleep_minutes + state->total_wake_minutes;
+            uint8_t efficiency = (total_minutes > 0) ?
+                (uint8_t)(state->total_sleep_minutes * 100 / total_minutes) : 0;
+            uint8_t light_quality = (total_minutes > 0) ?
+                (uint8_t)(state->total_dark_minutes * 100 / total_minutes) : 0;
+            circadian_sleep_night_t night = {
+                .onset_timestamp = state->sleep_onset_time,
+                .offset_timestamp = state->sleep_offset_time,
+                .duration_min = state->total_sleep_minutes,
+                .efficiency = efficiency,
+                .waso_min = state->total_wake_minutes,
+                .awakenings = state->num_awakenings,
+                .light_quality = light_quality,
+                .valid = true
+            };
+            uint8_t score = circadian_score_calculate_sleep_score(&night);
+            snprintf(buf, sizeof(buf), " %3u  ", (unsigned)score);
+            watch_display_text(WATCH_POSITION_BOTTOM, buf);
+            break;
+        }
+        case SLEEP_DISPLAY_DURATION: {
+            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "DUR", "du");
+            uint16_t hours = state->total_sleep_minutes / 60;
+            uint16_t minutes = state->total_sleep_minutes % 60;
+            if (hours > 99) hours = 99;
+            if (hours > 0) {
+                snprintf(buf, sizeof(buf), "%2uh%02u ", (unsigned)hours, (unsigned)minutes);
+            } else {
+                snprintf(buf, sizeof(buf), "%3uni ", (unsigned)minutes);
+            }
+            watch_display_text(WATCH_POSITION_BOTTOM, buf);
+            break;
+        }
+        case SLEEP_DISPLAY_EFFICIENCY: {
+            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "EFF", "EF");
+            uint16_t efficiency = sleep_tracker_calculate_efficiency(state);
+            if (efficiency > 100) efficiency = 100;
+            snprintf(buf, sizeof(buf), "%3uPCt", (unsigned)efficiency);
+            watch_display_text(WATCH_POSITION_BOTTOM, buf);
+            break;
+        }
+        case SLEEP_DISPLAY_WASO: {
+            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "WAS", "UA");
+            uint16_t w = state->total_wake_minutes;
+            if (w > 999) w = 999;
+            snprintf(buf, sizeof(buf), "%3uni ", (unsigned)w);
+            watch_display_text(WATCH_POSITION_BOTTOM, buf);
+            break;
+        }
+        case SLEEP_DISPLAY_AWAKENINGS: {
+            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "AWK", "AU");
+            snprintf(buf, sizeof(buf), " %3u  ", (unsigned)state->num_awakenings);
+            watch_display_text(WATCH_POSITION_BOTTOM, buf);
+            break;
+        }
+        default:
+            state->display_mode = SLEEP_DISPLAY_DURATION;
+            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "DUR", "du");
+            watch_display_text(WATCH_POSITION_BOTTOM, "  --  ");
+            break;
+    }
 }
 
 //
@@ -307,24 +319,21 @@ void sleep_tracker_reset(sleep_tracker_state_t *state) {
 void sleep_tracker_face_setup(uint8_t watch_face_index, void **context_ptr) {
     (void) watch_face_index;
     
+    // Bind directly to movement.c's global Cole-Kripke sleep tracker state
+    // (0 heap bytes; displays real nightly sessions recorded in movement.c).
     if (*context_ptr == NULL) {
-        *context_ptr = malloc(sizeof(sleep_tracker_state_t));
-        sleep_tracker_state_t *state = (sleep_tracker_state_t *)*context_ptr;
-        memset(*context_ptr, 0, sizeof(sleep_tracker_state_t));
-        
-        // Initialize with default light modifiers
+        sleep_tracker_state_t *state = movement_get_sleep_tracker_state();
+        *context_ptr = state;
         memcpy(state->light_modifiers, DEFAULT_LIGHT_MODIFIERS, sizeof(DEFAULT_LIGHT_MODIFIERS));
-        
-        // Start with duration display
         state->display_mode = SLEEP_DISPLAY_DURATION;
-        state->tracking_active = false;
-        state->session_complete = false;
+        state->feedback_ticks = 0;
     }
 }
 
 void sleep_tracker_face_activate(void *context) {
-    (void) context;
-    watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "SLP", "SL");
+    sleep_tracker_state_t *state = (sleep_tracker_state_t *)context;
+    state->feedback_ticks = 0;
+    _sleep_tracker_render(state);
 }
 
 bool sleep_tracker_face_loop(movement_event_t event, void *context) {
@@ -332,74 +341,43 @@ bool sleep_tracker_face_loop(movement_event_t event, void *context) {
     
     switch (event.event_type) {
         case EVENT_ACTIVATE:
-            watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "SLP", "SL");
-            
-            // Display current metrics
-            switch (state->display_mode) {
-                case SLEEP_DISPLAY_SCORE:
-                    _sleep_tracker_display_score(state);
-                    break;
-                case SLEEP_DISPLAY_DURATION:
-                    _sleep_tracker_display_duration(state);
-                    break;
-                case SLEEP_DISPLAY_EFFICIENCY:
-                    _sleep_tracker_display_efficiency(state);
-                    break;
-                case SLEEP_DISPLAY_WASO:
-                    _sleep_tracker_display_waso(state);
-                    break;
-                case SLEEP_DISPLAY_AWAKENINGS:
-                    _sleep_tracker_display_awakenings(state);
-                    break;
-            }
+            _sleep_tracker_render(state);
             break;
         
         case EVENT_TICK:
-            // If tracking is active, this would be called every minute
-            // In actual implementation, this would be triggered by movement.c
-            // during Active Hours sleep window
-            break;
-        
-        case EVENT_ALARM_BUTTON_UP:
-            // Cycle display mode
-            // If tracking active, skip SCORE mode (only show when session complete)
-            do {
-                state->display_mode = (state->display_mode + 1) % 5;
-            } while (state->tracking_active && state->display_mode == SLEEP_DISPLAY_SCORE);
-            
-            switch (state->display_mode) {
-                case SLEEP_DISPLAY_SCORE:
-                    _sleep_tracker_display_score(state);
-                    break;
-                case SLEEP_DISPLAY_DURATION:
-                    _sleep_tracker_display_duration(state);
-                    break;
-                case SLEEP_DISPLAY_EFFICIENCY:
-                    _sleep_tracker_display_efficiency(state);
-                    break;
-                case SLEEP_DISPLAY_WASO:
-                    _sleep_tracker_display_waso(state);
-                    break;
-                case SLEEP_DISPLAY_AWAKENINGS:
-                    _sleep_tracker_display_awakenings(state);
-                    break;
+            if (state->feedback_ticks > 0) {
+                state->feedback_ticks--;
+                if (state->feedback_ticks == 0) {
+                    _sleep_tracker_render(state);
+                }
             }
             break;
         
+        case EVENT_ALARM_BUTTON_UP:
+            state->feedback_ticks = 0;
+            do {
+                state->display_mode = (state->display_mode + 1) % 5;
+            } while (state->tracking_active && state->display_mode == SLEEP_DISPLAY_SCORE);
+            _sleep_tracker_render(state);
+            break;
+        
         case EVENT_ALARM_LONG_PRESS:
-            // Manual start/stop tracking (for naps, testing, validation)
             if (state->tracking_active) {
                 sleep_tracker_end_session(state);
-                // Show "END" briefly
-                watch_display_text(WATCH_POSITION_FULL, "END   ");
-                movement_illuminate_led();
-                // Will update to metrics on next tick
+                watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "SLP", "SL");
+                watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
+                watch_display_text(WATCH_POSITION_BOTTOM, "End   ");
+                watch_clear_indicator(WATCH_INDICATOR_BELL);
+                state->feedback_ticks = 2;
+                if (movement_get_backlight_dwell() != 0) movement_illuminate_led();
             } else {
                 sleep_tracker_start_session(state);
-                // Show "START" briefly
-                watch_display_text(WATCH_POSITION_FULL, "START ");
-                movement_illuminate_led();
-                // Will update to duration on next tick
+                watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "SLP", "SL");
+                watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
+                watch_display_text(WATCH_POSITION_BOTTOM, "StArt ");
+                watch_set_indicator(WATCH_INDICATOR_BELL);
+                state->feedback_ticks = 2;
+                if (movement_get_backlight_dwell() != 0) movement_illuminate_led();
             }
             break;
         

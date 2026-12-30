@@ -24,6 +24,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 #include "temperature_forecast_face.h"
 #include "watch.h"
 #include "watch_utility.h"
@@ -31,11 +32,8 @@
 #ifdef PHASE_ENGINE_ENABLED
 #include "../../lib/phase/forecast_table.h"
 #include "../../lib/phase/homebase.h"
-#endif
 
 static const char DAY_ABBR[7][3] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
-
-static void display_forecast(temperature_forecast_state_t *state);
 
 // Get weekday index (0=Sunday, 6=Saturday) using Zeller's congruence
 static uint8_t get_weekday_idx(watch_date_time_t date_time) {
@@ -46,6 +44,9 @@ static uint8_t get_weekday_idx(watch_date_time_t date_time) {
     }
     return (date_time.unit.day + 13 * (date_time.unit.month + 1) / 5 + date_time.unit.year + date_time.unit.year / 4 + 525 - 2) % 7;
 }
+#endif
+
+static void display_forecast(temperature_forecast_state_t *state);
 
 void temperature_forecast_face_setup(uint8_t watch_face_index, void ** context_ptr) {
     (void) watch_face_index;
@@ -75,6 +76,7 @@ bool temperature_forecast_face_loop(movement_event_t event, void *context) {
             display_forecast(state);
             break;
         case EVENT_ACTIVATE:
+        case EVENT_LOW_ENERGY_UPDATE:
             display_forecast(state);
             break;
         case EVENT_TIMEOUT:
@@ -89,33 +91,33 @@ bool temperature_forecast_face_loop(movement_event_t event, void *context) {
 
 void temperature_forecast_face_resign(void *context) {
     (void) context;
+    watch_clear_colon();
 }
 
 static void display_forecast(temperature_forecast_state_t *state) {
-    char buf[11];
-
 #ifdef PHASE_ENGINE_ENABLED
+    char top_r[4];
+    char bot[10];
     const homebase_entry_t *entry = NULL;
     bool has_data = false;
-    
+
+    watch_date_time_t now = movement_get_local_date_time();
+
     // Try to get forecast data
     entry = forecast_get_entry(state->current_day);
-    
+
     if (entry != NULL && forecast_table_valid) {
-        // Use forecast data
         has_data = true;
-        watch_set_indicator(WATCH_INDICATOR_SIGNAL); // Show "FC" indicator
+        watch_set_indicator(WATCH_INDICATOR_SIGNAL); // Forecast active
     } else {
-        // Fallback to homebase seasonal average
-        watch_date_time_t now = watch_rtc_get_date_time();
         uint16_t day_of_year = watch_utility_days_since_new_year(
             now.unit.year + WATCH_RTC_REFERENCE_YEAR,
-            now.unit.month, 
+            now.unit.month,
             now.unit.day
         );
-        // Add current_day offset to get future day
-        day_of_year = (day_of_year + state->current_day - 1) % 365 + 1;
-        
+        if (day_of_year < 1) day_of_year = 1;
+        day_of_year = (uint16_t)(((day_of_year + state->current_day - 1) % 365) + 1);
+
         entry = homebase_get_entry(day_of_year);
         if (entry != NULL) {
             has_data = true;
@@ -124,53 +126,61 @@ static void display_forecast(temperature_forecast_state_t *state) {
     }
 
     if (!has_data) {
-        // No data available
-        watch_display_text_with_fallback(WATCH_POSITION_TOP, "no da", "noda");
+        watch_clear_colon();
+        watch_display_text(WATCH_POSITION_TOP_LEFT, "FC");
+        watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
+        watch_display_text(WATCH_POSITION_BOTTOM, "no dAt");
         watch_clear_indicator(WATCH_INDICATOR_SIGNAL);
         watch_clear_indicator(WATCH_INDICATOR_LAP);
         return;
     }
 
-    // Calculate which day of week this forecast is for
-    watch_date_time_t now = watch_rtc_get_date_time();
     uint8_t current_weekday = get_weekday_idx(now);
     uint8_t forecast_day_of_week = (current_weekday + state->current_day) % 7;
 
-    // Display day abbreviation
-    sprintf(buf, "%s", DAY_ABBR[forecast_day_of_week]);
-    watch_display_text_with_fallback(WATCH_POSITION_TOP, buf, buf);
+    watch_display_text(WATCH_POSITION_TOP_LEFT, DAY_ABBR[forecast_day_of_week]);
+    snprintf(top_r, sizeof(top_r), " %u", (unsigned)(state->current_day % 7));
+    watch_display_text(WATCH_POSITION_TOP_RIGHT, top_r);
 
     if (state->show_daylight) {
-        // Show daylight hours
-        // expected_daylight_min is in minutes, convert to hours with 1 decimal
-        // Bounds check: cap at 24 hours (1440 minutes) to prevent display overflow
+        // Integer HH:MM daylight duration (avoids soft-float printf pull-in)
         uint16_t daylight_min = entry->expected_daylight_min;
         if (daylight_min > 1440) {
             daylight_min = 1440;
         }
-        float hours = daylight_min / 60.0f;
-        // Format: "10.5" (max 4 chars including decimal)
-        sprintf(buf, "%4.1f", hours);
-        watch_display_text_with_fallback(WATCH_POSITION_BOTTOM, buf, buf);
+        uint8_t hours = (uint8_t)(daylight_min / 60);
+        uint8_t mins = (uint8_t)(daylight_min % 60);
+        watch_set_colon();
+        snprintf(bot, sizeof(bot), "%2u%02u d", (unsigned)hours, (unsigned)mins);
+        watch_display_text(WATCH_POSITION_BOTTOM, bot);
         watch_set_indicator(WATCH_INDICATOR_LAP);
     } else {
-        // Show temperature
-        // avg_temp_c10 is in tenths of degrees Celsius
-        int16_t temp_c = entry->avg_temp_c10 / 10;
-        
-        // Display temperature with sign
-        // Format: "+15" or "-05"
-        if (temp_c >= 0) {
-            sprintf(buf, "  %c%2d", '+', temp_c);
+        watch_clear_colon();
+        int16_t temp_c10 = entry->avg_temp_c10;
+        if (movement_use_imperial_units()) {
+            int32_t temp_f = ((int32_t)temp_c10 * 9 + (temp_c10 >= 0 ? 25 : -25)) / 50 + 32;
+            if (temp_f < -99) temp_f = -99;
+            if (temp_f > 199) temp_f = 199;
+            snprintf(bot, sizeof(bot), " %3d#F", (int)temp_f);
         } else {
-            sprintf(buf, "  %c%2d", '-', -temp_c);
+            int16_t temp_c = (int16_t)((temp_c10 + (temp_c10 >= 0 ? 5 : -5)) / 10);
+            if (temp_c < -99) temp_c = -99;
+            if (temp_c > 99) temp_c = 99;
+            if (temp_c >= 0) {
+                snprintf(bot, sizeof(bot), " %2d#C ", (int)temp_c);
+            } else {
+                snprintf(bot, sizeof(bot), "-%2d#C ", (int)(-temp_c));
+            }
         }
-        watch_display_text_with_fallback(WATCH_POSITION_BOTTOM, buf, buf);
+        watch_display_text(WATCH_POSITION_BOTTOM, bot);
         watch_clear_indicator(WATCH_INDICATOR_LAP);
     }
 #else
-    // PHASE_ENGINE_ENABLED not defined - no forecast data available
-    watch_display_text_with_fallback(WATCH_POSITION_TOP, "no da", "noda");
+    (void) state;
+    watch_clear_colon();
+    watch_display_text(WATCH_POSITION_TOP_LEFT, "FC");
+    watch_display_text(WATCH_POSITION_TOP_RIGHT, "  ");
+    watch_display_text(WATCH_POSITION_BOTTOM, "no dAt");
     watch_clear_indicator(WATCH_INDICATOR_SIGNAL);
     watch_clear_indicator(WATCH_INDICATOR_LAP);
 #endif

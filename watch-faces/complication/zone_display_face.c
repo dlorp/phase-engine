@@ -18,58 +18,41 @@
 // Access movement state to call playlist functions
 extern volatile movement_state_t movement_state;
 
-// Metric abbreviations (5 chars max to fit LCD)
-static const char* metric_abbrevs[5] = {
-    "SD",      // Sleep Debt
-    "EM",      // Emotional
-    "WK",      // Work
-    "Enrgy",   // Energy
-    "Comft"    // Comfort
+// 2-char classic-LCD safe metric tags
+static const char* const metric_abbrevs[5] = {
+    "Sd",      // Sleep Debt
+    "En",      // Emotional
+    "UA",      // Wake Momentum
+    "EG",      // Energy
+    "Co"       // Comfort
 };
 
 static void _zone_display_face_update_display(zone_display_face_state_t *state) {
-    (void)state;  // Unused - no persistent state
-    char buf[11] = {0};
-    
-    // Query playlist to determine which metric to display
-    uint8_t metric_idx = playlist_get_current_face(&movement_state.playlist);
-    
-    // Get current metrics snapshot
+    (void)state;
+    char buf[8];
+    char top_r[4];
+
+    uint8_t metric_idx = playlist_get_current_face((const playlist_state_t *)&movement_state.playlist);
+    phase_zone_t zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
+
     metrics_snapshot_t metrics = {0};
-    metrics_get(&movement_state.metrics, &metrics);
-    
-    // Get metric value
-    uint8_t value = 0;
-    
+    metrics_get((const metrics_engine_t *)&movement_state.metrics, &metrics);
+
+    int16_t value = 0;
     switch (metric_idx) {
-        case 0:  // Sleep Debt
-            value = metrics.sd;
-            break;
-        case 1:  // Emotional
-            value = metrics.em;
-            break;
-        case 2:  // Work
-            value = metrics.wk;
-            break;
-        case 3:  // Energy
-            value = metrics.energy;
-            break;
-        case 4:  // Comfort
-            value = metrics.comfort;
-            break;
-        default:
-            metric_idx = 0;
-            value = metrics.sd;
-            break;
+        case 0: value = metrics.sd; break;
+        case 1: value = metrics.em; break;
+        case 2: value = metrics.wk; break;
+        case 3: value = metrics.energy; break;
+        case 4: value = metrics.comfort; break;
+        default: metric_idx = 0; value = metrics.sd; break;
     }
-    
-    // Display format: metric abbreviation + value (simplified for now)
-    // Future: Add trend calculation and display
-    snprintf(buf, sizeof(buf), "%-5s %3d", metric_abbrevs[metric_idx], (int)value);
-    watch_display_text(WATCH_POSITION_TOP, buf);
-    
-    // Clear bottom line for now (trend display can be added in future)
-    watch_display_text(WATCH_POSITION_BOTTOM, "        ");
+
+    watch_display_text(WATCH_POSITION_TOP_LEFT, metric_abbrevs[metric_idx]);
+    snprintf(top_r, sizeof(top_r), " %u", (unsigned)(((uint8_t)zone & 0x03) + 1));
+    watch_display_text(WATCH_POSITION_TOP_RIGHT, top_r);
+    snprintf(buf, sizeof(buf), " %4d ", (int)value);
+    watch_display_text(WATCH_POSITION_BOTTOM, buf);
 }
 
 void zone_display_face_setup(uint8_t watch_face_index, void **context_ptr) {
@@ -95,8 +78,7 @@ bool zone_display_face_loop(movement_event_t event, void *context) {
             break;
             
         case EVENT_ALARM_BUTTON_UP:
-            // ALARM: Cycle through zone playlist
-            playlist_advance(&movement_state.playlist);
+            playlist_advance((playlist_state_t *)&movement_state.playlist);
             _zone_display_face_update_display(state);
             break;
         
@@ -104,10 +86,6 @@ bool zone_display_face_loop(movement_event_t event, void *context) {
             // Long-press MODE → exit playlist mode, return to clock
             movement_state.playlist_mode_active = false;
             movement_move_to_face(1);  // Clock face (index 1)
-            break;
-            
-        case EVENT_LIGHT_BUTTON_UP:
-            movement_illuminate_led();
             break;
             
         case EVENT_TIMEOUT:

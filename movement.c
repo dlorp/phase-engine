@@ -57,10 +57,11 @@
 #include "smart_alarm_face.h"
 
 #ifdef PHASE_ENGINE_ENABLED
-// Phase Engine core, homebase, and playlist controller
+// Phase Engine core, homebase, playlist controller, and PSG zone chimes
 #include "playlist.h"
 #include "phase_engine.h"
 #include "homebase.h"
+#include "psg_tones.h"
 #endif
 
 #ifndef MOVEMENT_TERTIARY_FACE_INDEX
@@ -124,13 +125,13 @@ typedef struct {
     volatile uint32_t passthrough_events;
 
 #ifdef SMOOTH_LED_FADE
-    // LED fade state (7 bytes) - MR-G inspired premium animation
+    // LED fade state (5 bytes) - MR-G inspired premium animation (shared with 64 Hz TC0 ISR)
     struct {
-        uint8_t mode;       // 0=off, 1=fade-in (20 steps), 2=fade-out (32 steps)
-        uint8_t step;       // current step in fade sequence
-        uint8_t target_r;   // target red value (0-255)
-        uint8_t target_g;   // target green value (0-255)
-        uint8_t target_b;   // target blue value (0-255)
+        volatile uint8_t mode;       // 0=off, 1=fade-in (20 steps), 2=fade-out (32 steps)
+        volatile uint8_t step;       // current step in fade sequence
+        volatile uint8_t target_r;   // target red value (0-255)
+        volatile uint8_t target_g;   // target green value (0-255)
+        volatile uint8_t target_b;   // target blue value (0-255)
     } led_fade;
 #endif
 } movement_volatile_state_t;
@@ -467,6 +468,9 @@ static void _movement_handle_top_of_minute(void) {
     if (date_time.unit.minute % 30 == 0) {
         _movement_update_dst_offset_cache();
     }
+
+    // Use local time for all circadian, active-hours, and sleep-window boundaries
+    watch_date_time_t local_dt = movement_get_local_date_time();
     
     // Stream 4: Save sleep tracking data to flash periodically
     // Save once per hour during sleep window to batch writes and reduce flash wear
@@ -476,9 +480,9 @@ static void _movement_handle_top_of_minute(void) {
         movement_active_hours_t active_hours = movement_get_active_hours();
         uint8_t sleep_end_hour = active_hours.bit.start_quarter_hours / 4;
         bool is_end_of_sleep = (active_hours.bit.enabled &&
-                                date_time.unit.hour == sleep_end_hour &&
-                                date_time.unit.minute == 0);
-        bool is_hourly_save = (date_time.unit.minute == 0);
+                                local_dt.unit.hour == sleep_end_hour &&
+                                local_dt.unit.minute == 0);
+        bool is_hourly_save = (local_dt.unit.minute == 0);
         
         if (is_end_of_sleep || (is_hourly_save && is_sleep_window())) {
             sleep_tracking_save_to_flash();
@@ -560,32 +564,48 @@ static void _movement_handle_top_of_minute(void) {
         // update block never misses an hourly or midnight rollover.
         static uint8_t last_telemetry_hour = 255;  // Initialize to invalid hour
         static bool hourly_tick_pending = false;
-        if (last_telemetry_hour != date_time.unit.hour) {
-            last_telemetry_hour = date_time.unit.hour;
+        if (last_telemetry_hour != local_dt.unit.hour) {
+            last_telemetry_hour = local_dt.unit.hour;
             hourly_tick_pending = true;
         }
 
         if (movement_state.metric_tick_count < 15) {
             // PR #66: Sample lux every minute (skip on 15th min; sensors_update samples it)
             sensors_sample_lux((struct sensor_state_t *)&movement_state.sensors);
+            if (sensors_get_lux((const struct sensor_state_t *)&movement_state.sensors) > 10 &&
+                movement_state.sensors.hourly_light_minutes < 60) {
+                movement_state.sensors.hourly_light_minutes++;
+            }
         } else {
             movement_state.metric_tick_count = 0;
 
+            // Temporarily re-enable I2C if waking inside deep sleep (SDA/SCL pins are disabled in sleep)
+#ifdef I2C_SERCOM
+            bool reenable_i2c = movement_volatile_state.is_sleeping && movement_state.has_lis2dw;
+            if (reenable_i2c) watch_enable_i2c();
+#endif
             // PR #65 + #66: Full sensor update (motion + lux + temperature)
             sensors_update((struct sensor_state_t *)&movement_state.sensors);
+#ifdef I2C_SERCOM
+            if (reenable_i2c) watch_disable_i2c();
+#endif
+            if (sensors_get_lux((const struct sensor_state_t *)&movement_state.sensors) > 10 &&
+                movement_state.sensors.hourly_light_minutes < 60) {
+                movement_state.sensors.hourly_light_minutes++;
+            }
 
-            // Accumulate daily activity from filtered motion intensity (saturating uint16_t)
-            uint16_t motion_delta = sensors_get_motion_intensity((const struct sensor_state_t *)&movement_state.sensors) / 100;
+            // Accumulate daily activity from gravity-subtracted ENMO motion intensity (mg)
+            uint16_t motion_delta = sensors_get_motion_intensity((const struct sensor_state_t *)&movement_state.sensors) / 4;
             uint32_t next_activity = (uint32_t)movement_state.cumulative_activity + motion_delta;
             movement_state.cumulative_activity = (next_activity > UINT16_MAX) ? UINT16_MAX : (uint16_t)next_activity;
 
-            // Gather current sensor readings with true day-of-year (1-366)
-            uint8_t hour = date_time.unit.hour;
-            uint8_t minute = date_time.unit.minute;
+            // Gather current sensor readings with true local day-of-year (1-366)
+            uint8_t hour = local_dt.unit.hour;
+            uint8_t minute = local_dt.unit.minute;
             uint16_t day_of_year = watch_utility_days_since_new_year(
-                date_time.unit.year + WATCH_RTC_REFERENCE_YEAR,
-                date_time.unit.month,
-                date_time.unit.day
+                local_dt.unit.year + WATCH_RTC_REFERENCE_YEAR,
+                local_dt.unit.month,
+                local_dt.unit.day
             );
             if (day_of_year < 1) day_of_year = 1;
             if (day_of_year > 366) day_of_year = 366;
@@ -639,14 +659,20 @@ static void _movement_handle_top_of_minute(void) {
             // Update playlist
             playlist_update((playlist_state_t *)&movement_state.playlist, phase_score, &snapshot);
 
-            // Phase 4B: If playlist mode is active and zone changed, switch to zone face
-            if (movement_state.playlist_mode_active) {
-                phase_zone_t new_zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
-
-                // Only switch faces on zone changes (debounced by playlist hysteresis)
-                if (new_zone != prev_zone) {
+            // Zone transition handling: switch playlist face and play YM-2149 PSG chime during active hours
+            phase_zone_t new_zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
+            if (new_zone != prev_zone) {
+                if (movement_state.playlist_mode_active) {
                     uint8_t zone_face_idx = _movement_get_zone_face_index(new_zone);
                     movement_move_to_face(zone_face_idx);
+                }
+                if (!is_sleep_window() && movement_button_should_sound()) {
+                    // Map zones to YM-2149 PSG arpeggios: Emergence=Sol, Momentum=Sap, Active=Hum, Descent=Dew
+                    static const uint8_t zone_to_psg[4] = {0, 2, 3, 1};
+                    const int8_t *seq = psg_tone_for_score(zone_to_psg[(uint8_t)new_zone & 0x03]);
+                    if (seq != NULL) {
+                        movement_play_sequence((int8_t *)seq, BUZZER_PRIORITY_SIGNAL);
+                    }
                 }
             }
 
@@ -766,28 +792,81 @@ void movement_request_tick_frequency(uint8_t freq) {
     movement_state.tick_frequency = freq;
     movement_state.tick_pern = per_n;
 
-    watch_rtc_register_periodic_callback(cb_tick, freq);
+    // Never arm periodic RTC tick interrupts while inside deep sleep (_sleep_mode_app_loop)
+    if (!movement_volatile_state.is_sleeping) {
+        watch_rtc_register_periodic_callback(cb_tick, freq);
+    }
+}
+
+static void _movement_resolve_backlight_rgb(uint8_t *out_r, uint8_t *out_g, uint8_t *out_b) {
+    uint8_t r = movement_state.settings.bit.led_red_color | (movement_state.settings.bit.led_red_color << 4);
+    uint8_t g = movement_state.settings.bit.led_green_color | (movement_state.settings.bit.led_green_color << 4);
+    uint8_t b = movement_state.settings.bit.led_blue_color | (movement_state.settings.bit.led_blue_color << 4);
+
+#ifdef PHASE_ENGINE_ENABLED
+    if (movement_get_reserved().bit.phase_engine_enabled) {
+        phase_zone_t zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
+        bool night = is_sleep_window();
+
+        // Circadian spectral backlight: Amber (Emergence/Active) -> Deep 2200K (Momentum) -> 630nm Red (Descent/Sleep)
+        if (night || zone == ZONE_DESCENT) {
+            r = 255; g = 0; b = 0;
+        } else if (zone == ZONE_MOMENTUM) {
+            r = 255; g = 88; b = 0;
+        } else {
+            r = 255; g = 149; b = 0;
+        }
+
+        // Ambient-adaptive dimming (Pro ALS-PT19 photopic sensor, or soft ember in sleep window)
+        uint8_t scale = 100;
+#ifdef HAS_IR_SENSOR
+        if (sensors_is_lux_healthy((const struct sensor_state_t *)&movement_state.sensors)) {
+            uint16_t lux = sensors_get_lux((const struct sensor_state_t *)&movement_state.sensors);
+            if (lux < 5) {
+                scale = night ? 25 : 40;
+            } else if (lux < 100) {
+                scale = night ? 40 : 70;
+            }
+        } else if (night) {
+            scale = 35;
+        }
+#else
+        if (night) {
+            scale = 35;
+        }
+#endif
+        if (scale < 100) {
+            r = (uint8_t)(((uint16_t)r * scale) / 100u);
+            g = (uint8_t)(((uint16_t)g * scale) / 100u);
+            b = (uint8_t)(((uint16_t)b * scale) / 100u);
+            if (r < 48) r = 48; // Always keep a clearly legible dark-adapted ember
+        }
+    }
+#endif
+
+    *out_r = r;
+    *out_g = g;
+    *out_b = b;
 }
 
 void movement_illuminate_led(void) {
     if (movement_state.settings.bit.led_duration != 0b111) {
+        uint8_t r, g, b;
+        _movement_resolve_backlight_rgb(&r, &g, &b);
         movement_state.light_on = true;
         
 #ifdef SMOOTH_LED_FADE
-        // Start premium fade-in animation (300ms, 20 steps @ 64 Hz)
-        movement_volatile_state.led_fade.mode = 1;  // fade-in
+        // Disarm TC0 fade ISR before mutating target/step, then arm fade-in last
+        movement_volatile_state.led_fade.mode = 0;
         movement_volatile_state.led_fade.step = 0;
-        movement_volatile_state.led_fade.target_r = movement_state.settings.bit.led_red_color | movement_state.settings.bit.led_red_color << 4;
-        movement_volatile_state.led_fade.target_g = movement_state.settings.bit.led_green_color | movement_state.settings.bit.led_green_color << 4;
-        movement_volatile_state.led_fade.target_b = movement_state.settings.bit.led_blue_color | movement_state.settings.bit.led_blue_color << 4;
-        
-        // Kick off first step immediately
+        movement_volatile_state.led_fade.target_r = r;
+        movement_volatile_state.led_fade.target_g = g;
+        movement_volatile_state.led_fade.target_b = b;
         watch_set_led_color_rgb(0, 0, 0);
+        movement_volatile_state.led_fade.mode = 1;  // fade-in (300ms, 20 steps @ 64 Hz)
 #else
         // Instant-on (original behavior)
-        watch_set_led_color_rgb(movement_state.settings.bit.led_red_color | movement_state.settings.bit.led_red_color << 4,
-                                movement_state.settings.bit.led_green_color | movement_state.settings.bit.led_green_color << 4,
-                                movement_state.settings.bit.led_blue_color | movement_state.settings.bit.led_blue_color << 4);
+        watch_set_led_color_rgb(r, g, b);
 #endif
         
         if (movement_state.settings.bit.led_duration == 0) {
@@ -809,6 +888,12 @@ void movement_illuminate_led(void) {
 void movement_force_led_on(uint8_t red, uint8_t green, uint8_t blue) {
     // this is hacky, we need a way for watch faces to set an arbitrary color and prevent Movement from turning it right back off.
     movement_state.light_on = true;
+#ifdef SMOOTH_LED_FADE
+    movement_volatile_state.led_fade.mode = 0;
+    movement_volatile_state.led_fade.target_r = red;
+    movement_volatile_state.led_fade.target_g = green;
+    movement_volatile_state.led_fade.target_b = blue;
+#endif
     watch_set_led_color_rgb(red, green, blue);
     // The led will stay on until movement_force_led_off is called, so disable the led timeout in case we were in the middle of it.
     watch_rtc_disable_comp_callback_no_schedule(LED_TIMEOUT);
@@ -822,15 +907,21 @@ void movement_force_led_off(void) {
     
 #ifdef SMOOTH_LED_FADE
     if (movement_state.light_on) {
-        // Start premium fade-out animation (500ms, 32 steps @ 64 Hz)
-        movement_volatile_state.led_fade.mode = 2;  // fade-out
+        // Disarm TC0 fade ISR before mutating step/target, then arm fade-out last
+        movement_volatile_state.led_fade.mode = 0;
         movement_volatile_state.led_fade.step = 0;
-        // Capture current color as fade-out target
-        movement_volatile_state.led_fade.target_r = movement_state.settings.bit.led_red_color | movement_state.settings.bit.led_red_color << 4;
-        movement_volatile_state.led_fade.target_g = movement_state.settings.bit.led_green_color | movement_state.settings.bit.led_green_color << 4;
-        movement_volatile_state.led_fade.target_b = movement_state.settings.bit.led_blue_color | movement_state.settings.bit.led_blue_color << 4;
+        // Fallback to settings color only if target was never captured (all zero)
+        if (movement_volatile_state.led_fade.target_r == 0 &&
+            movement_volatile_state.led_fade.target_g == 0 &&
+            movement_volatile_state.led_fade.target_b == 0) {
+            movement_volatile_state.led_fade.target_r = movement_state.settings.bit.led_red_color | (movement_state.settings.bit.led_red_color << 4);
+            movement_volatile_state.led_fade.target_g = movement_state.settings.bit.led_green_color | (movement_state.settings.bit.led_green_color << 4);
+            movement_volatile_state.led_fade.target_b = movement_state.settings.bit.led_blue_color | (movement_state.settings.bit.led_blue_color << 4);
+        }
+        movement_volatile_state.led_fade.mode = 2;  // fade-out (500ms, 32 steps @ 64 Hz)
         // Note: movement_state.light_on will be set to false by cb_led_fade_step when fade completes
     } else {
+        movement_volatile_state.led_fade.mode = 0;
         watch_set_led_off();
     }
 #else
@@ -889,7 +980,7 @@ bool movement_default_loop_handler(movement_event_t event) {
                 movement_state.playlist_mode_active = true;
                 
                 // Jump to zone face for current zone
-                phase_zone_t zone = playlist_get_zone(&movement_state.playlist);
+                phase_zone_t zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
                 uint8_t zone_face_idx = _movement_get_zone_face_index(zone);
                 movement_move_to_face(zone_face_idx);
             }
@@ -897,7 +988,7 @@ bool movement_default_loop_handler(movement_event_t event) {
         case EVENT_ALARM_BUTTON_UP:
             // Phase 4B: If in playlist mode, short-press ALARM cycles through zone metrics
             if (movement_state.playlist_mode_active) {
-                playlist_advance(&movement_state.playlist);
+                playlist_advance((playlist_state_t *)&movement_state.playlist);
                 // Stay on the same zone face, metric changes internally via ALARM button
             }
             break;
@@ -1554,8 +1645,9 @@ void app_init(void) {
     movement_state.signal_volume = MOVEMENT_DEFAULT_SIGNAL_VOLUME;
     movement_state.alarm_volume = MOVEMENT_DEFAULT_ALARM_VOLUME;
     movement_state.light_on = false;
-    // Reserve BKUP[0-3] for movement core (settings, location, active_hours, reserved)
-    movement_state.next_available_backup_register = 4;
+    // Reserve BKUP[0-4]: settings (0), location (1), active_hours (2), reserved/PE (3), smart_alarm (4).
+    // Dynamic allocations (metrics SD/WK) start at BKUP[5..6]; BKUP[7] is TB_BKUP_REG.
+    movement_state.next_available_backup_register = 5;
     _movement_reset_inactivity_countdown();
 
     // set up the 1 minute alarm (for background tasks and low power updates)
@@ -1675,26 +1767,26 @@ void app_setup(void) {
 #endif
 
 #ifdef PHASE_ENGINE_ENABLED
-        // Phase 3: Initialize metrics engine and playlist controller
-        memset(&movement_state.metrics, 0, sizeof(metrics_engine_t));
-        memset(&movement_state.playlist, 0, sizeof(playlist_state_t));
-        metrics_init(&movement_state.metrics);
-        playlist_init(&movement_state.playlist);
-        movement_state.metric_tick_count = 0;
-        movement_state.cumulative_activity = 0;
-        movement_state.playlist_mode_active = false;  // Disabled by default; enable via watch face
-        
-        // Phase 4D: Initialize phase engine (for anomaly detection)
-        memset(&movement_state.phase, 0, sizeof(phase_state_t));
-        phase_engine_init(&movement_state.phase);
-        
-        // Phase 4E: Initialize sleep tracking and telemetry
-        sleep_data_init(&movement_state.sleep_telemetry);
-        
-        // Phase 4A: Initialize sensor state (PR #65 + #66)
-        sensors_init(&movement_state.sensors, movement_state.has_lis2dw);
+        // One-time RAM & BKUP initialization (must NOT reset on subsequent deep-sleep wakes)
+        static bool phase_ram_initialized = false;
+        if (!phase_ram_initialized) {
+            memset((void *)&movement_state.metrics, 0, sizeof(metrics_engine_t));
+            memset((void *)&movement_state.playlist, 0, sizeof(playlist_state_t));
+            metrics_init((metrics_engine_t *)&movement_state.metrics);
+            playlist_init((playlist_state_t *)&movement_state.playlist);
+            movement_state.metric_tick_count = 0;
+            movement_state.cumulative_activity = 0;
+            movement_state.playlist_mode_active = false;
+
+            memset((void *)&movement_state.phase, 0, sizeof(phase_state_t));
+            phase_engine_init((phase_state_t *)&movement_state.phase);
+
+            sleep_data_init((sleep_telemetry_state_t *)&movement_state.sleep_telemetry);
+            sensors_init((struct sensor_state_t *)&movement_state.sensors, movement_state.has_lis2dw);
+            phase_ram_initialized = true;
+        }
         if (movement_state.has_lis2dw) {
-            sensors_configure_accel(&movement_state.sensors);
+            sensors_configure_accel((struct sensor_state_t *)&movement_state.sensors);
         }
 #endif
 
@@ -1708,12 +1800,16 @@ void app_setup(void) {
         watch_faces[movement_state.current_face_idx].activate(watch_face_contexts[movement_state.current_face_idx]);
         movement_volatile_state.pending_events |=  1 << EVENT_ACTIVATE;
         
-        // Initialize sleep tracker with default light modifiers
-        static const int16_t default_light_modifiers[4] = {-200, -50, +100, +400};
-        memcpy(global_sleep_tracker.light_modifiers, default_light_modifiers, sizeof(default_light_modifiers));
-        global_sleep_tracker.tracking_active = false;
-        sleep_minute_counter = 0;
-        last_sleep_tick = 0;
+        // One-time initialization of Cole-Kripke sleep tracker (preserve active sessions across deep sleep)
+        static bool sleep_tracker_initialized = false;
+        if (!sleep_tracker_initialized) {
+            static const int16_t default_light_modifiers[4] = {-200, -50, +100, +400};
+            memcpy(global_sleep_tracker.light_modifiers, default_light_modifiers, sizeof(default_light_modifiers));
+            global_sleep_tracker.tracking_active = false;
+            sleep_minute_counter = 0;
+            last_sleep_tick = 0;
+            sleep_tracker_initialized = true;
+        }
         
         // Initialize circadian data (or load from flash)
         if (!circadian_data_initialized) {
@@ -1731,6 +1827,12 @@ void app_setup(void) {
 }
 
 #ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
+
+static bool _movement_face_allows_sleep = true;
+
+#ifdef PHASE_ENGINE_ENABLED
+static bool _movement_ps_lcd_blanked = false;
+#endif
 
 static void _sleep_mode_app_loop(void) {
     // as long as we are in low energy mode, we wake up here, update the screen, and go right back to sleep.
@@ -1750,10 +1852,45 @@ static void _sleep_mode_app_loop(void) {
             _movement_handle_top_of_minute();
         }
 
+        // If a top-of-minute task requested wake (e.g. alarm or chime), exit sleep immediately
+        if (movement_volatile_state.exit_sleep_mode) {
+            movement_volatile_state.exit_sleep_mode = false;
+            movement_volatile_state.is_sleeping = false;
+
+            return;
+        }
+
+#ifdef PHASE_ENGINE_ENABLED
+        // Casio MR-G PS Power Save: blank LCD while confirmed asleep in the sleep window
+        if (movement_get_reserved().bit.phase_engine_enabled && is_sleep_window() && is_confirmed_asleep()) {
+            if (!_movement_ps_lcd_blanked) {
+                watch_stop_sleep_animation();
+                watch_stop_blink();
+                watch_clear_display();
+                _movement_ps_lcd_blanked = true;
+            }
+        } else {
+            if (_movement_ps_lcd_blanked) {
+                _movement_ps_lcd_blanked = false;
+                // Once-per-morning exit from sleep window: wake cleanly through app_setup()
+                // so peripherals and arbitrary faces restore safely without I2C/tick races in sleep.
+                if (!is_sleep_window()) {
+                    movement_request_wake();
+                } else {
+                    movement_event_t event = { EVENT_LOW_ENERGY_UPDATE, 0 };
+                    watch_faces[movement_state.current_face_idx].loop(event, watch_face_contexts[movement_state.current_face_idx]);
+                }
+            } else {
+                movement_event_t event = { EVENT_LOW_ENERGY_UPDATE, 0 };
+                watch_faces[movement_state.current_face_idx].loop(event, watch_face_contexts[movement_state.current_face_idx]);
+            }
+        }
+#else
         movement_event_t event;
         event.event_type = EVENT_LOW_ENERGY_UPDATE;
         event.subsecond = 0;
         watch_faces[movement_state.current_face_idx].loop(event, watch_face_contexts[movement_state.current_face_idx]);
+#endif
 
         // If any of the previous loops requested to wake up, do it!
         if (movement_volatile_state.exit_sleep_mode) {
@@ -1798,6 +1935,9 @@ static bool _switch_face(void) {
     event.event_type = EVENT_ACTIVATE;
     movement_state.watch_face_changed = false;
     bool can_sleep = wf->loop(event, watch_face_contexts[movement_state.current_face_idx]);
+#ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
+    _movement_face_allows_sleep = can_sleep;
+#endif
 
     // Button events that follow a down event that happened on the previous face should not be forwarded to the new face
     movement_volatile_state.passthrough_events = _movement_button_events_mask;
@@ -1843,21 +1983,18 @@ bool app_loop(void) {
     }
 
 #ifdef PHASE_ENGINE_ENABLED
-    // Phase 4E: Track per-second light exposure and epoch sleep state
-    if (pending_events & (1 << EVENT_TICK)) {
-        // Tick epoch counter for light exposure tracking
-        sensors_tick_epoch(&movement_state.sensors);
-        
-        // Every 30 seconds, record sleep epoch if in sleep window and confirmed asleep
-        movement_state.sensors.epoch_seconds++;
+    // Phase 4E: Track 1 Hz sleep epochs (only on whole-second ticks; sensors_tick_epoch increments epoch_seconds)
+    if ((pending_events & (1 << EVENT_TICK)) && event.subsecond == 0) {
+        sensors_tick_epoch((struct sensor_state_t *)&movement_state.sensors);
+
         if (movement_state.sensors.epoch_seconds >= 30) {
             movement_state.sensors.epoch_seconds = 0;
-            
+
             // Record epoch if we're in sleep window and confirmed asleep
             if (is_sleep_window() && is_confirmed_asleep()) {
-                uint8_t movement_count = sensors_get_epoch_movement_count(&movement_state.sensors);
-                sleep_data_record_epoch(&movement_state.sleep_telemetry, movement_count);
-                
+                uint8_t movement_count = sensors_get_epoch_movement_count((const struct sensor_state_t *)&movement_state.sensors);
+                sleep_data_record_epoch((sleep_telemetry_state_t *)&movement_state.sleep_telemetry, movement_count);
+
                 // Reset epoch counter for next 30-second window
                 movement_state.sensors.epoch_movement_count = 0;
             }
@@ -1901,7 +2038,11 @@ bool app_loop(void) {
     while (pending_events) {
         uint8_t next_event = __builtin_ctz(pending_events);
         event.event_type = event_type + next_event;
-        can_sleep = wf->loop(event, watch_face_contexts[movement_state.current_face_idx]) && can_sleep;
+        bool face_sleep = wf->loop(event, watch_face_contexts[movement_state.current_face_idx]);
+#ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
+        _movement_face_allows_sleep = face_sleep;
+#endif
+        can_sleep = face_sleep && can_sleep;
         pending_events = pending_events >> (next_event + 1);
         event_type = event_type + next_event + 1;
     }
@@ -1916,7 +2057,11 @@ bool app_loop(void) {
     // Now handle the EVENT_TIMEOUT
     if (resign_timeout && movement_state.current_face_idx != 0) {
         event.event_type = EVENT_TIMEOUT;
-        can_sleep = wf->loop(event, watch_face_contexts[movement_state.current_face_idx]) && can_sleep;
+        bool face_sleep = wf->loop(event, watch_face_contexts[movement_state.current_face_idx]);
+#ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
+        _movement_face_allows_sleep = face_sleep;
+#endif
+        can_sleep = face_sleep && can_sleep;
     }
 
     // The watch_face_changed flag might be set again by the face loop, so check it again
@@ -1925,8 +2070,10 @@ bool app_loop(void) {
     }
 
 #ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
-    // if we have timed out of our low energy mode countdown, enter low energy mode.
-    if (movement_volatile_state.enter_sleep_mode && !movement_volatile_state.is_buzzing) {
+    // if we have timed out of our low energy mode countdown, enter low energy mode
+    // (respect both persistent _movement_face_allows_sleep and per-loop can_sleep so
+    // zero-event wakeups like buzzer stop or sleep timeout cannot kill active alarms/transfers).
+    if (_movement_face_allows_sleep && can_sleep && movement_volatile_state.enter_sleep_mode && !movement_volatile_state.is_buzzing) {
         movement_volatile_state.enter_sleep_mode = false;
         movement_volatile_state.is_sleeping = true;
 
@@ -1939,10 +2086,35 @@ bool app_loop(void) {
         // or wake is requested using the movement_request_wake function.
         _sleep_mode_app_loop();
         // as soon as _sleep_mode_app_loop returns, we prepare to reactivate
+        _movement_face_allows_sleep = true;
 
         // // this is a hack tho: waking from sleep mode, app_setup does get called, but it happens before we have reset our ticks.
         // // need to figure out if there's a better heuristic for determining how we woke up.
         app_setup();
+
+#ifdef PHASE_ENGINE_ENABLED
+        // Dark Whisper: if woken manually out of MR-G PS blanked sleep during night hours,
+        // emit a soft night-vision red ember so the display is immediately legible without glare.
+        if (_movement_ps_lcd_blanked) {
+            _movement_ps_lcd_blanked = false;
+            if (is_sleep_window() && !movement_volatile_state.has_pending_sequence &&
+                movement_state.settings.bit.led_duration != 0b111) {
+                movement_illuminate_led();
+                // In instant mode (led_duration == 0), ALARM extwake has no LIGHT_BUTTON_UP;
+                // arm a 1-second LED_TIMEOUT so Dark Whisper never latches on.
+                if (movement_state.settings.bit.led_duration == 0) {
+                    rtc_counter_t counter = watch_rtc_get_counter();
+                    uint32_t freq = watch_rtc_get_frequency();
+                    watch_rtc_register_comp_callback_no_schedule(
+                        cb_led_timeout_interrupt,
+                        counter + freq,
+                        LED_TIMEOUT
+                    );
+                    movement_volatile_state.schedule_next_comp = true;
+                }
+            }
+        }
+#endif
 
         // If we woke up to play a note sequence, actually play the note sequence we were asked to play while in deep sleep.
         if (movement_volatile_state.has_pending_sequence) {
@@ -2259,7 +2431,7 @@ void sleep_tracking_save_to_flash(void) {
 
 // Get which 15-minute bin we're currently in (0-31, or 255 if not in sleep window)
 uint8_t sleep_tracking_get_current_bin(void) {
-    watch_date_time_t now = watch_rtc_get_date_time();
+    watch_date_time_t now = movement_get_local_date_time();
     uint8_t hour = now.unit.hour;
     uint8_t minute = now.unit.minute;
 
@@ -2324,7 +2496,7 @@ static uint16_t encode_date(watch_date_time_t dt) {
 
 // Check if we need to start a new night (date changed or first entry)
 static void check_and_start_new_night(void) {
-    watch_date_time_t now = watch_rtc_get_date_time();
+    watch_date_time_t now = movement_get_local_date_time();
     uint16_t today_code = encode_date(now);
     
     sleep_night_t *current_night = &sleep_data.nights[sleep_data.current_index];
@@ -2436,8 +2608,8 @@ static bool is_sleep_window(void) {
         return false;
     }
     
-    // Convert current time to quarter-hours (15-minute increments)
-    watch_date_time_t now = watch_rtc_get_date_time();
+    // Convert current local time to quarter-hours (15-minute increments)
+    watch_date_time_t now = movement_get_local_date_time();
     uint8_t current_quarter_hours = (now.unit.hour * 4) + (now.unit.minute / 15);
     
     uint8_t start = settings.bit.start_quarter_hours;
@@ -2476,16 +2648,17 @@ static bool is_confirmed_asleep(void) {
         return true;
     }
     
-    // Read accelerometer sleep state from wakeup source register.
-    // INT2 is configured to report sleep state changes.
-    // NOTE: LIS2DW_WAKEUP_SRC_SLEEP_STATE is set BEFORE a wakeup event fires,
-    // so at the time we read this register the bit is already 0 (cleared by
-    // the wake transition).  A value of 0 therefore means the device just woke
-    // from sleep — i.e. the wearer was stationary / asleep.
-    lis2dw_wakeup_source_t wakeup_src = lis2dw_get_wakeup_source();
-    bool is_stationary = (wakeup_src & LIS2DW_WAKEUP_SRC_SLEEP_STATE) == 0;  // inverted: 0 == was sleeping
-
-    return is_stationary;
+    // Read non-destructive LIS2DW STATUS register (0x27) SLEEP_STATE bit (1 = stationary/asleep).
+    // Temporarily enable I2C if invoked inside deep sleep where SDA/SCL pins are disabled.
+#ifdef I2C_SERCOM
+    bool reenable_i2c = movement_volatile_state.is_sleeping;
+    if (reenable_i2c) watch_enable_i2c();
+    uint8_t status = watch_i2c_read8(LIS2DW_ADDRESS, LIS2DW_REG_STATUS);
+    if (reenable_i2c) watch_disable_i2c();
+    return (status & LIS2DW_STATUS_VAL_SLEEP_STATE) != 0;
+#else
+    return true;
+#endif
 }
 
 // Smart Alarm Pre-Wake Detection Support (Stream 3)
@@ -2501,11 +2674,11 @@ static struct {
     bool tracking_active;           // Whether we're actively monitoring for light sleep
 } smart_alarm_tracking = {0, 0, 0, false};
 
-// Get smart alarm configuration from BKUP[3] register
+// Get smart alarm configuration from BKUP[4] register (avoids BKUP[3] Phase Engine toggle)
 // Returns true if smart alarm is enabled, false otherwise
 // Outputs window_start and window_end in 15-minute increments (0-95)
 static bool get_smart_alarm_config(uint8_t *window_start, uint8_t *window_end) {
-    uint32_t config = watch_get_backup_data(3);
+    uint32_t config = watch_get_backup_data(4);
 
     
     *window_start = (config >> 0) & 0x7F;   // Bits 0-6
@@ -2525,8 +2698,8 @@ static bool is_approaching_alarm_window(void) {
         return false;
     }
     
-    // Get current time and convert to 15-minute increment index
-    watch_date_time_t now = watch_rtc_get_date_time();
+    // Get current local time and convert to 15-minute increment index
+    watch_date_time_t now = movement_get_local_date_time();
     uint8_t current_increment = (now.unit.hour * 4) + (now.unit.minute / 15);
     
     // Calculate 15 minutes before window start
@@ -2563,8 +2736,8 @@ static bool is_light_sleep_detected(void) {
     // 1. At least 2 motion events in the last 5 minutes (indicates restlessness)
     // 2. OR at least 1 orientation change (indicates position shift)
     
-    // Get current time as minutes-of-day (0-1439)
-    watch_date_time_t now = watch_rtc_get_date_time();
+    // Get current local time as minutes-of-day (0-1439)
+    watch_date_time_t now = movement_get_local_date_time();
     uint32_t current_minutes = now.unit.hour * 60 + now.unit.minute;
 
     // Check if we have recent motion (within last 5 minutes).
@@ -2605,8 +2778,8 @@ static void update_smart_alarm_tracking(bool is_orientation_change) {
         smart_alarm_tracking.orientation_changes++;
     }
     
-    // Update timestamp as minutes-of-day (matches is_light_sleep_detected rollover math)
-    watch_date_time_t now = watch_rtc_get_date_time();
+    // Update timestamp as local minutes-of-day (matches is_light_sleep_detected rollover math)
+    watch_date_time_t now = movement_get_local_date_time();
     smart_alarm_tracking.last_motion_time = now.unit.hour * 60 + now.unit.minute;
 }
 
