@@ -31,6 +31,7 @@
 
 #include "filesystem.h"
 #include "movement.h"
+#include "movement_defaults.h"
 #include "watch.h"
 #include "delay.h"
 
@@ -38,6 +39,8 @@ static int help_cmd(int argc, char *argv[]);
 static int flash_cmd(int argc, char *argv[]);
 static int stress_cmd(int argc, char *argv[]);
 static int cfg_cmd(int argc, char *argv[]);
+static int info_cmd(int argc, char *argv[]);
+static int symp_cmd(int argc, char *argv[]);
 
 shell_command_t g_shell_commands[] = {
     {
@@ -123,6 +126,20 @@ shell_command_t g_shell_commands[] = {
         .min_args = 0,
         .max_args = 1,
         .cb = cfg_cmd,
+    },
+    {
+        .name = "info",
+        .help = "print watch hardware, capability manifest, and live status",
+        .min_args = 0,
+        .max_args = 0,
+        .cb = info_cmd,
+    },
+    {
+        .name = "symp",
+        .help = "print Breguet Sympathique auto-regulation telemetry and sync history",
+        .min_args = 0,
+        .max_args = 0,
+        .cb = symp_cmd,
     },
 };
 
@@ -234,4 +251,97 @@ static int cfg_cmd(int argc, char *argv[]) {
 
     printf("ERR tlv\r\n");
     return -1;
+}
+
+static int info_cmd(int argc, char *argv[]) {
+    (void) argc;
+    (void) argv;
+    movement_env_config_t cfg;
+    movement_get_env_config(&cfg);
+
+    uint32_t caps = (uint32_t)MOVEMENT_BUILD_CAPS;
+#ifdef HAS_IR_SENSOR
+    caps |= (1UL << 0);   // CAP_OPTICAL_RX
+#endif
+#ifdef PHASE_ENGINE_ENABLED
+    caps |= (1UL << 1);   // CAP_PHASE_ENGINE
+#endif
+#ifdef SMOOTH_LED_FADE
+    caps |= (1UL << 16);  // CAP_SMOOTH_LED
+#endif
+#ifdef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
+    caps |= (1UL << 17);  // CAP_NOSLEEP
+#endif
+    bool custom_lcd = (watch_get_lcd_type() == WATCH_LCD_TYPE_CUSTOM);
+    if (custom_lcd) caps |= (1UL << 18); // CAP_CUSTOM_LCD
+    caps |= (1UL << 5);   // CAP_SYMPATHIQUE
+    caps |= (1UL << 14);  // CAP_CHIME_GATE
+    caps |= (1UL << 15);  // CAP_NO_SWEEP
+
+    movement_symp_state_t symp;
+    movement_get_symp_state(&symp);
+    int32_t base_cppm = movement_symp_q8_to_cppm(symp.base_q8);
+    int16_t hw_fc = movement_symp_get_hw_corr();
+
+    printf("v=1 preset=%s board=%s lcd=%s caps=%08lx faces=%u vcc=%u fc=%d base=%ld scnt=%u "
+           "utc=%lu utz=%u lat=%d lon=%d decl=%d lti=%u rng=%u stn=%s ah=%u-%u flags=0x%02x chime=%u\r\n",
+           MOVEMENT_BUILD_PRESET,
+           MOVEMENT_BUILD_BOARD,
+           custom_lcd ? "custom" : "classic",
+           (unsigned long)caps,
+           (unsigned)movement_get_num_faces(),
+           (unsigned)watch_get_vcc_voltage(),
+           (int)hw_fc,
+           (long)base_cppm,
+           (unsigned)symp.sync_count,
+           (unsigned long)movement_get_utc_timestamp(),
+           (unsigned)cfg.timezone_index,
+           (int)cfg.latitude,
+           (int)cfg.longitude,
+           (int)cfg.mag_declination_deg10,
+           (unsigned)cfg.lunitidal_min,
+           (unsigned)cfg.tide_range_dm,
+           cfg.tide_station,
+           (unsigned)cfg.active_start_qh,
+           (unsigned)cfg.active_end_qh,
+           (unsigned)cfg.flags,
+           movement_is_chime_enabled() ? 1u : 0u);
+    return 0;
+}
+
+static int symp_cmd(int argc, char *argv[]) {
+    (void) argc;
+    (void) argv;
+    movement_symp_state_t symp;
+    movement_get_symp_state(&symp);
+    int32_t base_cppm = movement_symp_q8_to_cppm(symp.base_q8);
+    int32_t thm_cppm = movement_symp_q8_to_cppm(movement_symp_get_thermal_q8());
+    int16_t hw_fc = movement_symp_get_hw_corr();
+    uint8_t dirty = movement_get_reserved().bit.symp_manual_dirty ? 1u : 0u;
+
+    printf("symp mode=%u base=%ld thm=%ld hw=%d cnt=%u dirty=%u anc=%lu hist=",
+           (unsigned)symp.mode,
+           (long)base_cppm,
+           (long)thm_cppm,
+           (int)hw_fc,
+           (unsigned)symp.sync_count,
+           (unsigned)dirty,
+           (unsigned long)symp.anchor_utc);
+
+    if (symp.hist_count == 0) {
+        printf("none");
+    } else {
+        uint8_t start = (symp.hist_count < MOVEMENT_SYMP_HIST_MAX)
+            ? 0u
+            : symp.hist_head;
+        for (uint8_t i = 0; i < symp.hist_count && i < MOVEMENT_SYMP_HIST_MAX; i++) {
+            uint8_t idx = (uint8_t)((start + i) % MOVEMENT_SYMP_HIST_MAX);
+            const uint8_t *p = (const uint8_t *)&symp.hist[idx];
+            for (size_t b = 0; b < sizeof(movement_symp_hist_entry_t); b++) {
+                printf("%02x", (unsigned)p[b]);
+            }
+        }
+    }
+    printf("\r\n");
+    return 0;
 }

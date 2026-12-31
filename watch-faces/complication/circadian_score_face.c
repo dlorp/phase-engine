@@ -15,8 +15,6 @@
 extern volatile movement_state_t movement_state;
 #endif
 
-static circadian_data_t global_circadian_data = {0};
-
 static const char *_csface_top_left(uint8_t mode) {
     switch (mode) {
         case CSFACE_MODE_CS: return "Cr";
@@ -36,6 +34,7 @@ static void _circadian_score_face_update_display(circadian_score_face_state_t *s
     char top_r[4];
     char bot[8];
 
+    const circadian_data_t *circ = movement_get_circadian_data();
     watch_clear_colon();
     watch_display_text(WATCH_POSITION_TOP_LEFT, _csface_top_left(state->mode));
 
@@ -45,7 +44,7 @@ static void _circadian_score_face_update_display(circadian_score_face_state_t *s
         watch_display_text(WATCH_POSITION_TOP_RIGHT, " 7");
 
         circadian_score_components_t components;
-        circadian_score_calculate_components(&global_circadian_data, &components);
+        circadian_score_calculate_components(circ, &components);
 
         uint8_t val = 0;
         switch (state->mode) {
@@ -67,8 +66,8 @@ static void _circadian_score_face_update_display(circadian_score_face_state_t *s
         snprintf(top_r, sizeof(top_r), " %u", (unsigned)(state->historical_night & 0x07));
         watch_display_text(WATCH_POSITION_TOP_RIGHT, top_r);
 
-        uint8_t night_idx = (global_circadian_data.write_index + 7 - state->historical_night) % 7;
-        const circadian_sleep_night_t *night = &global_circadian_data.nights[night_idx];
+        uint8_t night_idx = (circ->write_index + 7 - state->historical_night) % 7;
+        const circadian_sleep_night_t *night = &circ->nights[night_idx];
 
         if (!night->valid) {
             snprintf(bot, sizeof(bot), "  --  ");
@@ -130,8 +129,6 @@ void circadian_score_face_activate(void *context) {
     circadian_score_face_state_t *state = (circadian_score_face_state_t *)context;
     state->mode = CSFACE_MODE_CS;
     state->historical_night = 0;
-    // Always reload latest saved nights from flash on face entry
-    circadian_data_load_from_flash(&global_circadian_data);
 }
 
 bool circadian_score_face_loop(movement_event_t event, void *context) {

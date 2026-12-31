@@ -102,6 +102,30 @@ void watch_rtc_set_unix_time(unix_timestamp_t unix_time) {
     reference_timestamp = unix_time - (counter >> RTC_CNT_DIV) - ((counter & RTC_CNT_SUBSECOND_MASK) >> (RTC_CNT_DIV - 1)) + 1;
 }
 
+void watch_rtc_set_unix_time_subsec(unix_timestamp_t unix_time, uint8_t subsec_128) {
+    if (subsec_128 >= 128) {
+        watch_rtc_set_unix_time(unix_time);
+        return;
+    }
+    uint32_t target_mod = ((uint32_t)subsec_128 + 64u) & RTC_CNT_SUBSECOND_MASK;
+    int16_t shift = (int16_t)(((target_mod - (counter & RTC_CNT_SUBSECOND_MASK) + 64u) & RTC_CNT_SUBSECOND_MASK) - 64u);
+    if (shift < 0 && counter < (uint32_t)(-shift)) {
+        shift += 128;
+    }
+    counter += (int32_t)shift;
+    for (uint8_t i = 0; i < WATCH_RTC_N_COMP_CB; ++i) {
+        if (comp_callbacks[i].enabled) {
+            comp_callbacks[i].counter += (int32_t)shift;
+        }
+    }
+    scheduled_comp_counter += (int32_t)shift;
+    reference_timestamp = unix_time - (counter >> RTC_CNT_DIV) - ((counter & RTC_CNT_SUBSECOND_MASK) >> (RTC_CNT_DIV - 1)) + 1;
+}
+
+int64_t watch_rtc_get_ticks128(void) {
+    return (((int64_t)reference_timestamp) << RTC_CNT_DIV) + (int64_t)counter - 64;
+}
+
 unix_timestamp_t watch_rtc_get_unix_time(void) {
     // unix_time = time_backup + counter / RTC_CNT_HZ - 0.5
     rtc_counter_t counter = watch_rtc_get_counter();

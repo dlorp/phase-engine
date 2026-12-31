@@ -42,22 +42,22 @@ int lfs_storage_sync(const struct lfs_config *cfg);
 
 int lfs_storage_read(const struct lfs_config *cfg, lfs_block_t block, lfs_off_t off, void *buffer, lfs_size_t size) {
     (void) cfg;
-    return !watch_storage_read(block, off, (void *)buffer, size);
+    return watch_storage_read(block, off, (void *)buffer, size) ? LFS_ERR_OK : LFS_ERR_IO;
 }
 
 int lfs_storage_prog(const struct lfs_config *cfg, lfs_block_t block, lfs_off_t off, const void *buffer, lfs_size_t size) {
     (void) cfg;
-    return !watch_storage_write(block, off, (void *)buffer, size);
+    return watch_storage_write(block, off, (void *)buffer, size) ? LFS_ERR_OK : LFS_ERR_IO;
 }
 
 int lfs_storage_erase(const struct lfs_config *cfg, lfs_block_t block) {
     (void) cfg;
-    return !watch_storage_erase(block);
+    return watch_storage_erase(block) ? LFS_ERR_OK : LFS_ERR_IO;
 }
 
 int lfs_storage_sync(const struct lfs_config *cfg) {
     (void) cfg;
-    return !watch_storage_sync();
+    return watch_storage_sync() ? LFS_ERR_OK : LFS_ERR_IO;
 }
 
 const struct lfs_config watch_lfs_cfg = {
@@ -148,7 +148,7 @@ bool filesystem_init(void) {
         printf("Ignore that error! Formatting filesystem...\r\n");
         err = lfs_format(&eeprom_filesystem, &watch_lfs_cfg);
         if (err < 0) return false;
-        err = lfs_mount(&eeprom_filesystem, &watch_lfs_cfg) == LFS_ERR_OK;
+        err = lfs_mount(&eeprom_filesystem, &watch_lfs_cfg);
         printf("Filesystem mounted with %ld bytes free.\r\n", filesystem_get_free_space());
     }
 
@@ -260,7 +260,10 @@ bool filesystem_write_file(char *filename, char *text, int32_t length) {
     int err = lfs_file_open(&eeprom_filesystem, &file, filename, LFS_O_RDWR | LFS_O_CREAT | LFS_O_TRUNC);
     if (err < 0) return false;
     err = lfs_file_write(&eeprom_filesystem, &file, text, length);
-    if (err < 0) return false;
+    if (err < 0) {
+        lfs_file_close(&eeprom_filesystem, &file);
+        return false;
+    }
     return lfs_file_close(&eeprom_filesystem, &file) == LFS_ERR_OK;
 }
 
@@ -273,7 +276,10 @@ bool filesystem_append_file(char *filename, char *text, int32_t length) {
     int err = lfs_file_open(&eeprom_filesystem, &file, filename, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_APPEND);
     if (err < 0) return false;
     err = lfs_file_write(&eeprom_filesystem, &file, text, length);
-    if (err < 0) return false;
+    if (err < 0) {
+        lfs_file_close(&eeprom_filesystem, &file);
+        return false;
+    }
     return lfs_file_close(&eeprom_filesystem, &file) == LFS_ERR_OK;
 }
 

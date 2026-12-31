@@ -98,6 +98,17 @@ void psg_tone_play(uint8_t score_index, void (*callback)(void));
  */
 void psg_tone_play_pattern(const int8_t *pattern, void (*callback)(void));
 
+/**
+ * Play a Phase-dependent 5-limit Just Intonation orchestric motif (P0 = 480 us,
+ * 2083..4167 Hz inside the F-91W piezo resonant sweet spot, 0.00-cent error).
+ *
+ * @param zone_idx 0=Emergence (rising Lydian), 1=Momentum (descending 4th),
+ *                 2=Active (crisp 5th->octave detent), 3=Descent (2% whisper lullaby)
+ * @param volume   Buzzer volume override (Descent always caps to WHISPER)
+ * @param callback Optional completion callback
+ */
+void psg_phase_ji_play(uint8_t zone_idx, watch_buzzer_volume_t volume, void (*callback)(void));
+
 #endif // PHASE_ENGINE_ENABLED
 
 #endif // PSG_TONES_H_

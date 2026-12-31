@@ -456,8 +456,12 @@ void phase_detect_anomalies(phase_state_t *state,
     uint8_t newly_detected = new_flags & ~prev_flags;
     
     if (in_active_hours && newly_detected != ANOMALY_NONE) {
-        // Soft chime: C7 @ 80ms
-        watch_buzzer_play_note(BUZZER_NOTE_C7, 80);
+        // Respect unified global chime gate & quiet_mute (never emit ungated loud beeps)
+        extern bool movement_chime_should_sound(void);
+        extern void movement_play_phase_tone(uint8_t zone_idx);
+        if (movement_chime_should_sound()) {
+            movement_play_phase_tone(2); // crisp Active detent
+        }
     }
 }
 

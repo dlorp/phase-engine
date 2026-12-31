@@ -485,6 +485,10 @@ static bool _monitor_loop(movement_event_t event, void *context)
             _switch_to_settings(state);
             _beep();
             break;
+        case EVENT_TIMEOUT:
+        case EVENT_LOW_ENERGY_UPDATE:
+            movement_move_to_face(0);
+            break;
         default:
             movement_default_loop_handler(event);
             break;
@@ -520,6 +524,10 @@ static bool _settings_loop(movement_event_t event, void *context)
             /* Advance current settings */
             state->settings[state->settings_page].advance(context);
             state->settings[state->settings_page].display(context, event.subsecond);
+            break;
+        case EVENT_TIMEOUT:
+        case EVENT_LOW_ENERGY_UPDATE:
+            movement_move_to_face(0);
             break;
         default:
             _lis2dw_set_state(&state->ds);

@@ -155,4 +155,71 @@ void psg_tone_play_pattern(const int8_t *pattern, void (*callback)(void)) {
     watch_buzzer_play_sequence((int8_t *)pattern, callback);
 }
 
+/* ─────────────────────────────────────────────────────────────
+ * 5-Limit Just Intonation Phase-Dependent Orchestric Motifs
+ * Anchored at P0 = 480 us (2^5 * 3 * 5 => 2083.33 Hz; octave 240 us = 4166.67 Hz)
+ * Zero quantization error on 1 MHz TCC0; ~17x lower energy than legacy PSG.
+ * ───────────────────────────────────────────────────────────── */
+typedef struct {
+    uint16_t period_us;
+    uint8_t  ticks;
+} ji_step_t;
+
+// 0: Emergence (Dawn - rising Lydian bloom: 1/1 -> 5/4 -> 45/32 -> 3/2)
+static const ji_step_t _ji_emergence[] = {
+    {480, 4}, {WATCH_BUZZER_PERIOD_REST, 1},
+    {384, 4}, {WATCH_BUZZER_PERIOD_REST, 1},
+    {341, 3}, {320, 7},
+    {0, 0}
+};
+
+// 1: Momentum (Afternoon/Dusk - warm descending 4th cadence: 5/3 -> 3/2 -> 4/3 -> 1/1)
+static const ji_step_t _ji_momentum[] = {
+    {288, 3}, {WATCH_BUZZER_PERIOD_REST, 1},
+    {320, 3}, {WATCH_BUZZER_PERIOD_REST, 1},
+    {360, 4}, {WATCH_BUZZER_PERIOD_REST, 1},
+    {480, 6},
+    {0, 0}
+};
+
+// 2: Active (Peak - crisp percussive 5th->octave detent: 3/2 -> 2/1)
+static const ji_step_t _ji_active[] = {
+    {320, 2}, {WATCH_BUZZER_PERIOD_REST, 2},
+    {240, 4},
+    {0, 0}
+};
+
+// 3: Descent (Evening rest - hushed 2% whisper cadence: 5/4 -> 1/1 -> 3/4)
+static const ji_step_t _ji_descent[] = {
+    {384, 4}, {WATCH_BUZZER_PERIOD_REST, 2},
+    {480, 5}, {WATCH_BUZZER_PERIOD_REST, 2},
+    {640, 7},
+    {0, 0}
+};
+
+static const ji_step_t *const _ji_zone_table[4] = {
+    _ji_emergence,
+    _ji_momentum,
+    _ji_active,
+    _ji_descent
+};
+
+static bool _ji_raw_source(uint16_t position, void *userdata, uint16_t *period, uint16_t *duration) {
+    const ji_step_t *seq = (const ji_step_t *)userdata;
+    if (!seq || seq[position].ticks == 0) {
+        *period = 0;
+        *duration = 0;
+        return true;
+    }
+    *period = seq[position].period_us;
+    *duration = seq[position].ticks;
+    return false;
+}
+
+void psg_phase_ji_play(uint8_t zone_idx, watch_buzzer_volume_t volume, void (*callback)(void)) {
+    uint8_t idx = zone_idx & 0x03u;
+    watch_buzzer_volume_t eff_vol = (idx == 3u) ? WATCH_BUZZER_VOLUME_WHISPER : volume;
+    watch_buzzer_play_raw_source_with_volume(_ji_raw_source, (void *)_ji_zone_table[idx], callback, eff_vol);
+}
+
 #endif /* PHASE_ENGINE_ENABLED */

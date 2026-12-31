@@ -20,8 +20,11 @@ TINYUSB_CDC=1
 # Now we're all set to include gossamer's make rules.
 include $(GOSSAMER_PATH)/make.mk
 
-# Don't add gossamer's rtc.c since we are using our own rtc32.c
-SRCS := $(filter-out $(GOSSAMER_PATH)/peripherals/rtc.c,$(SRCS))
+# Don't add gossamer's rtc.c or unbounded i2c.c since we provide repo-local versions
+SRCS := $(filter-out $(GOSSAMER_PATH)/peripherals/rtc.c $(GOSSAMER_PATH)/peripherals/i2c.c,$(SRCS))
+ifndef EMSCRIPTEN
+SRCS += ./watch-library/hardware/watch/i2c_bounded.c
+endif
 
 CFLAGS+=-D_POSIX_C_SOURCE=200112L
 

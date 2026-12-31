@@ -56,21 +56,16 @@
 typedef struct {
     uint32_t previous_date_time;
     uint8_t last_battery_check;
-    uint8_t watch_face_index;
-    bool signal_enabled;
     bool battery_low;
-    bool alarm_enabled;
-    uint8_t animation;
-    bool animate;
-    uint32_t start;
-    uint32_t end;
-    uint32_t total_frames;
+    bool show_phase_header;        // false = Weekday+Day, true = Phase Zone+Score
+    bool continuous_art_mode;      // opt-in continuous scan (auto-reverts in LE)
+    bool burst_active;             // true while running brief 16 Hz reveal sweep
+    uint8_t frame;                 // current animation frame
+    uint8_t start;                 // ring buffer head for continuous mode
+    uint8_t end;                   // ring buffer tail for continuous mode
     bool colon;
-    uint8_t position, segment;
-    char *segments;
-    uint8_t x, y;
-    uint32_t time_digits[6];
-    uint32_t illuminated_segments[MAX_ILLUMINATED_SEGMENTS][2]; 
+    uint8_t time_digits[6];
+    uint8_t illuminated_segments[MAX_ILLUMINATED_SEGMENTS][2];
 } wyoscan_state_t;
 
 void wyoscan_face_setup(uint8_t watch_face_index, void ** context_ptr);

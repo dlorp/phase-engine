@@ -385,6 +385,45 @@ static void phase_engine_setting_advance(void) {
     movement_set_reserved(reserved);
     #endif
 }
+
+static void no_sweep_setting_display(uint8_t subsecond) {
+    watch_display_text_with_fallback(WATCH_POSITION_TOP, "SwEEP", "Su");
+    bool snap = movement_is_no_sweep_enabled();
+    watch_display_text(WATCH_POSITION_BOTTOM, snap ? "SnAP  " : "Anim  ");
+    if (subsecond % 2) {
+        watch_display_text(WATCH_POSITION_TOP_RIGHT, snap ? " N" : " Y");
+    }
+}
+
+static void no_sweep_setting_advance(void) {
+    movement_set_no_sweep_enabled(!movement_is_no_sweep_enabled());
+}
+
+static void quiet_mute_setting_display(uint8_t subsecond) {
+    watch_display_text_with_fallback(WATCH_POSITION_TOP, "Quiet", "Qt");
+    bool muted = movement_is_quiet_muted();
+    watch_display_text(WATCH_POSITION_BOTTOM, muted ? "nUtE  " : "Snd   ");
+    if (subsecond % 2) {
+        watch_display_text(WATCH_POSITION_TOP_RIGHT, muted ? " Y" : " N");
+    }
+}
+
+static void quiet_mute_setting_advance(void) {
+    movement_set_quiet_muted(!movement_is_quiet_muted());
+}
+
+static void chime_setting_display(uint8_t subsecond) {
+    watch_display_text_with_fallback(WATCH_POSITION_TOP, "Chime", "Ch");
+    bool en = movement_is_chime_enabled();
+    watch_display_text(WATCH_POSITION_BOTTOM, en ? "On    " : "OFF   ");
+    if (subsecond % 2) {
+        watch_display_text(WATCH_POSITION_TOP_RIGHT, en ? " Y" : " N");
+    }
+}
+
+static void chime_setting_advance(void) {
+    movement_set_chime_enabled(!movement_is_chime_enabled());
+}
 static void  git_hash_setting_display(uint8_t subsecond) {
     (void) subsecond;
     char buf[8];
@@ -408,7 +447,7 @@ void settings_face_setup(uint8_t watch_face_index, void ** context_ptr) {
         settings_state_t *state = (settings_state_t *)*context_ptr;
         int8_t current_setting = 0;
 
-        state->num_settings = 10; // baseline: 6 original + 3 active hours + 1 phase engine
+        state->num_settings = 13; // baseline: 6 original + 3 active hours + PE + sweep + quiet + chime
 #ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
         state->num_settings++;
 #endif
@@ -487,6 +526,15 @@ void settings_face_setup(uint8_t watch_face_index, void ** context_ptr) {
         state->settings_screens[current_setting].display = phase_engine_setting_display;
         state->settings_screens[current_setting].advance = phase_engine_setting_advance;
         current_setting++;
+        state->settings_screens[current_setting].display = no_sweep_setting_display;
+        state->settings_screens[current_setting].advance = no_sweep_setting_advance;
+        current_setting++;
+        state->settings_screens[current_setting].display = quiet_mute_setting_display;
+        state->settings_screens[current_setting].advance = quiet_mute_setting_advance;
+        current_setting++;
+        state->settings_screens[current_setting].display = chime_setting_display;
+        state->settings_screens[current_setting].advance = chime_setting_advance;
+        current_setting++;
 #ifdef BUILD_GIT_HASH
         state->settings_screens[current_setting].display = git_hash_setting_display;
         state->settings_screens[current_setting].advance = git_hash_setting_advance;
@@ -537,19 +585,26 @@ bool settings_face_loop(movement_event_t event, void *context) {
         movement_force_led_on(color.red | color.red << 4,
                               color.green | color.green << 4,
                               color.blue | color.blue << 4);
+        state->led_preview_active = true;
         return true;
     } else {
-        movement_force_led_off();
+        if (state->led_preview_active) {
+            movement_force_led_off();
+            state->led_preview_active = false;
+        }
         return true;
     }
 }
 
 void settings_face_resign(void *context) {
-    (void) context;
+    settings_state_t *state = (settings_state_t *)context;
     // Flush any pending active-hours write before leaving the face.
     _flush_active_hours();
     // Invalidate the local cache so it is reloaded fresh next time.
     s_active_hours_valid = false;
-    movement_force_led_off();
+    if (state && state->led_preview_active) {
+        movement_force_led_off();
+        state->led_preview_active = false;
+    }
     movement_store_settings();
 }

@@ -214,14 +214,14 @@ void sleep_tracker_update_metrics(sleep_tracker_state_t *state, bool is_asleep) 
     // Set current epoch in log
     sleep_tracker_set_sleep_bit(state, state->current_epoch, is_asleep);
     
-    // Track sleep onset (first sleep epoch)
+    // Track sleep onset (first sleep epoch, Unix UTC seconds)
     if (is_asleep && state->sleep_onset_time == 0) {
-        state->sleep_onset_time = watch_rtc_get_counter();
+        state->sleep_onset_time = movement_get_utc_timestamp();
     }
     
-    // Track sleep offset (last sleep epoch)
+    // Track sleep offset (last sleep epoch, Unix UTC seconds)
     if (is_asleep) {
-        state->sleep_offset_time = watch_rtc_get_counter();
+        state->sleep_offset_time = movement_get_utc_timestamp();
     }
     
     // Count sleep/wake minutes
