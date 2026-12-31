@@ -653,16 +653,24 @@
                 </div>
 
                 <div class="clock-readout" id="liveCalClock">--:--:--.- LOCAL</div>
-                <div class="clock-sub" id="liveCalMeta">TIME.IS OFFSET: +0 MS | SUBSEC128: -- | MODE: OS CLOCK</div>
+                <div class="clock-sub" id="liveCalMeta">TIME.IS OFFSET: +0 MS | SUBSEC128: -- | OS CLOCK</div>
+                <div class="clock-sub" id="liveSolarMeta" style="color:var(--color-amber-bright);">SUNRISE --:-- | SUNSET --:-- | DAYLIGHT --H --M</div>
 
-                <div class="cfg-row" style="margin-bottom:8px;">
+                <div class="cfg-row-3" style="margin-bottom:8px;">
                     <div class="cfg-field">
-                        <label for="timeIsOffsetMs">TIME.IS OFFSET (MS)</label>
-                        <input id="timeIsOffsetMs" type="number" min="-5000" max="5000" step="10" value="0" oninput="onTimeIsOffsetInput()">
+                        <label for="timeIsDir">TIME.IS SAYS CLOCK IS</label>
+                        <select id="timeIsDir" onchange="onTimeIsInputsChanged()">
+                            <option value="behind" selected>BEHIND (+)</option>
+                            <option value="ahead">AHEAD (-)</option>
+                        </select>
                     </div>
                     <div class="cfg-field">
-                        <label>BEAT TAP CALIBRATION</label>
-                        <button type="button" id="beatSyncBtn" class="btn-primary" style="width:100%;min-height:32px;font-size:10px;" onclick="tapTimeIsBeat()">[TAP ON 0.000s BEAT]</button>
+                        <label for="timeIsSec">BY SECONDS (E.G. 0.2)</label>
+                        <input id="timeIsSec" type="number" min="0" max="5" step="0.05" value="0" oninput="onTimeIsInputsChanged()">
+                    </div>
+                    <div class="cfg-field">
+                        <label>OR TAP ON BEAT</label>
+                        <button type="button" id="beatSyncBtn" class="btn-primary" style="width:100%;min-height:32px;font-size:9px;" onclick="tapTimeIsBeat()">[TAP 0.000s]</button>
                     </div>
                 </div>
 
@@ -693,9 +701,12 @@
                             <input id="cfgLon" type="number" step="0.01" min="-180" max="180" value="-149.90" oninput="onLocationChanged()">
                         </div>
                         <div class="cfg-field">
-                            <label for="cfgDecl">DECL DEG</label>
+                            <label for="cfgDecl">COMPASS DECL (DEG)</label>
                             <input id="cfgDecl" type="number" step="0.1" min="-180" max="180" value="14.5" oninput="updateCfgPreview()">
                         </div>
+                    </div>
+                    <div style="font-size:9px;color:var(--color-amber-dim);margin-top:4px;">
+                        Compass declination = True North vs Magnetic North (+E / -W). Leave 0 if not using compass faces.
                     </div>
                 </div>
             </div>
@@ -729,20 +740,35 @@
                 <!-- 3.2 PHASE 7-DAY SEASONAL FORECAST (0x06) -->
                 <div id="modForecast" style="padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--color-amber-trace);">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <label class="cfg-check"><input type="checkbox" id="cfgIncForecast" onchange="updateCfgPreview()"> 0x06 PHASE 7-DAY FORECAST (35B)</label>
-                        <button type="button" class="btn-sm" onclick="recomputeSolarForecast()">[AUTO SOLAR]</button>
+                        <label class="cfg-check"><input type="checkbox" id="cfgIncForecast" onchange="updateCfgPreview()"> 0x06 7-DAY SEASONAL BASELINE (35B)</label>
+                        <button type="button" class="btn-sm" onclick="recomputeSolarForecast(false)">[RECALC]</button>
                     </div>
-                    <table class="forecast-table" aria-label="7-day phase forecast">
-                        <thead><tr><th>DAY</th><th>DAYLIGHT MIN</th><th>AVG C</th><th>BASE</th></tr></thead>
-                        <tbody id="forecastTableBody"></tbody>
-                    </table>
+                    <div style="font-size:9px;color:var(--color-amber-dim);margin-top:4px;line-height:1.35;">
+                        Feeds Phase Engine your upcoming 7 days of daylight length and expected seasonal temperature (auto-computed offline from Lat/Lon and date).
+                    </div>
+                    <div id="forecastSummaryBox" style="margin-top:6px;padding:6px;background:var(--color-bg-recessed);border:1px solid var(--color-amber-trace);font-size:10px;color:var(--color-amber-hot);">
+                        TODAY: --H --M DAYLIGHT | EST TEMP -- | ENERGY BASE --/100
+                    </div>
+                    <details style="margin-top:6px;">
+                        <summary style="cursor:pointer;font-size:9px;color:var(--color-amber-bright);letter-spacing:0.08em;user-select:none;">[ EDIT 7-DAY FORECAST VALUES ]</summary>
+                        <table class="forecast-table" aria-label="7-day phase forecast">
+                            <thead><tr><th>DATE</th><th>DAYLIGHT</th><th id="fcTempColHdr">AVG TEMP (C)</th><th>ENERGY BASE</th></tr></thead>
+                            <tbody id="forecastTableBody"></tbody>
+                        </table>
+                    </details>
                 </div>
 
                 <!-- 3.3 COASTAL TIDE PORT (0x04) -->
                 <div id="modTide" style="padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--color-amber-trace);">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                         <label class="cfg-check"><input type="checkbox" id="cfgIncTide" onchange="updateCfgPreview()"> 0x04 TIDE PORT (7B)</label>
-                        <span id="deltaTideBadge" class="badge badge-match">READY</span>
+                        <div style="display:flex;gap:4px;align-items:center;">
+                            <span id="deltaTideBadge" class="badge badge-match">READY</span>
+                            <button type="button" class="btn-sm" onclick="autoSelectNearestTidePort()">[NEAREST]</button>
+                        </div>
+                    </div>
+                    <div style="font-size:9px;color:var(--color-amber-dim);margin-top:4px;">
+                        Auto-matches nearest coastal port offline from Lat/Lon (or pick below). No internet needed.
                     </div>
                     <div class="cfg-field" style="margin-top:6px;">
                         <label for="cfgTidePreset">COASTAL PRESET</label>
@@ -773,31 +799,37 @@
                     </div>
                 </div>
 
-                <!-- 3.4 BREGUET PENDULE SYMPATHIQUE CONFIG (0x07) -->
+                <!-- 3.4 AUTO-ACCURACY (BREGUET SYMPATHIQUE, 0x07) -->
                 <div id="modSympathique">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <label class="cfg-check"><input type="checkbox" id="cfgIncSymp" onchange="updateCfgPreview()"> 0x07 SYMPATHIQUE &amp; H4 THERMAL (4B)</label>
+                        <label class="cfg-check"><input type="checkbox" id="cfgIncSymp" onchange="updateCfgPreview()"> 0x07 AUTO-ACCURACY / SYMPATHIQUE (4B)</label>
                         <span id="deltaSympBadge" class="badge badge-match">READY</span>
                     </div>
-                    <div class="cfg-row-3">
-                        <div class="cfg-field">
-                            <label for="cfgSympMode">REGULATION</label>
-                            <select id="cfgSympMode" onchange="updateCfgPreview()">
-                                <option value="2" selected>AUTO + H4</option>
-                                <option value="1">AUTO ONLY</option>
-                                <option value="0">OFF</option>
-                            </select>
-                        </div>
-                        <div class="cfg-field">
-                            <label for="cfgSympT0">T0 OFF (0.1C)</label>
-                            <input id="cfgSympT0" type="number" min="-128" max="127" value="0" oninput="updateCfgPreview()">
-                        </div>
-                        <div class="cfg-field">
-                            <label for="cfgSympBeta">BETA (DEF 94)</label>
-                            <input id="cfgSympBeta" type="number" min="0" max="200" value="94" oninput="updateCfgPreview()">
-                        </div>
+                    <div style="font-size:9px;color:var(--color-amber-dim);margin-top:4px;line-height:1.35;">
+                        Learns your quartz crystal drift every time you sync (&gt;=24h apart) and auto-tunes frequency + temperature curve (~1s/mo).
                     </div>
-                    <label class="cfg-check" style="margin-top:6px;"><input type="checkbox" id="cfgSympReset" onchange="updateCfgPreview()"> RESET LEARNED BASE RATE ON SYNC</label>
+                    <div class="cfg-field" style="margin-top:6px;">
+                        <label for="cfgSympMode">ACCURACY MODE</label>
+                        <select id="cfgSympMode" onchange="updateCfgPreview()">
+                            <option value="2" selected>AUTO-TUNE + TEMP CURVE (RECOMMENDED)</option>
+                            <option value="1">AUTO-TUNE ONLY (STATIC)</option>
+                            <option value="0">OFF (MANUAL FINE-TUNE)</option>
+                        </select>
+                    </div>
+                    <label class="cfg-check" style="margin-top:6px;"><input type="checkbox" id="cfgSympReset" onchange="updateCfgPreview()"> RESET LEARNED DRIFT RATE ON SYNC</label>
+                    <details style="margin-top:6px;">
+                        <summary style="cursor:pointer;font-size:9px;color:var(--color-amber-dim);letter-spacing:0.06em;user-select:none;">[ ADVANCED CRYSTAL CURVE ]</summary>
+                        <div class="cfg-row">
+                            <div class="cfg-field">
+                                <label for="cfgSympT0">TURNOVER OFFSET (0.1C)</label>
+                                <input id="cfgSympT0" type="number" min="-128" max="127" value="0" oninput="updateCfgPreview()">
+                            </div>
+                            <div class="cfg-field">
+                                <label for="cfgSympBeta">THERMAL COEFF (DEF 94)</label>
+                                <input id="cfgSympBeta" type="number" min="0" max="200" value="94" oninput="updateCfgPreview()">
+                            </div>
+                        </div>
+                    </details>
                 </div>
             </div>
 
@@ -810,7 +842,7 @@
                 <label class="cfg-check"><input type="checkbox" id="cfgIncPrefs" checked onchange="updateCfgPreview()"> 0x05 CRAFT, CHIME &amp; DISPLAY PREFS (4B)</label>
                 <div class="cfg-checks-grid">
                     <label class="cfg-check"><input type="checkbox" id="cfg24h" onchange="updateCfgPreview()"> 24H CLOCK</label>
-                    <label class="cfg-check"><input type="checkbox" id="cfgImperial" onchange="updateCfgPreview()"> IMPERIAL</label>
+                    <label class="cfg-check"><input type="checkbox" id="cfgImperial" onchange="renderForecastTable();updateCfgPreview()"> IMPERIAL (F / FT)</label>
                     <label class="cfg-check"><input type="checkbox" id="cfgSpectral" checked onchange="updateCfgPreview()"> SPECTRAL LED</label>
                     <label class="cfg-check"><input type="checkbox" id="cfgPeEn" checked onchange="updateCfgPreview()"> PHASE ENGINE</label>
                     <label class="cfg-check"><input type="checkbox" id="cfgQuietMute" onchange="updateCfgPreview()"> QUIET MUTE</label>
@@ -1119,30 +1151,108 @@ function detectBestUtzIndex() {
     return { idx: bestIdx, iana: iana || 'OFFSET' };
 }
 
-/* SOLAR DAYLIGHT MODEL FOR 7-DAY PHASE FORECAST (TLV 0x06) */
-function computeSolarDaylightMin(latDeg, doy) {
+/* OFFLINE NOAA SOLAR MODEL (INCLUDES -0.833 DEG REFRACTION -> MATCHES TIME.IS TO THE MINUTE) */
+const OFFLINE_TIDE_PORTS = [
+    ['ANC', 'ANCHORAGE, AK', 61.22, -149.90, 318, 88],
+    ['JNU', 'JUNEAU, AK', 58.30, -134.42, 46, 49],
+    ['SEA', 'SEATTLE, WA', 47.60, -122.34, 276, 34],
+    ['YVR', 'VANCOUVER, BC', 49.29, -123.11, 300, 31],
+    ['SFO', 'SAN FRANCISCO, CA', 37.81, -122.47, 690, 18],
+    ['LAX', 'LOS ANGELES, CA', 33.72, -118.27, 570, 16],
+    ['SAN', 'SAN DIEGO, CA', 32.71, -117.17, 575, 17],
+    ['HNL', 'HONOLULU, HI', 21.31, -157.87, 228, 6],
+    ['NYC', 'NEW YORK, NY', 40.70, -74.01, 485, 14],
+    ['BOS', 'BOSTON, MA', 42.35, -71.05, 675, 29],
+    ['MIA', 'MIAMI, FL', 25.77, -80.13, 470, 8],
+    ['GAL', 'GALVESTON, TX', 29.31, -94.79, 240, 4],
+    ['LON', 'LONDON, UK', 51.50, -0.05, 110, 66],
+    ['CRN', 'CORNWALL, UK', 50.10, -5.54, 295, 48],
+    ['BRS', 'BREST, FR', 48.38, -4.49, 230, 56],
+    ['LIS', 'LISBON, PT', 38.71, -9.13, 150, 31],
+    ['TYO', 'TOKYO BAY, JP', 35.65, 139.77, 315, 15],
+    ['SYD', 'SYDNEY, AU', -33.86, 151.21, 505, 14],
+    ['AKL', 'AUCKLAND, NZ', -36.84, 174.77, 430, 26]
+];
+
+function autoSelectNearestTidePort(silent) {
+    const lat = parseFloat(document.getElementById('cfgLat')?.value);
+    const lon = parseFloat(document.getElementById('cfgLon')?.value);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    let best = null, bestD2 = Infinity;
+    for (const p of OFFLINE_TIDE_PORTS) {
+        const dlat = lat - p[2];
+        const dlon = (lon - p[3]) * Math.cos(lat * Math.PI / 180);
+        const d2 = dlat * dlat + dlon * dlon;
+        if (d2 < bestD2) { bestD2 = d2; best = p; }
+    }
+    if (best) {
+        document.getElementById('cfgTideStn').value = best[0];
+        document.getElementById('cfgTideLti').value = best[4];
+        document.getElementById('cfgTideRng').value = best[5];
+        updateCfgPreview();
+        if (!silent) showCfgStatus(`[OK] NEAREST PORT: ${best[1]} (${best[0]}, LTI ${best[4]}M, ${(best[5] / 10).toFixed(1)}M)`, 'success');
+    }
+}
+
+function formatHm(minVal) {
+    const m = Math.max(0, Math.min(1440, Math.round(minVal)));
+    return `${Math.floor(m / 60)}H ${String(m % 60).padStart(2, '0')}M`;
+}
+
+function formatClockMin(minVal) {
+    let m = Math.round(minVal) % 1440;
+    if (m < 0) m += 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+function computeSolarDay(latDeg, lonDeg, dateObj) {
+    const startOfYear = new Date(dateObj.getFullYear(), 0, 0);
+    const doy = Math.floor((dateObj - startOfYear) / 86400000);
+    const gamma = (2 * Math.PI / 365) * (doy - 1);
+    const eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)
+        - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
+    const decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
+        - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma)
+        - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
     const latRad = Math.max(-89.5, Math.min(89.5, latDeg)) * Math.PI / 180;
-    const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (284 + doy) / 365);
-    const cosH = -Math.tan(latRad) * Math.tan(decl);
-    if (cosH <= -1) return 1440;
-    if (cosH >= 1) return 0;
-    const hours = (2 * Math.acos(cosH) * 180 / Math.PI) / 15;
-    return Math.max(0, Math.min(1440, Math.round(hours * 60)));
+    const zenith = 90.833 * Math.PI / 180; // standard sunrise/sunset with refraction
+    const cosH = (Math.cos(zenith) / (Math.cos(latRad) * Math.cos(decl))) - Math.tan(latRad) * Math.tan(decl);
+    const tzMin = -dateObj.getTimezoneOffset();
+    const solarNoonMin = 720 - 4 * lonDeg - eqTime + tzMin;
+    if (cosH <= -1) return { dl: 1440, rise: '00:00', set: '24:00', doy };
+    if (cosH >= 1)  return { dl: 0,    rise: '--:--', set: '--:--', doy };
+    const haDeg = Math.acos(cosH) * 180 / Math.PI;
+    const halfDayMin = haDeg * 4;
+    const dl = Math.max(0, Math.min(1440, Math.round(halfDayMin * 2)));
+    return {
+        dl,
+        rise: formatClockMin(solarNoonMin - halfDayMin),
+        set: formatClockMin(solarNoonMin + halfDayMin),
+        doy
+    };
+}
+
+function estimateSeasonalTempC(latDeg, doy) {
+    // Simple offline hemispheric seasonal model (peaks ~Jul 20 in N, ~Jan 20 in S)
+    const meanAnnual = 27 - Math.abs(latDeg) * 0.42;
+    const amp = Math.min(16, Math.abs(latDeg) * 0.22);
+    const phaseShift = latDeg >= 0 ? 200 : 18;
+    const seasonal = Math.cos((2 * Math.PI * (doy - phaseShift)) / 365);
+    return Math.round(meanAnnual + amp * seasonal);
 }
 
 function recomputeSolarForecast(keepTemps) {
     const lat = parseFloat(document.getElementById('cfgLat')?.value) || 0;
+    const lon = parseFloat(document.getElementById('cfgLon')?.value) || 0;
     const now = new Date();
-    const startOfYear = new Date(now.getFullYear(), 0, 0);
-    const doy0 = Math.floor((now - startOfYear) / 86400000);
     const days = [];
     for (let i = 0; i < 7; i++) {
         const d = new Date(now.getTime() + i * 86400000);
-        const label = ['SU','MO','TU','WE','TH','FR','SA'][d.getDay()];
-        const dl = computeSolarDaylightMin(lat, ((doy0 + i - 1) % 365) + 1);
-        const prevTemp = (keepTemps && forecastDays[i]) ? forecastDays[i].tempC : Math.round(18 - Math.abs(lat) * 0.25);
-        const base = Math.max(20, Math.min(98, Math.round(40 + (dl * 55) / 1440)));
-        days.push({ label, dl, tempC: prevTemp, base });
+        const label = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase();
+        const solar = computeSolarDay(lat, lon, d);
+        const tempC = (keepTemps && forecastDays[i]) ? forecastDays[i].tempC : estimateSeasonalTempC(lat, solar.doy);
+        const base = Math.max(20, Math.min(98, Math.round(40 + (solar.dl * 55) / 1440)));
+        days.push({ label, dl: solar.dl, rise: solar.rise, set: solar.set, tempC, base });
     }
     forecastDays = days;
     renderForecastTable();
@@ -1150,16 +1260,35 @@ function recomputeSolarForecast(keepTemps) {
 }
 
 function renderForecastTable() {
+    const imp = !!document.getElementById('cfgImperial')?.checked;
+    const hdr = document.getElementById('fcTempColHdr');
+    if (hdr) hdr.textContent = imp ? 'AVG TEMP (F)' : 'AVG TEMP (C)';
+
+    if (forecastDays.length > 0) {
+        const d0 = forecastDays[0];
+        const tDisp = imp ? `${Math.round(d0.tempC * 9 / 5 + 32)}F (${d0.tempC}C)` : `${d0.tempC}C (${Math.round(d0.tempC * 9 / 5 + 32)}F)`;
+        const sumEl = document.getElementById('forecastSummaryBox');
+        if (sumEl) {
+            sumEl.textContent = `TODAY: ${formatHm(d0.dl)} DAYLIGHT (${d0.rise}-${d0.set}) | EST ${tDisp} | BASE ${d0.base}/100`;
+        }
+        const solEl = document.getElementById('liveSolarMeta');
+        if (solEl) {
+            solEl.textContent = `SUNRISE ${d0.rise} | SUNSET ${d0.set} | DAYLIGHT ${formatHm(d0.dl)}`;
+        }
+    }
+
     const tbody = document.getElementById('forecastTableBody');
     if (!tbody) return;
-    tbody.innerHTML = forecastDays.map((d, i) => `
+    tbody.innerHTML = forecastDays.map((d, i) => {
+        const dispT = imp ? Math.round(d.tempC * 9 / 5 + 32) : d.tempC;
+        return `
         <tr>
-            <td>${d.label}+${i}</td>
-            <td><input type="number" min="0" max="1440" value="${d.dl}" onchange="forecastDays[${i}].dl=Math.max(0,Math.min(1440,parseInt(this.value,10)||0));updateCfgPreview()"></td>
-            <td><input type="number" min="-60" max="60" step="0.5" value="${d.tempC}" onchange="forecastDays[${i}].tempC=Math.max(-60,Math.min(60,parseFloat(this.value)||0));updateCfgPreview()"></td>
-            <td><input type="number" min="0" max="100" value="${d.base}" onchange="forecastDays[${i}].base=Math.max(0,Math.min(100,parseInt(this.value,10)||50));updateCfgPreview()"></td>
-        </tr>
-    `).join('');
+            <td style="text-align:left;white-space:nowrap;">${d.label}</td>
+            <td style="white-space:nowrap;">${formatHm(d.dl)}</td>
+            <td><input type="number" min="${imp ? -76 : -60}" max="${imp ? 140 : 60}" step="1" value="${dispT}" onchange="const v=parseFloat(this.value)||0;forecastDays[${i}].tempC=document.getElementById('cfgImperial').checked?Math.round((v-32)*5/9):Math.round(v);renderForecastTable();updateCfgPreview()"></td>
+            <td><input type="number" min="0" max="100" value="${d.base}" onchange="forecastDays[${i}].base=Math.max(0,Math.min(100,parseInt(this.value,10)||50));renderForecastTable();updateCfgPreview()"></td>
+        </tr>`;
+    }).join('');
 }
 
 /* MANIFEST PROJECTION (CAPABILITY-DRIVEN 5-BAND UI) */
@@ -1504,10 +1633,13 @@ async function runUsbHandshake() {
 }
 
 /* TIME.IS PRECISION OFFSET & 1-TAP BEAT CALIBRATION */
-function onTimeIsOffsetInput() {
-    const val = parseInt(document.getElementById('timeIsOffsetMs').value, 10);
-    timeIsOffsetMs = Number.isFinite(val) ? Math.max(-5000, Math.min(5000, val)) : 0;
-    timeIsCalibrated = (timeIsOffsetMs !== 0);
+function onTimeIsInputsChanged() {
+    const dir = document.getElementById('timeIsDir')?.value || 'behind';
+    const sec = parseFloat(document.getElementById('timeIsSec')?.value);
+    const magMs = Number.isFinite(sec) ? Math.max(0, Math.min(5000, Math.round(Math.abs(sec) * 1000))) : 0;
+    // "behind" => OS clock is slow => add +magMs to reach true atomic time
+    timeIsOffsetMs = (dir === 'ahead') ? -magMs : magMs;
+    timeIsCalibrated = (magMs > 0);
 }
 
 function tapTimeIsBeat() {
@@ -1516,13 +1648,16 @@ function tapTimeIsBeat() {
     const errMs = (msMod > 500) ? (1000 - msMod) : -msMod;
     timeIsOffsetMs = Math.round(errMs);
     timeIsCalibrated = true;
-    document.getElementById('timeIsOffsetMs').value = String(timeIsOffsetMs);
+    const dirEl = document.getElementById('timeIsDir');
+    const secEl = document.getElementById('timeIsSec');
+    if (dirEl) dirEl.value = timeIsOffsetMs < 0 ? 'ahead' : 'behind';
+    if (secEl) secEl.value = (Math.abs(timeIsOffsetMs) / 1000).toFixed(2);
     const btn = document.getElementById('beatSyncBtn');
     if (btn) {
-        btn.textContent = `[LOCKED ${timeIsOffsetMs >= 0 ? '+' : ''}${timeIsOffsetMs}MS]`;
-        setTimeout(() => { btn.textContent = '[TAP ON 0.000s BEAT]'; }, 2200);
+        btn.textContent = `[${timeIsOffsetMs >= 0 ? '+' : ''}${timeIsOffsetMs}MS]`;
+        setTimeout(() => { btn.textContent = '[TAP 0.000s]'; }, 2200);
     }
-    showCfgStatus(`[OK] TIME.IS BEAT LOCKED: ${timeIsOffsetMs >= 0 ? '+' : ''}${timeIsOffsetMs} MS (SYMPATHIQUE CAL FLAG SET)`, 'success');
+    showCfgStatus(`[OK] TIME.IS BEAT LOCKED: ${timeIsOffsetMs >= 0 ? '+' : ''}${timeIsOffsetMs} MS (CAL FLAG SET)`, 'success');
     if (watchLiveState) computeAndApplyWatchDelta();
 }
 
@@ -1722,8 +1857,9 @@ function cfgUseGPS() {
         document.getElementById('cfgLat').value = pos.coords.latitude.toFixed(2);
         document.getElementById('cfgLon').value = pos.coords.longitude.toFixed(2);
         document.getElementById('cfgIncLoc').checked = true;
-        recomputeSolarForecast(true);
-        showCfgStatus(`[OK] GPS LOCK ${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)}`, 'success');
+        autoSelectNearestTidePort(true);
+        recomputeSolarForecast(false);
+        showCfgStatus(`[OK] GPS LOCK ${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)} + NEAREST PORT`, 'success');
     }, err => {
         showCfgStatus(`[ERR] GPS: ${err.message.toUpperCase()}`, 'error');
     }, { timeout: 8000 });
