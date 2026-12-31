@@ -1022,7 +1022,7 @@
             <div class="frame">
                 <div class="frame-title">TLV PAYLOAD PREVIEW (<span id="cfgByteCount">0</span>/61 B | <span id="cfgEta">0</span>S OPTICAL)</div>
                 <div class="cfg-hex-box" id="cfgHexPreview">--</div>
-                <button type="button" onclick="copyCfgShellCmd()" style="width:100%;margin-top:6px;min-height:32px;font-size:10px;">COPY SHELL CMD (cfg &lt;HEX&gt;)</button>
+                <button type="button" id="copyCfgShellBtn" onclick="copyCfgShellCmd()" style="width:100%;margin-top:6px;min-height:32px;font-size:10px;">COPY SHELL CMD (cfg &lt;HEX&gt;)</button>
             </div>
         </div>
 
@@ -1211,12 +1211,16 @@ function navigate(hash) {
     const newHash = '#' + (VIEWS.includes(viewKey) ? raw : 'home');
     if (location.hash !== newHash) history.pushState(null, '', newHash);
     document.body.style.overflow = (viewKey === 'tx') ? 'hidden' : '';
-    if (viewKey !== 'tx' && transmitting) cancelTransmission();
-    if (viewKey === 'cfg') updateCfgPreview();
+    if (viewKey !== 'tx' && transmitting) cancelTransmission(true);
+    if (viewKey === 'cfg') {
+        applyCfgQueryParams(newHash);
+        updateCfgPreview();
+    }
     updateSystemStatus(VIEWS.includes(viewKey) ? viewKey : 'home');
 }
 
 window.addEventListener('popstate', () => navigate(location.hash || '#home'));
+window.addEventListener('hashchange', () => navigate(location.hash || '#home'));
 setInterval(() => {
     const active = VIEWS.find(v => document.getElementById('view-' + v).classList.contains('active')) || 'home';
     updateSystemStatus(active);
@@ -1237,6 +1241,7 @@ document.getElementById('homeCardRX').addEventListener('keydown', e => {
 let transmitting = false;
 let wakeLock     = null;
 let txCountdownTimer = null;
+let txReturnView = null;
 
 const txFlashArea  = document.getElementById('tx-flash-area');
 const txStatusEl   = document.getElementById('tx-status');
@@ -1405,25 +1410,35 @@ function initCfgPanel() {
         if (diff < bestDiff) { bestDiff = diff; bestIdx = idx; }
     });
     sel.value = String(bestIdx);
-
-    // Apply optional query params passed from Firmware Builder (#cfg?lat=...&lon=...&utz=...)
-    const qIndex = location.hash.indexOf('?');
-    if (qIndex !== -1) {
-        const params = new URLSearchParams(location.hash.slice(qIndex + 1));
-        if (params.has('utz')) sel.value = params.get('utz');
-        if (params.has('lat')) document.getElementById('cfgLat').value = params.get('lat');
-        if (params.has('lon')) document.getElementById('cfgLon').value = params.get('lon');
-        if (params.has('decl')) document.getElementById('cfgDecl').value = params.get('decl');
-        if (params.has('lti')) {
-            document.getElementById('cfgIncTide').checked = true;
-            document.getElementById('cfgTideLti').value = params.get('lti');
-        }
-        if (params.has('rng')) document.getElementById('cfgTideRng').value = params.get('rng');
-        if (params.has('stn')) document.getElementById('cfgTideStn').value = params.get('stn');
-        if (params.has('ah_start')) document.getElementById('cfgAhStart').value = params.get('ah_start');
-        if (params.has('ah_end')) document.getElementById('cfgAhEnd').value = params.get('ah_end');
-    }
+    applyCfgQueryParams(location.hash);
     updateCfgPreview();
+}
+
+function applyCfgQueryParams(hashStr) {
+    const h = hashStr || location.hash || '';
+    const qIndex = h.indexOf('?');
+    if (qIndex === -1) return;
+    const params = new URLSearchParams(h.slice(qIndex + 1));
+    const sel = document.getElementById('cfgUtz');
+    if (sel && params.has('utz')) sel.value = params.get('utz');
+    if (params.has('lat')) document.getElementById('cfgLat').value = params.get('lat');
+    if (params.has('lon')) document.getElementById('cfgLon').value = params.get('lon');
+    if (params.has('decl')) document.getElementById('cfgDecl').value = params.get('decl');
+    if (params.has('lti')) {
+        document.getElementById('cfgIncTide').checked = true;
+        document.getElementById('cfgTideLti').value = params.get('lti');
+    }
+    if (params.has('rng')) document.getElementById('cfgTideRng').value = params.get('rng');
+    if (params.has('stn')) document.getElementById('cfgTideStn').value = params.get('stn');
+    if (params.has('ah_start')) document.getElementById('cfgAhStart').value = params.get('ah_start');
+    if (params.has('ah_end')) document.getElementById('cfgAhEnd').value = params.get('ah_end');
+    if (params.has('ah_en')) document.getElementById('cfgAhEn').checked = params.get('ah_en') === '1';
+    if (params.has('c24')) document.getElementById('cfg24h').checked = params.get('c24') === '1';
+    if (params.has('imp')) document.getElementById('cfgImperial').checked = params.get('imp') === '1';
+    if (params.has('spec')) document.getElementById('cfgSpectral').checked = params.get('spec') === '1';
+    if (params.has('pe')) document.getElementById('cfgPeEn').checked = params.get('pe') === '1';
+    if (params.has('qm')) document.getElementById('cfgQuietMute').checked = params.get('qm') === '1';
+    if (params.has('bs')) document.getElementById('cfgBtnSound').checked = params.get('bs') === '1';
 }
 
 function showCfgStatus(msg, type = 'success') {
@@ -1536,8 +1551,18 @@ function copyCfgShellCmd() {
     const tlv = buildConfigTlvPayload();
     if (!tlv.length) { showCfgStatus('[ERR] SELECT AT LEAST ONE BLOCK', 'error'); return; }
     const cmd = 'cfg ' + tlv.map(b => b.toString(16).padStart(2, '0')).join('');
+    const btn = document.getElementById('copyCfgShellBtn');
+    const flashCopied = () => {
+        showCfgStatus('[OK] COPIED SHELL COMMAND', 'success');
+        if (btn) {
+            const orig = btn.dataset.origLabel || btn.textContent;
+            btn.dataset.origLabel = orig;
+            btn.textContent = '[COPIED!]';
+            setTimeout(() => { btn.textContent = orig; }, 1800);
+        }
+    };
     navigator.clipboard.writeText(cmd).then(
-        () => showCfgStatus('[OK] COPIED SHELL COMMAND', 'success'),
+        flashCopied,
         () => showCfgStatus('[ERR] CLIPBOARD DENIED', 'error')
     );
 }
@@ -1550,6 +1575,7 @@ async function sendConfigOptical() {
     }
     const packet = [tlv.length, 0x02, ...tlv];
     packet.push(crc8(packet));
+    txReturnView = '#cfg';
     navigate('#tx');
     await transmitOpticalPacket(packet);
 }
@@ -1603,7 +1629,7 @@ async function sendConfigSerial() {
     }
 }
 
-function cancelTransmission() {
+function cancelTransmission(skipReturn) {
     if (!transmitting && document.getElementById('cancelBtn').style.display === 'none') return;
     transmitting = false;
     txFlashArea.style.background  = '#000000';
@@ -1615,6 +1641,9 @@ function cancelTransmission() {
     document.getElementById('sendTimeBtn').style.display = 'block';
     document.getElementById('cancelBtn').style.display   = 'none';
     if (wakeLock) { wakeLock.release(); wakeLock = null; }
+    const ret = txReturnView;
+    txReturnView = null;
+    if (!skipReturn && ret) navigate(ret);
 }
 
 document.addEventListener('visibilitychange', () => {
