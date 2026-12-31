@@ -1641,8 +1641,8 @@
     </div>
 
     <div class="app-title">
-        <div class="app-title-main">SECOND MOVEMENT</div>
-        <div class="app-title-sub">MODULAR FIRMWARE BUILDER v2.0</div>
+        <div class="app-title-main">PHASE ENGINE</div>
+        <div class="app-title-sub">MODULAR FIRMWARE BUILDER v3.0</div>
     </div>
 
     <!-- STICKY LIVE FLASH & RAM BUDGET BAR -->
@@ -1736,9 +1736,9 @@
         </div>
 
         <div class="pe-suggest-banner" id="peSuggestBanner">
-            <span>Location set. Load the 20-face Phase Engine flagship preset?</span>
+            <span>Location set. Load the 20-face Phase Engine preset?</span>
             <div style="display:flex;gap:6px;">
-                <button type="button" id="peAcceptPresetBtn" style="min-height:28px;font-size:9px;padding:0 8px;">[LOAD FLAGSHIP]</button>
+                <button type="button" id="peAcceptPresetBtn" style="min-height:28px;font-size:9px;padding:0 8px;">[LOAD PHASE ENGINE]</button>
                 <button type="button" id="peDismissPresetBtn" style="min-height:28px;font-size:9px;padding:0 8px;">[KEEP MINE]</button>
             </div>
         </div>
@@ -3926,7 +3926,11 @@ function renderQuickPresets() {
         btn.className = 'preset-pill' + (state.presetId === p.id ? ' active' : '');
         btn.textContent = p.name.toUpperCase();
         btn.onclick = () => {
-            applyBuildConfigV2(p.config);
+            const cfgCopy = JSON.parse(JSON.stringify(p.config));
+            if (state.timezoneUtz && state.timezoneUtz !== 'UTZ_UTC') {
+                cfgCopy.global.timezone_utz = state.timezoneUtz;
+            }
+            applyBuildConfigV2(cfgCopy);
             if (tagEl) tagEl.textContent = p.tagline || '';
         };
         bar.appendChild(btn);
@@ -4876,22 +4880,50 @@ async function init() {
     await loadRegistry();
     await loadPresets();
 
-    // Populate UTZ timezone dropdown and auto-detect browser default
+    // Populate UTZ timezone dropdown and auto-detect browser local timezone (IANA first, offset fallback)
     const tzSelect = document.getElementById('defaultTimezoneUtz');
     if (tzSelect) {
         tzSelect.innerHTML = '';
+        let iana = '';
+        try { iana = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+        const ianaMap = {
+            'Pacific/Pago_Pago': 'UTZ_PAGO_PAGO', 'Pacific/Honolulu': 'UTZ_HONOLULU',
+            'America/Anchorage': 'UTZ_ANCHORAGE', 'America/Juneau': 'UTZ_ANCHORAGE', 'America/Sitka': 'UTZ_ANCHORAGE',
+            'America/Los_Angeles': 'UTZ_LOS_ANGELES', 'America/Vancouver': 'UTZ_LOS_ANGELES',
+            'America/Denver': 'UTZ_DENVER', 'America/Phoenix': 'UTZ_PHOENIX',
+            'America/Chicago': 'UTZ_CHICAGO', 'America/Regina': 'UTZ_REGINA',
+            'America/New_York': 'UTZ_NEW_YORK', 'America/Toronto': 'UTZ_NEW_YORK',
+            'America/Halifax': 'UTZ_HALIFAX', 'America/Manaus': 'UTZ_MANAUS',
+            'America/Santiago': 'UTZ_SANTIAGO', 'America/Sao_Paulo': 'UTZ_SAO_PAULO',
+            'America/St_Johns': 'UTZ_ST_JOHNS', 'America/Nuuk': 'UTZ_NUUK',
+            'UTC': 'UTZ_UTC', 'Etc/UTC': 'UTZ_UTC', 'Europe/London': 'UTZ_LONDON',
+            'Africa/Lagos': 'UTZ_LAGOS', 'Europe/Berlin': 'UTZ_BERLIN', 'Europe/Paris': 'UTZ_BERLIN',
+            'Africa/Cairo': 'UTZ_CAIRO', 'Africa/Maputo': 'UTZ_MAPUTO', 'Asia/Jerusalem': 'UTZ_JERUSALEM',
+            'Europe/Helsinki': 'UTZ_HELSINKI', 'Africa/Nairobi': 'UTZ_NAIROBI', 'Asia/Riyadh': 'UTZ_RIYADH',
+            'Europe/Moscow': 'UTZ_MOSCOW', 'Asia/Tehran': 'UTZ_TEHRAN', 'Asia/Dubai': 'UTZ_DUBAI',
+            'Asia/Kolkata': 'UTZ_KOLKATA', 'Asia/Kathmandu': 'UTZ_KATHMANDU', 'Asia/Yangon': 'UTZ_YANGON',
+            'Asia/Bangkok': 'UTZ_BANGKOK', 'Asia/Shanghai': 'UTZ_SHANGHAI', 'Asia/Hong_Kong': 'UTZ_HONG_KONG',
+            'Asia/Singapore': 'UTZ_SINGAPORE', 'Australia/Perth': 'UTZ_PERTH', 'Asia/Tokyo': 'UTZ_TOKYO',
+            'Asia/Seoul': 'UTZ_SEOUL', 'Australia/Darwin': 'UTZ_DARWIN', 'Australia/Adelaide': 'UTZ_ADELAIDE',
+            'Australia/Brisbane': 'UTZ_BRISBANE', 'Australia/Hobart': 'UTZ_HOBART',
+            'Australia/Sydney': 'UTZ_SYDNEY', 'Pacific/Guam': 'UTZ_GUAM',
+            'Pacific/Tarawa': 'UTZ_TARAWA', 'Pacific/Auckland': 'UTZ_AUCKLAND'
+        };
         const browserOff = -new Date().getTimezoneOffset();
-        let bestUtz = 'UTZ_UTC', bestDiff = 9999;
+        let bestUtz = ianaMap[iana] || null;
+        let bestDiff = 9999;
         UTZ_OPTIONS.forEach(([id, label, off]) => {
             const opt = document.createElement('option');
             opt.value = id;
             opt.textContent = label;
             tzSelect.appendChild(opt);
-            const diff = Math.abs(off - browserOff);
-            if (diff < bestDiff) { bestDiff = diff; bestUtz = id; }
+            if (!bestUtz) {
+                const diff = Math.abs(off - browserOff);
+                if (diff < bestDiff) { bestDiff = diff; bestUtz = id; }
+            }
         });
-        state.timezoneUtz = bestUtz;
-        tzSelect.value = bestUtz;
+        state.timezoneUtz = bestUtz || 'UTZ_UTC';
+        tzSelect.value = state.timezoneUtz;
     }
 
     // restore token from sessionStorage
@@ -4903,14 +4935,14 @@ async function init() {
         updateTokenStatus(result);
     }
 
-    // parse hash or apply clean flagship preset default (zero validation errors on fresh load)
+    // parse hash or apply clean default preset (zero validation errors on fresh load)
     const hashState = parseHash();
     if (hashState) {
         Object.assign(state, hashState);
     } else if (loadedPresets.length > 0) {
-        const flagship = JSON.parse(JSON.stringify(loadedPresets[0].config));
-        flagship.global.timezone_utz = state.timezoneUtz || flagship.global.timezone_utz;
-        applyBuildConfigV2(flagship);
+        const defaultCfg = JSON.parse(JSON.stringify(loadedPresets[0].config));
+        defaultCfg.global.timezone_utz = state.timezoneUtz || defaultCfg.global.timezone_utz;
+        applyBuildConfigV2(defaultCfg);
         const tagEl = document.getElementById('presetTagline');
         if (tagEl) tagEl.textContent = loadedPresets[0].tagline || '';
     } else {
@@ -5479,11 +5511,21 @@ async function init() {
 // ============================================================
 // CLOCK
 // ============================================================
+function getLocalTzAbbr(d) {
+    try {
+        const parts = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' }).formatToParts(d);
+        const tzPart = parts.find(p => p.type === 'timeZoneName');
+        if (tzPart && tzPart.value) return tzPart.value.toUpperCase();
+    } catch (e) {}
+    return 'LOCAL';
+}
+
 function updateClock() {
     const now = new Date();
     const h = now.getHours().toString().padStart(2, '0');
     const m = now.getMinutes().toString().padStart(2, '0');
-    document.getElementById('sysStatus').textContent = h + ':' + m + ' | READY';
+    const tz = getLocalTzAbbr(now);
+    document.getElementById('sysStatus').textContent = h + ':' + m + ' ' + tz + ' | READY';
 }
 
 // ============================================================

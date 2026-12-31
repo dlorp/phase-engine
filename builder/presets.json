@@ -3,7 +3,7 @@
   "presets": [
     {
       "id": "phase_engine",
-      "name": "Phase Engine (Flagship)",
+      "name": "Phase Engine",
       "tagline": "Circadian tracking, spectral fade LED, sleep tracker, PSG zone chimes, and Unified Comms.",
       "config": {
         "schema_version": 2,
