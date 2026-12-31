@@ -119,7 +119,7 @@
             font-family: var(--font-mono);
             font-size: 11px;
             line-height: var(--line-height-dense);
-            overflow-x: hidden;
+            overflow-x: clip;
             -webkit-tap-highlight-color: transparent;
         }
 
@@ -4172,10 +4172,21 @@ function copyLocalBuildCmd() {
         state.nosleep ? 'NOSLEEP=1' : ''
     ].filter(Boolean).join(' ');
     const cmd = `python3 .github/scripts/apply_build_config.py --config build_config.json && make clean && make ${flags}`;
-    navigator.clipboard.writeText(cmd).then(
-        () => showStatus('[OK] COPIED LOCAL BUILD COMMAND', 'success'),
-        () => showStatus('[ERR] CLIPBOARD DENIED', 'error')
-    );
+    const btn = document.getElementById('copyLocalCmdBtn');
+    const flashCopied = () => {
+        showStatus('[OK] COPIED LOCAL BUILD COMMAND', 'success');
+        if (btn) {
+            const orig = btn.dataset.origLabel || btn.textContent;
+            btn.dataset.origLabel = orig;
+            btn.textContent = '[copied!]';
+            setTimeout(() => { btn.textContent = orig; }, 1800);
+        }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(cmd).then(flashCopied, () => showStatus('[ERR] CLIPBOARD DENIED', 'error'));
+    } else {
+        showStatus('[ERR] CLIPBOARD UNAVAILABLE', 'error');
+    }
 }
 
 function qhToHHMM(qh) {
@@ -4199,6 +4210,13 @@ function updateCompanionSyncLink() {
     }
     params.set('ah_start', qhToHHMM(state.activeHoursStart));
     params.set('ah_end', qhToHHMM(state.activeHoursEnd));
+    params.set('ah_en', state.activeHoursEnabled ? '1' : '0');
+    params.set('c24', state.clock24h ? '1' : '0');
+    params.set('imp', state.useImperialUnits ? '1' : '0');
+    params.set('spec', state.circadianSpectralLed ? '1' : '0');
+    params.set('pe', state.phaseEngineEnabled ? '1' : '0');
+    params.set('qm', state.quietMute ? '1' : '0');
+    params.set('bs', state.btnSound ? '1' : '0');
     link.href = '../companion-app/index.html#cfg?' + params.toString();
 }
 
