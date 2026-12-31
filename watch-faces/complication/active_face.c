@@ -88,7 +88,7 @@ void active_face_activate(void *context) {
     metrics_get(NULL, &metrics);
     word_level_t level = zone_words_get_level(metrics.energy);
     uint32_t seed = (date_time.reg << 16) | (date_time.unit.hour << 8) | date_time.unit.minute;
-    zone_words_select(ZONE_WK, level, seed, state->selected_words[0], state->selected_words[1]);
+    zone_words_select(ZONE_CM, level, seed, state->selected_words[0], state->selected_words[1]);
 }
 
 bool active_face_loop(movement_event_t event, void *context) {
@@ -109,7 +109,9 @@ bool active_face_loop(movement_event_t event, void *context) {
             movement_move_to_face(0);
             break;
         case EVENT_TIMEOUT:
-            movement_move_to_face(1);
+        case EVENT_LOW_ENERGY_UPDATE:
+            movement_state.playlist_mode_active = false;
+            movement_move_to_face(0);
             break;
         default:
             return movement_default_loop_handler(event);

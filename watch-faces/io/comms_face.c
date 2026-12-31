@@ -379,31 +379,43 @@ bool comms_face_loop(movement_event_t event, void *context) {
         case EVENT_ACTIVATE:
             _update_display(state);
             break;
-        case EVENT_TICK:
+        case EVENT_TICK: {
+            bool need_redraw = false;
             if (state->mode == COMMS_MODE_TX_ACTIVE) {
                 state->tx_elapsed_seconds++;
+                need_redraw = true;
             }
-            // Poll RX if active
+            // Poll RX if active (only redraw LCD when state/seconds change, not at 64 Hz)
             #ifdef HAS_IR_SENSOR
             if (state->mode == COMMS_MODE_RX_ACTIVE) {
+                bool prev_synced = state->rx_state.synced;
                 optical_rx_poll(state);
-                if (state->mode != COMMS_MODE_RX_ACTIVE && state->light_sensor_active) {
-                    // RX finished or errored: disable IR ADC & drop 64 Hz tick while preserving RX_DONE/RX_ERROR display
-                    optical_rx_disable(state);
-                    movement_request_tick_frequency(1);
+                if (state->mode != COMMS_MODE_RX_ACTIVE) {
+                    if (state->light_sensor_active) {
+                        optical_rx_disable(state);
+                        movement_request_tick_frequency(1);
+                    }
+                    need_redraw = true;
                 } else if (state->rx_state.synced) {
+                    if (!prev_synced) {
+                        need_redraw = true;
+                    }
                     state->rx_tick_counter++;
                     if (state->rx_tick_counter >= 64) {
                         if (state->rx_seconds_elapsed < UINT16_MAX) {
                             state->rx_seconds_elapsed++;
                         }
                         state->rx_tick_counter = 0;
+                        need_redraw = true;
                     }
                 }
             }
             #endif
-            _update_display(state);
+            if (need_redraw) {
+                _update_display(state);
+            }
             break;
+        }
         case EVENT_ALARM_BUTTON_UP:
             if (state->mode == COMMS_MODE_IDLE) {
                 // Start TX or RX depending on mode

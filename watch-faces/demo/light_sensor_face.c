@@ -60,14 +60,24 @@ void light_sensor_face_setup(uint8_t watch_face_index, void ** context_ptr) {
     }
 }
 
-void light_sensor_face_activate(void *context) {
-    (void) context;
+static uint16_t _light_sensor_sample_once(void) {
     HAL_GPIO_IR_ENABLE_out();
     HAL_GPIO_IR_ENABLE_clr();
     HAL_GPIO_IRSENSE_pmuxen(HAL_GPIO_PMUX_ADC);
     adc_init();
     adc_enable();
-    movement_request_tick_frequency(4);
+    uint16_t val = adc_get_analog_value(HAL_GPIO_IRSENSE_pin());
+    adc_disable();
+    HAL_GPIO_IRSENSE_pmuxdis();
+    HAL_GPIO_IRSENSE_off();
+    HAL_GPIO_IR_ENABLE_off();
+    return val;
+}
+
+void light_sensor_face_activate(void *context) {
+    (void) context;
+    // Duty-cycle ADC + ALS-PT19 bias inside EVENT_TICK @ 2 Hz (~75x lower draw than continuous bias)
+    movement_request_tick_frequency(2);
 }
 
 bool light_sensor_face_loop(movement_event_t event, void *context) {
@@ -80,7 +90,7 @@ bool light_sensor_face_loop(movement_event_t event, void *context) {
         {
             char buf[8];
             char top_r[3];
-            uint16_t light_level = adc_get_analog_value(HAL_GPIO_IRSENSE_pin());
+            uint16_t light_level = _light_sensor_sample_once();
             if (state && state->show_raw) {
                 snprintf(buf, sizeof(buf), "%-6u", (unsigned)light_level);
                 watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "RAW", "rA");
@@ -125,8 +135,9 @@ bool light_sensor_face_loop(movement_event_t event, void *context) {
 
 void light_sensor_face_resign(void *context) {
     (void) context;
-
-    adc_disable();
+    if (adc_is_enabled()) {
+        adc_disable();
+    }
     HAL_GPIO_IRSENSE_pmuxdis();
     HAL_GPIO_IRSENSE_off();
     HAL_GPIO_IR_ENABLE_off();

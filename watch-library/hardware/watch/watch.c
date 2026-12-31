@@ -33,7 +33,7 @@ void irq_handler_system(void) {
         SUPC->VREG.bit.LPEFF = 0;
         // clear the interrupt condition
         SUPC->INTENCLR.bit.BOD33DET = 1;
-        // and disable the brownout detector (TODO: add a second, "power critical" brownout condition?)
-        SUPC->INTFLAG.reg &= ~SUPC_INTFLAG_BOD33DET;
+        // and disable the brownout detector (INTFLAG is write-1-to-clear on SAM L22)
+        SUPC->INTFLAG.reg = SUPC_INTFLAG_BOD33DET;
     }
 }

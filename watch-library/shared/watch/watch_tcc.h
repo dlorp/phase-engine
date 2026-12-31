@@ -31,7 +31,8 @@
 /// @brief An enum for controlling the volume of the buzzer.
 typedef enum {
     WATCH_BUZZER_VOLUME_SOFT = 0,
-    WATCH_BUZZER_VOLUME_LOUD
+    WATCH_BUZZER_VOLUME_LOUD,
+    WATCH_BUZZER_VOLUME_WHISPER
 } watch_buzzer_volume_t;
 
 /// @brief 87 notes for use with watch_buzzer_play_note
@@ -257,10 +258,16 @@ void watch_buzzer_abort_sequence(void);
 void watch_buzzer_register_global_callbacks(watch_cb_t cb_start, watch_cb_t cb_stop);
 
 #ifdef SMOOTH_LED_FADE
-/** @brief Registers a callback for LED fade animation (called at 64 Hz by TC0).
+/** @brief Registers a callback for LED fade animation (called at 64 Hz by TC0 while active).
   * @param callback Function to call on each TC0 tick for LED fade stepping.
   */
 void watch_register_led_fade_callback(watch_cb_t callback);
+
+/** @brief Starts the 64 Hz TC0 fade timer on demand (refcounted with buzzer). */
+void watch_led_fade_start(void);
+
+/** @brief Stops the 64 Hz TC0 fade timer if buzzer is idle (prevents standby wake storms). */
+void watch_led_fade_stop(void);
 #endif
 
 #ifndef __EMSCRIPTEN__

@@ -99,4 +99,7 @@ inline void watch_disable_analog_input(const uint16_t port_pin) {
 
 inline void watch_disable_adc(void) {
     adc_disable();
+#ifdef ADC_GCLK_ID
+    GCLK->PCHCTRL[ADC_GCLK_ID].reg = 0;
+#endif
 }

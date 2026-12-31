@@ -120,7 +120,7 @@ int getentropy(void *buf, size_t buflen) {
         // all good: let's fill in one, two or three bytes at the end of the buffer.
         _watch_wait_for_entropy();
         uint32_t last_little_bit = TRNG->DATA.reg;
-        for(size_t j = 0; j <= (buflen % 4); j++) {
+        for(size_t j = 0; j < (buflen % 4); j++) {
             ((uint8_t *)buf)[i * 4 + j] = (last_little_bit >> (j * 8)) & 0xFF;
         }
     }

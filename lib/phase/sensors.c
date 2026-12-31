@@ -145,7 +145,7 @@ void sensors_configure_accel(struct sensor_state_t *state) {
     lis2dw_set_data_rate(LIS2DW_DATA_RATE_LOWEST);        // CTRL1[7:4] = 0001 (1.6Hz)
     lis2dw_set_low_noise_mode(false);                      // CTRL6[2] = 0 (power save)
     lis2dw_set_range(LIS2DW_RANGE_2_G);                    // CTRL6[5:4] = 00 (±2g)
-    lis2dw_configure_wakeup_threshold(1);                  // WU_THS[5:0] = 000001
+    lis2dw_configure_wakeup_threshold(7);                  // WU_THS[5:0] = 7 (~218.75 mg, rejects breathing/typing noise)
     lis2dw_enable_sleep();                                 // WU_DUR[4] = 1 (stationary detect)
     lis2dw_enable_stationary_motion_detection();           // WU_DUR[4] + WU_THS config
     lis2dw_configure_int1(LIS2DW_CTRL4_INT1_WU);          // CTRL4[5] = 1 (INT1 wakeup)

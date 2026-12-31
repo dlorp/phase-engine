@@ -26,10 +26,10 @@
 #define RX_SYNC_TIMEOUT_TICKS 640        // 10 seconds @ 64 Hz (sync search timeout)
 
 // Sync detection parameters.
-// Manchester at 16 bps / 64 Hz: midpoint transitions occur every 4 ticks (one per bit period).
+// Manchester at 16 bps / 64 Hz: 0xAA has 8 bits = 8 midpoint edges = 7 inter-edge intervals.
 #define SYNC_TICKS_PER_EDGE 4            // Expected ticks between consecutive sync transitions
 #define SYNC_TICKS_TOLERANCE 1           // Acceptable jitter (+/- ticks)
-#define SYNC_EDGES_NEEDED 6              // Consecutive good-spaced edges required for sync lock
+#define SYNC_EDGES_NEEDED 7              // 7 consecutive 4-tick intervals lock on bit 7 of 0xAA
 
 // Packet types
 #define PACKET_TYPE_TIME_SYNC 0x01
@@ -178,7 +178,7 @@ static void process_packet(comms_face_state_t *state) {
     // Process based on type
     switch (type) {
         case PACKET_TYPE_TIME_SYNC:
-            if (len == 6) {
+            if (len == 6 || len == 8) {
                 // Extract timestamp (4 bytes, little-endian)
                 uint32_t timestamp =
                     ((uint32_t)state->rx_state.rx_buffer[2] <<  0) |
@@ -191,6 +191,18 @@ static void process_packet(comms_face_state_t *state) {
                     ((int16_t)state->rx_state.rx_buffer[6] << 0) |
                     ((int16_t)state->rx_state.rx_buffer[7] << 8);
 
+                uint8_t subsec_128 = 0xFFu;
+                uint8_t sync_flags = 0u;
+                if (len == 8) {
+                    subsec_128 = state->rx_state.rx_buffer[8];
+                    sync_flags = state->rx_state.rx_buffer[9];
+                    if (subsec_128 >= 128 && subsec_128 != 0xFFu) {
+                        state->rx_error_code = RX_ERROR_INVALID_TYPE;
+                        state->mode = COMMS_MODE_RX_ERROR;
+                        break;
+                    }
+                }
+
                 // Validate timestamp is within a plausible range (2020-01-01 to 2100-12-31).
                 if (timestamp < 1577836800UL || timestamp > 4133980799UL) {
                     state->rx_error_code = RX_ERROR_INVALID_TYPE;
@@ -198,16 +210,18 @@ static void process_packet(comms_face_state_t *state) {
                     break;
                 }
 
-                // Set raw UTC timestamp (also updates top-of-minute alarm + DST cache)
-                movement_set_utc_timestamp(timestamp);
+                // Authoritative sync: aligns subsecond phase & runs Breguet Sympathique auto-trim
+                movement_sync_utc_timestamp_subsec(timestamp, subsec_128, sync_flags);
 
                 // Apply signed timezone offset in minutes (-720..+840) to closest UTZ_* zone
                 if (tz_offset >= -720 && tz_offset <= 840) {
                     uint8_t tz_idx = movement_find_timezone_index_for_offset_min(tz_offset);
                     movement_env_config_t cfg;
                     movement_get_env_config(&cfg);
-                    cfg.timezone_index = tz_idx;
-                    movement_set_env_config(&cfg);
+                    if (cfg.timezone_index != tz_idx) {
+                        cfg.timezone_index = tz_idx;
+                        movement_set_env_config(&cfg);
+                    }
                 }
 
                 state->mode = COMMS_MODE_RX_DONE;

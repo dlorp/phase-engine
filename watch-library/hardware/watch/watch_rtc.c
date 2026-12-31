@@ -126,6 +126,44 @@ void watch_rtc_set_unix_time(unix_timestamp_t unix_time) {
     watch_store_backup_data(tb, TB_BKUP_REG);
 }
 
+void watch_rtc_set_unix_time_subsec(unix_timestamp_t unix_time, uint8_t subsec_128) {
+    if (subsec_128 >= 128) {
+        watch_rtc_set_unix_time(unix_time);
+        return;
+    }
+
+    __disable_irq();
+    rtc_counter_t counter = rtc_get_counter();
+    uint32_t target_mod = ((uint32_t)subsec_128 + 64u) & RTC_CNT_SUBSECOND_MASK;
+    int16_t shift = (int16_t)(((target_mod - (counter & RTC_CNT_SUBSECOND_MASK) + 64u) & RTC_CNT_SUBSECOND_MASK) - 64u);
+    if (shift < 0 && counter < (uint32_t)(-shift)) {
+        shift += 128;
+    }
+    rtc_counter_t new_cnt = counter + (int32_t)shift;
+    if (shift != 0) {
+        rtc_set_counter(new_cnt);
+        for (uint8_t i = 0; i < WATCH_RTC_N_COMP_CB; ++i) {
+            if (comp_callbacks[i].enabled) {
+                comp_callbacks[i].counter += (int32_t)shift;
+            }
+        }
+        scheduled_comp_counter += (int32_t)shift;
+    }
+    unix_timestamp_t tb = unix_time - (new_cnt >> RTC_CNT_DIV) - ((new_cnt & RTC_CNT_SUBSECOND_MASK) >> (RTC_CNT_DIV - 1)) + 1;
+    watch_store_backup_data(tb, TB_BKUP_REG);
+    __enable_irq();
+
+    if (shift != 0) {
+        watch_rtc_schedule_next_comp();
+    }
+}
+
+int64_t watch_rtc_get_ticks128(void) {
+    rtc_counter_t counter = rtc_get_counter();
+    unix_timestamp_t tb = watch_get_backup_data(TB_BKUP_REG);
+    return (((int64_t)tb) << RTC_CNT_DIV) + (int64_t)counter - 64;
+}
+
 unix_timestamp_t watch_rtc_get_unix_time(void) {
     // unix_time = time_backup + counter / RTC_CNT_HZ - 0.5
     rtc_counter_t counter = rtc_get_counter();
@@ -349,12 +387,22 @@ void watch_rtc_enable(bool en) {
 }
 
 void watch_rtc_freqcorr_write(int16_t value, int16_t sign) {
+    static int16_t last_hw_corr = -128;
+    if (value < 0) value = 0;
+    if (value > 127) value = 127;
+    int16_t signed_corr = sign ? -value : value;
+    if (signed_corr == last_hw_corr) {
+        return;
+    }
+
     RTC_FREQCORR_Type data;
+    data.reg = 0;
+    data.bit.VALUE = (uint8_t)value;
+    data.bit.SIGN = sign ? 1 : 0;
 
-    data.bit.VALUE = value;
-    data.bit.SIGN = sign;
-
-    RTC->MODE0.FREQCORR.reg = data.reg; // Setting correction in single write operation
-
-    // We do not sycnronize. We are not in a hurry
+    // SAM L22 Erratum DS80000782: wait for FREQCORR sync before and after write
+    while (RTC->MODE0.SYNCBUSY.bit.FREQCORR);
+    RTC->MODE0.FREQCORR.reg = data.reg;
+    while (RTC->MODE0.SYNCBUSY.bit.FREQCORR);
+    last_hw_corr = signed_corr;
 }

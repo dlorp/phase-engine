@@ -80,6 +80,14 @@ rtc_date_time_t watch_get_init_date_time(void);
  */
 void watch_rtc_set_unix_time(unix_timestamp_t unix_time);
 
+/** @brief Set UTC date/time with optional 1/128 s subsecond phase alignment (0..127; 0xFF = whole-second only).
+ */
+void watch_rtc_set_unix_time_subsec(unix_timestamp_t unix_time, uint8_t subsec_128);
+
+/** @brief Get current UTC time in 1/128 s ticks (7.8125 ms LSB) for subsecond drift metrology.
+ */
+int64_t watch_rtc_get_ticks128(void);
+
 /** @brief Get the current UTC date and time using a unix timestamp
  */ 
 unix_timestamp_t watch_rtc_get_unix_time(void);

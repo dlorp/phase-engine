@@ -70,7 +70,7 @@ void watch_buzzer_play_sequence_with_volume(int8_t *note_sequence, void (*callba
 
     _sequence = note_sequence;
     _cb_finished = callback_on_end;
-    _volume = volume == WATCH_BUZZER_VOLUME_SOFT ? 5 : 25;
+    _volume = (volume == WATCH_BUZZER_VOLUME_WHISPER) ? 2 : (volume == WATCH_BUZZER_VOLUME_SOFT ? 5 : 25);
     _seq_position = 0;
     _tone_ticks = 0;
     _repeat_counter = -1;
@@ -139,7 +139,7 @@ void watch_buzzer_play_raw_source_with_volume(watch_buzzer_raw_source_t raw_sour
     _raw_source = raw_source;
     _userdata = userdata;
     _cb_finished = callback_on_end;
-    _volume = volume == WATCH_BUZZER_VOLUME_SOFT ? 5 : 25;
+    _volume = (volume == WATCH_BUZZER_VOLUME_WHISPER) ? 2 : (volume == WATCH_BUZZER_VOLUME_SOFT ? 5 : 25);
     _seq_position = 0;
     _tone_ticks = 0;
 
@@ -325,13 +325,23 @@ static void _sim_cb_led_fade(void *userData) {
 }
 
 void watch_register_led_fade_callback(watch_cb_t callback) {
+    _sim_led_fade_cb = callback;
+    if (!callback) {
+        watch_led_fade_stop();
+    }
+}
+
+void watch_led_fade_start(void) {
+    if (!_sim_led_fade_cb) return;
+    if (!_sim_led_fade_interval_id) {
+        _sim_led_fade_interval_id = emscripten_set_interval(_sim_cb_led_fade, 1000.0 / 64.0, NULL);
+    }
+}
+
+void watch_led_fade_stop(void) {
     if (_sim_led_fade_interval_id) {
         emscripten_clear_interval(_sim_led_fade_interval_id);
         _sim_led_fade_interval_id = 0;
-    }
-    _sim_led_fade_cb = callback;
-    if (callback) {
-        _sim_led_fade_interval_id = emscripten_set_interval(_sim_cb_led_fade, 1000.0 / 64.0, NULL);
     }
 }
 #endif

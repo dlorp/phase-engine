@@ -162,7 +162,10 @@ typedef union {
         bool phase_engine_enabled : 1;     // bit 0: Phase Engine active (circadian tracking)
         bool circadian_spectral_led : 1;   // bit 1: Circadian spectral backlight enabled
         bool quiet_mute : 1;               // bit 2: Global chime/signal mute (alarms unaffected)
-        uint32_t reserved : 13;            // bits 3..15: reserved for future toggles
+        bool no_sweep : 1;                 // bit 3: Disable face-transition & burst animation sweeps
+        bool chime_enabled : 1;            // bit 4: Global chime/phase-tone master enable
+        bool symp_manual_dirty : 1;        // bit 5: Manual clock edit invalidates Sympathique anchor
+        uint32_t reserved : 10;            // bits 6..15: reserved for future toggles
         uint32_t magic : 16;               // bits 16..31: init sentinel
     } bit;
     uint32_t reg;
@@ -180,14 +183,50 @@ typedef union {
 #define MOVEMENT_ENV_FLAG_PHASE_ENGINE   (1u << 4)
 #define MOVEMENT_ENV_FLAG_QUIET_MUTE     (1u << 5)
 #define MOVEMENT_ENV_FLAG_BUTTON_SOUND   (1u << 6)
+#define MOVEMENT_ENV_FLAG_NO_SWEEP       (1u << 7)
 
 // Unified Comms TLV tags for PACKET_TYPE_CONFIG (0x02) and shell `cfg <hex>`
-#define MOVEMENT_CFG_TLV_TIME_UTC        0x01u  // 5B: uint32 utc + uint8 utz_index (0xFF=unchanged)
+#define MOVEMENT_CFG_TLV_TIME_UTC        0x01u  // 5B or 7B: uint32 utc + uint8 utz_index [+ uint8 subsec_128 + uint8 sync_flags]
 #define MOVEMENT_CFG_TLV_LOCATION        0x02u  // 6B: int16 lat_e2 + int16 lon_e2 + int16 mag_decl_deg10
 #define MOVEMENT_CFG_TLV_ACTIVE_HOURS    0x03u  // 3B: uint8 start_qh + uint8 end_qh + uint8 enabled
 #define MOVEMENT_CFG_TLV_TIDE_PORT       0x04u  // 7B: uint16 lunitidal_min + uint16 range_dm + char station[3]
 #define MOVEMENT_CFG_TLV_DISPLAY_PREFS   0x05u  // 2B: uint8 mask + uint8 values (MOVEMENT_ENV_FLAG_* bits)
 #define MOVEMENT_CFG_TLV_FORECAST_7DAY   0x06u  // 28B or 35B: 7 days * {uint16 daylight_min, int16 temp_c10 [, uint8 baseline]}
+#define MOVEMENT_CFG_TLV_SYMP_CFG        0x07u  // 4B: uint8 mode (0..2) + int8 t0_c10_off + uint8 beta_num + uint8 flags
+
+// Sympathique sync_flags bitmask (TLV 0x01 v2 and Optical PACKET_TYPE_TIME_SYNC v2)
+#define MOVEMENT_SYMP_SYNC_SUBSEC_VALID  (1u << 0)
+#define MOVEMENT_SYMP_SYNC_TIME_IS_CAL   (1u << 1)
+#define MOVEMENT_SYMP_SYNC_NO_TRIM       (1u << 2)
+#define MOVEMENT_SYMP_SYNC_RESET_TRIM    (1u << 3)
+
+#define MOVEMENT_SYMP_MAGIC              0x53594D31u  // "SYM1"
+#define MOVEMENT_SYMP_VERSION            1u
+#define MOVEMENT_SYMP_HIST_MAX           10u
+
+typedef struct __attribute__((packed)) {
+    uint16_t dt_hours;       // elapsed hours since prior anchor (clamped to 65535)
+    int16_t  err_ticks128;   // signed error in 1/128 s ticks (+ = watch ran fast)
+    int16_t  base_cppm;      // learned base rate after update in 0.01 ppm
+} movement_symp_hist_entry_t;
+
+typedef struct __attribute__((packed)) {
+    uint32_t magic;
+    uint8_t  version;
+    uint8_t  mode;             // 0=off, 1=static+aging, 2=+Harrison H4 thermal parabola
+    uint8_t  beta_num;         // default 94 (~-0.035 ppm/C^2 in Q8/1000)
+    int8_t   t0_c10_offset;    // turnover offset from 25.0 C in 0.1 C (-127..127)
+    int32_t  base_q8;          // learned static+aging rate in Q8 FREQCORR LSBs
+    uint32_t anchor_utc;       // UTC seconds of last valid sync anchor
+    uint8_t  anchor_subsec128; // 0..127 (or 0xFF if whole-second)
+    uint8_t  anchor_mode;      // symp mode active when anchor was recorded
+    uint8_t  sync_count;       // valid trim updates applied (saturates at 255)
+    uint8_t  hist_head;        // next write index in hist[]
+    uint8_t  hist_count;       // valid entries in hist[] (0..10)
+    uint8_t  reserved;
+    movement_symp_hist_entry_t hist[MOVEMENT_SYMP_HIST_MAX];
+    uint8_t  crc8;
+} movement_symp_state_t;
 
 typedef struct {
     uint32_t magic;
@@ -476,6 +515,9 @@ void movement_set_utc_date_time(watch_date_time_t date_time);
 void movement_set_local_date_time(watch_date_time_t date_time);
 void movement_set_utc_timestamp(uint32_t timestamp);
 
+/** @brief Authoritative external time sync (Optical RX / WebSerial): aligns subsecond phase and runs Breguet Sympathique auto-regulation. */
+void movement_sync_utc_timestamp_subsec(uint32_t utc, uint8_t subsec_128, uint8_t sync_flags);
+
 bool movement_button_should_sound(void);
 void movement_set_button_should_sound(bool value);
 
@@ -557,6 +599,27 @@ void movement_set_circadian_spectral_led_enabled(bool enabled);
 bool movement_is_quiet_muted(void);
 void movement_set_quiet_muted(bool muted);
 
+/** @brief Global animation-sweep kill switch (true = instant snap, skips sweeps & burst reveals). */
+bool movement_is_no_sweep_enabled(void);
+void movement_set_no_sweep_enabled(bool disabled);
+
+/** @brief Unified global chime enable gate (hourly signal & Phase tones; alarms unaffected). */
+bool movement_is_chime_enabled(void);
+void movement_set_chime_enabled(bool enabled);
+bool movement_chime_should_sound(void);
+
+/** @brief Breguet Pendule Sympathique auto-regulation telemetry & configuration API. */
+void movement_get_symp_state(movement_symp_state_t *out);
+bool movement_set_symp_config(uint8_t mode, int8_t t0_c10_off, uint8_t beta_num, bool reset_trim);
+int16_t movement_symp_get_hw_corr(void);
+int32_t movement_symp_get_thermal_q8(void);
+int32_t movement_symp_q8_to_cppm(int32_t q8);
+
+#ifdef PHASE_ENGINE_ENABLED
+/** @brief Play Phase-dependent 5-limit Just Intonation orchestric motif (or silent Red ember in sleep). */
+void movement_play_phase_tone(uint8_t zone_idx);
+#endif
+
 // If the board has a temperature sensor, this function will give you the temperature in degrees celsius.
 // If the board has multiple temperature sensors, it will use the most accurate one available.
 // If the board has no temperature sensors, it will return 0xFFFFFFFF.
@@ -569,3 +632,10 @@ typedef struct sleep_tracker_state_t sleep_tracker_state_t;
 
 // Get global sleep tracker state for smart alarm light sleep detection
 sleep_tracker_state_t* movement_get_sleep_tracker_state(void);
+
+// Shared RAM circadian score store (avoids duplicate static BSS & redundant flash reads)
+struct circadian_data_t;
+const struct circadian_data_t* movement_get_circadian_data(void);
+
+/// @brief Return total number of configured watch faces in movement_config.h.
+uint8_t movement_get_num_faces(void);
