@@ -58,6 +58,33 @@
 #define MOVEMENT_DEFAULT_QUIET_MUTE false
 #endif
 
+#ifndef MOVEMENT_DEFAULT_NO_SWEEP
+#define MOVEMENT_DEFAULT_NO_SWEEP false
+#endif
+
+#ifndef MOVEMENT_DEFAULT_CHIME_ENABLED
+#define MOVEMENT_DEFAULT_CHIME_ENABLED false
+#endif
+
+// Breguet Pendule Sympathique auto-regulation default mode:
+// 0 = off, 1 = static+aging auto-trim, 2 = auto-trim + Harrison H4 thermal parabola
+#ifndef MOVEMENT_DEFAULT_SYMP_MODE
+#define MOVEMENT_DEFAULT_SYMP_MODE 2
+#endif
+
+// Build identity & 32-bit capability manifest (overridden by apply_build_config.py)
+#ifndef MOVEMENT_BUILD_PRESET
+#define MOVEMENT_BUILD_PRESET "custom"
+#endif
+
+#ifndef MOVEMENT_BUILD_BOARD
+#define MOVEMENT_BUILD_BOARD "sensorwatch_pro"
+#endif
+
+#ifndef MOVEMENT_BUILD_CAPS
+#define MOVEMENT_BUILD_CAPS 0x00000000UL
+#endif
+
 // env_cfg.bin: Navigation and marine/almanac defaults (updatable live via Unified Comms)
 #ifndef MOVEMENT_DEFAULT_DECLINATION_DEG10
 #define MOVEMENT_DEFAULT_DECLINATION_DEG10 0    // tenths of a degree (-1800..1800)

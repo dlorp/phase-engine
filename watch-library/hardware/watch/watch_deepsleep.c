@@ -151,6 +151,10 @@ static void _watch_disable_all_pins_except_rtc(void) {
 }
 
 static void _watch_disable_all_peripherals_except_slcd(void) {
+#ifdef SMOOTH_LED_FADE
+    watch_led_fade_stop();
+#endif
+    watch_buzzer_abort_sequence();
     watch_disable_leds();
     watch_disable_buzzer();
     watch_disable_adc();

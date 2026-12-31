@@ -48,7 +48,7 @@ typedef struct {
 } circadian_sleep_night_t;
 
 // 7-day rolling window for score calculation
-typedef struct {
+typedef struct circadian_data_t {
     circadian_sleep_night_t nights[7];  // 7 nights of sleep data
     uint8_t write_index;                 // Circular buffer write position
     uint16_t active_hours_start_min;     // Active hours start (minutes since midnight)

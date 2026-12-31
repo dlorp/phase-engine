@@ -176,9 +176,8 @@ static void _refresh_oracle(oracle_face_state_t *state) {
     state->moon_phase  = _moon_phase(year, month, day);
     state->day_of_year = (uint16_t)watch_utility_days_since_new_year(year, month, day);
 
-    circadian_data_t circ = {0};
-    circadian_data_load_from_flash(&circ);
-    state->circadian_score = circadian_score_calculate(&circ);
+    const circadian_data_t *circ = movement_get_circadian_data();
+    state->circadian_score = circ ? circadian_score_calculate(circ) : 0;
 
     // Birthday check (compile-time defines, zero overhead)
 #if defined(ORACLE_BIRTH_MONTH) && defined(ORACLE_BIRTH_DAY)

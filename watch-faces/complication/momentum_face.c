@@ -109,7 +109,9 @@ bool momentum_face_loop(movement_event_t event, void *context) {
             movement_move_to_face(0);
             break;
         case EVENT_TIMEOUT:
-            movement_move_to_face(1);
+        case EVENT_LOW_ENERGY_UPDATE:
+            movement_state.playlist_mode_active = false;
+            movement_move_to_face(0);
             break;
         default:
             return movement_default_loop_handler(event);

@@ -39,6 +39,7 @@ static void cb_watch_buzzer_raw_source(void);
 
 #ifdef SMOOTH_LED_FADE
 static void (*_cb_led_fade)(void) = NULL;
+static volatile bool _led_fade_active = false;
 #endif
 
 static uint16_t _seq_position;
@@ -89,6 +90,14 @@ void watch_buzzer_play_sequence(int8_t *note_sequence, void (*callback_on_end)(v
     watch_buzzer_play_sequence_with_volume(note_sequence, callback_on_end, WATCH_BUZZER_VOLUME_LOUD);
 }
 
+static uint8_t _volume_to_duty(watch_buzzer_volume_t volume) {
+    switch (volume) {
+        case WATCH_BUZZER_VOLUME_WHISPER: return 2;
+        case WATCH_BUZZER_VOLUME_SOFT:    return 5;
+        default:                          return 25;
+    }
+}
+
 void watch_buzzer_play_sequence_with_volume(int8_t *note_sequence, void (*callback_on_end)(void), watch_buzzer_volume_t volume) {
     // Abort any previous sequence
     watch_buzzer_abort_sequence();
@@ -101,7 +110,7 @@ void watch_buzzer_play_sequence_with_volume(int8_t *note_sequence, void (*callba
     watch_set_buzzer_off();
     _sequence = note_sequence;
     _cb_finished = callback_on_end;
-    _volume = volume == WATCH_BUZZER_VOLUME_SOFT ? 5 : 25;
+    _volume = _volume_to_duty(volume);
     _seq_position = 0;
     _tone_ticks = 0;
     _repeat_counter = -1;
@@ -170,7 +179,7 @@ void watch_buzzer_play_raw_source_with_volume(watch_buzzer_raw_source_t raw_sour
     _raw_source = raw_source;
     _userdata = userdata;
     _cb_finished = callback_on_end;
-    _volume = volume == WATCH_BUZZER_VOLUME_SOFT ? 5 : 25;
+    _volume = _volume_to_duty(volume);
     _seq_position = 0;
     _tone_ticks = 0;
     // prepare buzzer
@@ -218,10 +227,9 @@ void watch_buzzer_abort_sequence(void) {
     }
 
 #ifdef SMOOTH_LED_FADE
-    // Clear buzzer TC0 callback, and keep TC0 running if an LED fade callback is registered
-    // so buzzer playback/abort does not kill subsequent LED fade-in/fade-out steps.
+    // Clear buzzer TC0 callback; stop TC0 unless an LED fade is actively stepping.
     _cb_tc0 = NULL;
-    if (!_cb_led_fade) {
+    if (!_led_fade_active) {
         _tc0_stop();
     }
 #else
@@ -250,10 +258,24 @@ void watch_buzzer_register_global_callbacks(watch_cb_t cb_start, watch_cb_t cb_s
 #ifdef SMOOTH_LED_FADE
 void watch_register_led_fade_callback(watch_cb_t callback) {
     _cb_led_fade = callback;
-    if (callback && !tc_is_enabled(0)) {
-        // TC0 needs to be running for LED fade
+    if (!callback) {
+        watch_led_fade_stop();
+    }
+}
+
+void watch_led_fade_start(void) {
+    if (!_cb_led_fade) return;
+    _led_fade_active = true;
+    if (!tc_is_enabled(0)) {
         _tc0_initialize();
         _tc0_start();
+    }
+}
+
+void watch_led_fade_stop(void) {
+    _led_fade_active = false;
+    if (!_buzzer_is_active && tc_is_enabled(0)) {
+        _tc0_stop();
     }
 }
 #endif
@@ -264,7 +286,7 @@ void irq_handler_tc0(void) {
         _cb_tc0();
     }
 #ifdef SMOOTH_LED_FADE
-    if (_cb_led_fade) {
+    if (_led_fade_active && _cb_led_fade) {
         _cb_led_fade();
     }
 #endif
@@ -307,8 +329,11 @@ void watch_disable_buzzer(void) {
 }
 
 void watch_set_buzzer_period_and_duty_cycle(uint32_t period, uint8_t duty) {
+    if (duty > 50) duty = 50;
+    uint32_t cc = (period * (uint32_t)duty) / 100u;
+    if (duty > 0 && cc == 0) cc = 1;
     tcc_set_period(0, period, true);
-    tcc_set_cc(0, (WATCH_BUZZER_TCC_CHANNEL) % 4, period / (100 / duty), true);
+    tcc_set_cc(0, (WATCH_BUZZER_TCC_CHANNEL) % 4, cc, true);
     // The buzzer determines the period, which means that if the LED was active before it will flicker
     // Update the LED duty cycle to match the new period required by the buzzer.
     if (_led_is_active) {
@@ -454,14 +479,14 @@ void watch_set_led_color(uint8_t red, uint8_t green) {
 }
 
 static void _watch_set_led_duty_cycle(uint32_t period, uint8_t red, uint8_t green, uint8_t blue) {
-    tcc_set_cc(0, (WATCH_RED_TCC_CHANNEL) % 4, ((period * (uint32_t)red * 1000ull) / 255000ull), true);
+    tcc_set_cc(0, (WATCH_RED_TCC_CHANNEL) % 4, (period * (uint32_t)red + 127u) / 255u, true);
 #ifdef WATCH_GREEN_TCC_CHANNEL
-    tcc_set_cc(0, (WATCH_GREEN_TCC_CHANNEL) % 4, ((period * (uint32_t)green * 1000ull) / 255000ull), true);
+    tcc_set_cc(0, (WATCH_GREEN_TCC_CHANNEL) % 4, (period * (uint32_t)green + 127u) / 255u, true);
 #else
     (void) green; // silence warning
 #endif
 #ifdef WATCH_BLUE_TCC_CHANNEL
-    tcc_set_cc(0, (WATCH_BLUE_TCC_CHANNEL) % 4, ((period * (uint32_t)blue * 1000ull) / 255000ull), true);
+    tcc_set_cc(0, (WATCH_BLUE_TCC_CHANNEL) % 4, (period * (uint32_t)blue + 127u) / 255u, true);
 #else
     (void) blue; // silence warning
 #endif

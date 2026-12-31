@@ -28,10 +28,12 @@
           "tide": { "station_code": "ANC", "lunitidal_min": 318, "range_dm": 88 },
           "clock_24h": false,
           "use_imperial_units": false,
+          "no_sweep": false,
+          "symp_mode": 2,
           "active_hours": { "enabled": true, "start_qh": 16, "end_qh": 92 },
           "led": { "red": 0, "green": 15, "blue": 0, "duration": 1, "smooth_fade": true, "circadian_spectral": true },
           "audio": {
-            "button_sound": true, "quiet_mute": false,
+            "button_sound": true, "quiet_mute": false, "chime_enabled": true,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
             "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
           },
@@ -70,10 +72,12 @@
           "tide": { "station_code": "---", "lunitidal_min": 0, "range_dm": 0 },
           "clock_24h": true,
           "use_imperial_units": false,
+          "no_sweep": false,
+          "symp_mode": 2,
           "active_hours": { "enabled": true, "start_qh": 20, "end_qh": 92 },
           "led": { "red": 15, "green": 0, "blue": 0, "duration": 2, "smooth_fade": true, "circadian_spectral": false },
           "audio": {
-            "button_sound": true, "quiet_mute": false,
+            "button_sound": true, "quiet_mute": false, "chime_enabled": false,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
             "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
           },
@@ -111,10 +115,12 @@
           "tide": { "station_code": "---", "lunitidal_min": 0, "range_dm": 0 },
           "clock_24h": false,
           "use_imperial_units": false,
+          "no_sweep": true,
+          "symp_mode": 1,
           "active_hours": { "enabled": true, "start_qh": 24, "end_qh": 92 },
           "led": { "red": 0, "green": 15, "blue": 0, "duration": 1, "smooth_fade": true, "circadian_spectral": false },
           "audio": {
-            "button_sound": true, "quiet_mute": false,
+            "button_sound": true, "quiet_mute": false, "chime_enabled": false,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
             "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
           },
@@ -150,10 +156,12 @@
           "tide": { "station_code": "---", "lunitidal_min": 0, "range_dm": 0 },
           "clock_24h": true,
           "use_imperial_units": false,
+          "no_sweep": true,
+          "symp_mode": 2,
           "active_hours": { "enabled": true, "start_qh": 20, "end_qh": 92 },
           "led": { "red": 15, "green": 4, "blue": 0, "duration": 1, "smooth_fade": true, "circadian_spectral": false },
           "audio": {
-            "button_sound": false, "quiet_mute": true,
+            "button_sound": false, "quiet_mute": true, "chime_enabled": false,
             "button_volume": "SOFT", "signal_volume": "SOFT", "alarm_volume": "LOUD",
             "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
           },
@@ -192,10 +200,12 @@
           "tide": { "station_code": "---", "lunitidal_min": 0, "range_dm": 0 },
           "clock_24h": true,
           "use_imperial_units": false,
+          "no_sweep": false,
+          "symp_mode": 2,
           "active_hours": { "enabled": true, "start_qh": 20, "end_qh": 92 },
           "led": { "red": 15, "green": 6, "blue": 0, "duration": 2, "smooth_fade": true, "circadian_spectral": false },
           "audio": {
-            "button_sound": true, "quiet_mute": false,
+            "button_sound": true, "quiet_mute": false, "chime_enabled": false,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
             "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
           },

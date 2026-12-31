@@ -56,7 +56,8 @@ static void clock_indicate_alarm() {
 }
 
 static void clock_indicate_time_signal(clock_state_t *state) {
-    clock_indicate(WATCH_INDICATOR_BELL, state->time_signal_enabled);
+    state->time_signal_enabled = movement_is_chime_enabled();
+    clock_indicate(WATCH_INDICATOR_BELL, state->time_signal_enabled && !movement_is_quiet_muted());
 }
 
 static void clock_indicate_24h() {
@@ -107,7 +108,9 @@ static void clock_check_battery_periodically(clock_state_t *state, watch_date_ti
 }
 
 static void clock_toggle_time_signal(clock_state_t *state) {
-    state->time_signal_enabled = !state->time_signal_enabled;
+    bool next = !movement_is_chime_enabled();
+    movement_set_chime_enabled(next);
+    state->time_signal_enabled = next;
     clock_indicate_time_signal(state);
 }
 
@@ -267,9 +270,19 @@ bool clock_face_loop(movement_event_t event, void *context) {
             // reaches movement_default_loop_handler() for Tertiary/Playlist without flipping chime.
             break;
         case EVENT_BACKGROUND_TASK:
-            // uncomment this line to snap back to the clock face when the hour signal sounds:
-            // movement_move_to_face(state->watch_face_index);
-            movement_play_signal();
+            // Respect unified global chime gate & quiet_mute
+            if (movement_chime_should_sound()) {
+#ifdef PHASE_ENGINE_ENABLED
+                extern volatile movement_state_t movement_state;
+                if (movement_get_reserved().bit.phase_engine_enabled) {
+                    movement_play_phase_tone((uint8_t)playlist_get_zone((const playlist_state_t *)&movement_state.playlist));
+                } else {
+                    movement_play_signal();
+                }
+#else
+                movement_play_signal();
+#endif
+            }
             break;
         default:
             return movement_default_loop_handler(event);
@@ -285,8 +298,9 @@ void clock_face_resign(void *context) {
 movement_watch_face_advisory_t clock_face_advise(void *context) {
     movement_watch_face_advisory_t retval = { 0 };
     clock_state_t *state = (clock_state_t *) context;
+    state->time_signal_enabled = movement_is_chime_enabled();
 
-    if (state->time_signal_enabled) {
+    if (movement_chime_should_sound()) {
         watch_date_time_t date_time = movement_get_local_date_time();
         retval.wants_background_task = date_time.unit.minute == 0;
     }

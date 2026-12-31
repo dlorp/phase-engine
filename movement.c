@@ -481,30 +481,33 @@ static void _movement_handle_button_presses(uint32_t pending_events) {
     }
 }
 
+static void _symp_apply_dither_step(bool sample_temp);
+
 static void _movement_handle_top_of_minute(void) {
     watch_date_time_t date_time = watch_rtc_get_date_time();
 
-    // update the DST offset cache every 30 minutes, since someplace in the world could change.
-    if (date_time.unit.minute % 30 == 0) {
+    // Update DST offset cache at top of hour (avoids scanning 41 zones every 30 min)
+    if (date_time.unit.minute == 0) {
         _movement_update_dst_offset_cache();
+    }
+
+    // Breguet Pendule Sympathique + Harrison H4 thermal parabola: 10-min sigma-delta dither
+    if (date_time.unit.minute % 10 == 0) {
+        _symp_apply_dither_step(true);
     }
 
     // Use local time for all circadian, active-hours, and sleep-window boundaries
     watch_date_time_t local_dt = movement_get_local_date_time();
     
-    // Stream 4: Save sleep tracking data to flash periodically
-    // Save once per hour during sleep window to batch writes and reduce flash wear
-    // Also save at end of sleep window to persist the complete night.
-    // End-of-sleep hour is user-configurable via BKUP[2] (active hours start = wake-up time).
+    // Stream 4: Commit sleep orientation log once at end-of-sleep (protects RWWEE wear budget)
     if (movement_state.has_lis2dw) {
         movement_active_hours_t active_hours = movement_get_active_hours();
         uint8_t sleep_end_hour = active_hours.bit.start_quarter_hours / 4;
+        uint8_t sleep_end_min = (active_hours.bit.start_quarter_hours % 4) * 15;
         bool is_end_of_sleep = (active_hours.bit.enabled &&
                                 local_dt.unit.hour == sleep_end_hour &&
-                                local_dt.unit.minute == 0);
-        bool is_hourly_save = (local_dt.unit.minute == 0);
-        
-        if (is_end_of_sleep || (is_hourly_save && is_sleep_window())) {
+                                local_dt.unit.minute == sleep_end_min);
+        if (is_end_of_sleep) {
             sleep_tracking_save_to_flash();
         }
     }
@@ -531,6 +534,20 @@ static void _movement_handle_top_of_minute(void) {
     static bool was_in_sleep_window = false;
     bool now_in_sleep_window = is_sleep_window();
     
+    // 1-minute Cole-Kripke epoch classification while sleep tracking session is active
+    if (global_sleep_tracker.tracking_active) {
+        uint16_t epoch_activity = 0;
+        uint8_t epoch_light = 0;
+#ifdef PHASE_ENGINE_ENABLED
+        epoch_activity = movement_state.sensors.epoch_movement_count;
+        movement_state.sensors.epoch_movement_count = 0;
+        uint16_t lux = sensors_get_lux((const struct sensor_state_t *)&movement_state.sensors);
+        epoch_light = (lux > 255) ? 255u : (uint8_t)lux;
+#endif
+        bool epoch_asleep = sleep_tracker_classify_epoch(&global_sleep_tracker, epoch_activity, epoch_light);
+        sleep_tracker_update_metrics(&global_sleep_tracker, epoch_asleep);
+    }
+
     if (now_in_sleep_window && !was_in_sleep_window) {
         // Entering sleep window (e.g., 23:00) - start new session
         sleep_tracker_start_session(&global_sleep_tracker);
@@ -539,6 +556,18 @@ static void _movement_handle_top_of_minute(void) {
     } else if (!now_in_sleep_window && was_in_sleep_window) {
         // Leaving sleep window (e.g., 04:00) - end session
         sleep_tracker_end_session(&global_sleep_tracker);
+#ifdef PHASE_ENGINE_ENABLED
+        // Wire wake onset into metrics engine (fixes metric_wk and powers ultradian tracking)
+        if (global_sleep_tracker.sleep_offset_time != 0) {
+            watch_date_time_t wake_dt = watch_utility_date_time_from_unix_time(
+                global_sleep_tracker.sleep_offset_time,
+                movement_get_current_timezone_offset()
+            );
+            metrics_set_wake_onset((metrics_engine_t *)&movement_state.metrics, wake_dt.unit.hour, wake_dt.unit.minute);
+        } else {
+            metrics_set_wake_onset((metrics_engine_t *)&movement_state.metrics, local_dt.unit.hour, local_dt.unit.minute);
+        }
+#endif
         
         // Export completed night data to Circadian Score system
         if (global_sleep_tracker.total_sleep_minutes > 0) {
@@ -590,8 +619,11 @@ static void _movement_handle_top_of_minute(void) {
         }
 
         if (movement_state.metric_tick_count < 15) {
-            // PR #66: Sample lux every minute (skip on 15th min; sensors_update samples it)
-            sensors_sample_lux((struct sensor_state_t *)&movement_state.sensors);
+            // Sample lux every 5 min when awake (or every 5 min if tracking sleep; skip confirmed sleep storms)
+            if ((movement_state.metric_tick_count % 5 == 0) &&
+                (!now_in_sleep_window || global_sleep_tracker.tracking_active)) {
+                sensors_sample_lux((struct sensor_state_t *)&movement_state.sensors);
+            }
             if (sensors_get_lux((const struct sensor_state_t *)&movement_state.sensors) > 10 &&
                 movement_state.sensors.hourly_light_minutes < 60) {
                 movement_state.sensors.hourly_light_minutes++;
@@ -681,21 +713,14 @@ static void _movement_handle_top_of_minute(void) {
             // Update playlist
             playlist_update((playlist_state_t *)&movement_state.playlist, phase_score, &snapshot);
 
-            // Zone transition handling: switch playlist face and play YM-2149 PSG chime during active hours
+            // Zone transition handling: switch playlist face and play 5-limit JI Phase tone (gated by global chime)
             phase_zone_t new_zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
             if (new_zone != prev_zone) {
                 if (movement_state.playlist_mode_active) {
                     uint8_t zone_face_idx = _movement_get_zone_face_index(new_zone);
                     movement_move_to_face(zone_face_idx);
                 }
-                if (!is_sleep_window() && movement_button_should_sound()) {
-                    // Map zones to YM-2149 PSG arpeggios: Emergence=Sol, Momentum=Sap, Active=Hum, Descent=Dew
-                    static const uint8_t zone_to_psg[4] = {0, 2, 3, 1};
-                    const int8_t *seq = psg_tone_for_score(zone_to_psg[(uint8_t)new_zone & 0x03]);
-                    if (seq != NULL) {
-                        movement_play_sequence((int8_t *)seq, BUZZER_PRIORITY_SIGNAL);
-                    }
-                }
+                movement_play_phase_tone((uint8_t)new_zone);
             }
 
             // Phase 4D: Detect anomalies and trigger chimes if needed
@@ -831,13 +856,14 @@ static void _movement_resolve_backlight_rgb(uint8_t *out_r, uint8_t *out_g, uint
         phase_zone_t zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
         bool night = is_sleep_window();
 
-        // Circadian spectral backlight: Amber (Emergence/Active) -> Deep 2200K (Momentum) -> 630nm Red (Descent/Sleep)
+        // Circadian spectral backlight: capped Red PWM (perceptually ~80%, -37% CR2016 sag)
+        // Amber (Emergence/Active) -> Deep 2200K (Momentum) -> 630nm Red (Descent/Sleep)
         if (night || zone == ZONE_DESCENT) {
-            r = 255; g = 0; b = 0;
+            r = 160; g = 0; b = 0;
         } else if (zone == ZONE_MOMENTUM) {
-            r = 255; g = 88; b = 0;
+            r = 160; g = 56; b = 0;
         } else {
-            r = 255; g = 149; b = 0;
+            r = 160; g = 94; b = 0;
         }
 
         // Ambient-adaptive dimming (Pro ALS-PT19 photopic sensor, or soft ember in sleep window)
@@ -845,7 +871,9 @@ static void _movement_resolve_backlight_rgb(uint8_t *out_r, uint8_t *out_g, uint
 #ifdef HAS_IR_SENSOR
         if (sensors_is_lux_healthy((const struct sensor_state_t *)&movement_state.sensors)) {
             uint16_t lux = sensors_get_lux((const struct sensor_state_t *)&movement_state.sensors);
-            if (lux < 5) {
+            if (lux > 250) {
+                scale = 30; // Bright daylight: save CR2016 current
+            } else if (lux < 5) {
                 scale = night ? 25 : 40;
             } else if (lux < 100) {
                 scale = night ? 40 : 70;
@@ -862,7 +890,7 @@ static void _movement_resolve_backlight_rgb(uint8_t *out_r, uint8_t *out_g, uint
             r = (uint8_t)(((uint16_t)r * scale) / 100u);
             g = (uint8_t)(((uint16_t)g * scale) / 100u);
             b = (uint8_t)(((uint16_t)b * scale) / 100u);
-            if (r < 48) r = 48; // Always keep a clearly legible dark-adapted ember
+            if (r < 40) r = 40; // Always keep a clearly legible dark-adapted ember
         }
     }
 #endif
@@ -879,7 +907,7 @@ void movement_illuminate_led(void) {
         movement_state.light_on = true;
         
 #ifdef SMOOTH_LED_FADE
-        // Disarm TC0 fade ISR before mutating target/step, then arm fade-in last
+        // Disarm TC0 fade ISR before mutating target/step, then arm fade-in and start TC0 on demand
         movement_volatile_state.led_fade.mode = 0;
         movement_volatile_state.led_fade.step = 0;
         movement_volatile_state.led_fade.target_r = r;
@@ -887,6 +915,7 @@ void movement_illuminate_led(void) {
         movement_volatile_state.led_fade.target_b = b;
         watch_set_led_color_rgb(0, 0, 0);
         movement_volatile_state.led_fade.mode = 1;  // fade-in (300ms, 20 steps @ 64 Hz)
+        watch_led_fade_start();
 #else
         // Instant-on (original behavior)
         watch_set_led_color_rgb(r, g, b);
@@ -913,6 +942,7 @@ void movement_force_led_on(uint8_t red, uint8_t green, uint8_t blue) {
     movement_state.light_on = true;
 #ifdef SMOOTH_LED_FADE
     movement_volatile_state.led_fade.mode = 0;
+    watch_led_fade_stop();
     movement_volatile_state.led_fade.target_r = red;
     movement_volatile_state.led_fade.target_g = green;
     movement_volatile_state.led_fade.target_b = blue;
@@ -942,9 +972,11 @@ void movement_force_led_off(void) {
             movement_volatile_state.led_fade.target_b = movement_state.settings.bit.led_blue_color | (movement_state.settings.bit.led_blue_color << 4);
         }
         movement_volatile_state.led_fade.mode = 2;  // fade-out (500ms, 32 steps @ 64 Hz)
-        // Note: movement_state.light_on will be set to false by cb_led_fade_step when fade completes
+        watch_led_fade_start();
+        // Note: movement_state.light_on will be set to false and TC0 stopped when fade completes
     } else {
         movement_volatile_state.led_fade.mode = 0;
+        watch_led_fade_stop();
         watch_set_led_off();
     }
 #else
@@ -1284,12 +1316,17 @@ void movement_set_local_date_time(watch_date_time_t date_time) {
 void movement_set_utc_timestamp(uint32_t timestamp) {
     watch_rtc_set_unix_time(timestamp);
 
+    // Manual time edits invalidate Breguet Sympathique anchor (prevents false trims)
+    movement_reserved_t res = movement_get_reserved();
+    if (!res.bit.symp_manual_dirty) {
+        res.bit.symp_manual_dirty = true;
+        movement_set_reserved(res);
+    }
+
     // If the time was changed, the top of the minute alarm needs to be reset accordingly
     _movement_set_top_of_minute_alarm();
 
-    // this may seem wasteful, but if the user's local time is in a zone that observes DST,
-    // they may have just crossed a DST boundary, which means the next call to this function
-    // could require a different offset to force local time back to UTC. Quelle horreur!
+    // Refresh DST offset cache in case a DST boundary was crossed
     _movement_update_dst_offset_cache();
 }
 
@@ -1503,7 +1540,8 @@ void movement_set_active_hours(movement_active_hours_t settings) {
 }
 
 #define MOVEMENT_RESERVED_LEGACY_MAGIC 0x5045u  // Legacy "PE" sentinel (bit 0 only)
-#define MOVEMENT_RESERVED_INIT_MAGIC   0x5046u  // Extended "PF" sentinel (bits 0..2 valid)
+#define MOVEMENT_RESERVED_V2_MAGIC     0x5046u  // Previous "PF" sentinel (bits 0..2 valid)
+#define MOVEMENT_RESERVED_INIT_MAGIC   0x5047u  // Extended "PG" sentinel (bits 0..5 valid)
 
 movement_reserved_t movement_get_reserved(void) {
     movement_reserved_t settings;
@@ -1511,19 +1549,33 @@ movement_reserved_t movement_get_reserved(void) {
 
     uint16_t magic = (uint16_t)(settings.reg >> 16);
     if (settings.reg == 0 || settings.reg == 0xFFFFFFFF ||
-        (magic != MOVEMENT_RESERVED_INIT_MAGIC && magic != MOVEMENT_RESERVED_LEGACY_MAGIC)) {
+        (magic != MOVEMENT_RESERVED_INIT_MAGIC &&
+         magic != MOVEMENT_RESERVED_V2_MAGIC &&
+         magic != MOVEMENT_RESERVED_LEGACY_MAGIC)) {
         settings.reg = ((uint32_t)MOVEMENT_RESERVED_INIT_MAGIC << 16);
         settings.bit.phase_engine_enabled = MOVEMENT_DEFAULT_PHASE_ENGINE_BOOT;
         settings.bit.circadian_spectral_led = MOVEMENT_DEFAULT_CIRCADIAN_SPECTRAL_LED;
         settings.bit.quiet_mute = MOVEMENT_DEFAULT_QUIET_MUTE;
+        settings.bit.no_sweep = MOVEMENT_DEFAULT_NO_SWEEP;
+        settings.bit.chime_enabled = MOVEMENT_DEFAULT_CHIME_ENABLED;
+        settings.bit.symp_manual_dirty = false;
         movement_set_reserved(settings);
     } else if (magic == MOVEMENT_RESERVED_LEGACY_MAGIC) {
-        // Migrate legacy BKUP[3]: preserve bit 0, seed new bits 1..2 from defaults
         bool pe_enabled = (bool)(settings.reg & 1u);
         settings.reg = ((uint32_t)MOVEMENT_RESERVED_INIT_MAGIC << 16);
         settings.bit.phase_engine_enabled = pe_enabled;
         settings.bit.circadian_spectral_led = MOVEMENT_DEFAULT_CIRCADIAN_SPECTRAL_LED;
         settings.bit.quiet_mute = MOVEMENT_DEFAULT_QUIET_MUTE;
+        settings.bit.no_sweep = MOVEMENT_DEFAULT_NO_SWEEP;
+        settings.bit.chime_enabled = MOVEMENT_DEFAULT_CHIME_ENABLED;
+        settings.bit.symp_manual_dirty = false;
+        movement_set_reserved(settings);
+    } else if (magic == MOVEMENT_RESERVED_V2_MAGIC) {
+        uint32_t low3 = settings.reg & 0x07u;
+        settings.reg = ((uint32_t)MOVEMENT_RESERVED_INIT_MAGIC << 16) | low3;
+        settings.bit.no_sweep = MOVEMENT_DEFAULT_NO_SWEEP;
+        settings.bit.chime_enabled = MOVEMENT_DEFAULT_CHIME_ENABLED;
+        settings.bit.symp_manual_dirty = false;
         movement_set_reserved(settings);
     }
 
@@ -1554,6 +1606,66 @@ void movement_set_quiet_muted(bool muted) {
     res.bit.quiet_mute = muted;
     movement_set_reserved(res);
 }
+
+bool movement_is_no_sweep_enabled(void) {
+    return movement_get_reserved().bit.no_sweep;
+}
+
+void movement_set_no_sweep_enabled(bool disabled) {
+    movement_reserved_t res = movement_get_reserved();
+    res.bit.no_sweep = disabled;
+    movement_set_reserved(res);
+}
+
+bool movement_is_chime_enabled(void) {
+    return movement_get_reserved().bit.chime_enabled;
+}
+
+void movement_set_chime_enabled(bool enabled) {
+    movement_reserved_t res = movement_get_reserved();
+    res.bit.chime_enabled = enabled;
+    movement_set_reserved(res);
+}
+
+bool movement_chime_should_sound(void) {
+    return movement_is_chime_enabled() && !movement_is_quiet_muted() && !is_sleep_window();
+}
+
+const struct circadian_data_t* movement_get_circadian_data(void) {
+    if (!circadian_data_initialized) {
+        circadian_data_load_from_flash(&global_circadian_data);
+        circadian_data_initialized = true;
+    }
+    return &global_circadian_data;
+}
+
+#ifdef PHASE_ENGINE_ENABLED
+void movement_play_phase_tone(uint8_t zone_idx) {
+    if (movement_is_quiet_muted() || !movement_is_chime_enabled()) {
+        return;
+    }
+    if (is_sleep_window()) {
+        // Silent 630nm Red optical ember pulse in sleep window (zero audio disruption)
+#ifdef SMOOTH_LED_FADE
+        if (!movement_volatile_state.is_sleeping) {
+            movement_volatile_state.led_fade.mode = 0;
+            movement_volatile_state.led_fade.step = 0;
+            movement_volatile_state.led_fade.target_r = 64;
+            movement_volatile_state.led_fade.target_g = 0;
+            movement_volatile_state.led_fade.target_b = 0;
+            movement_state.light_on = true;
+            movement_volatile_state.led_fade.mode = 2; // gentle ember fade-out
+            watch_led_fade_start();
+        }
+#endif
+        return;
+    }
+    if (movement_volatile_state.is_buzzing) {
+        return;
+    }
+    psg_phase_ji_play(zone_idx, movement_signal_volume(), NULL);
+}
+#endif
 
 // --- Unified Runtime Environment Config (env_cfg.bin + BKUP[0..3] mirror) ---
 
@@ -1614,6 +1726,7 @@ static void _env_cfg_sync_from_live_state(movement_env_config_t *cfg) {
     if (res.bit.phase_engine_enabled) flags |= MOVEMENT_ENV_FLAG_PHASE_ENGINE;
     if (res.bit.quiet_mute) flags |= MOVEMENT_ENV_FLAG_QUIET_MUTE;
     if (movement_state.settings.bit.button_should_sound) flags |= MOVEMENT_ENV_FLAG_BUTTON_SOUND;
+    if (res.bit.no_sweep) flags |= MOVEMENT_ENV_FLAG_NO_SWEEP;
     cfg->flags = flags;
 }
 
@@ -1645,6 +1758,8 @@ static void _env_cfg_init_or_load(void) {
             res.bit.phase_engine_enabled = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_PHASE_ENGINE);
             res.bit.circadian_spectral_led = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_SPECTRAL_LED);
             res.bit.quiet_mute = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_QUIET_MUTE);
+            res.bit.no_sweep = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_NO_SWEEP);
+            res.bit.chime_enabled = MOVEMENT_DEFAULT_CHIME_ENABLED;
             movement_set_reserved(res);
         }
         return;
@@ -1768,6 +1883,7 @@ bool movement_set_env_config(const movement_env_config_t *cfg) {
     res.bit.phase_engine_enabled = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_PHASE_ENGINE);
     res.bit.circadian_spectral_led = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_SPECTRAL_LED);
     res.bit.quiet_mute = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_QUIET_MUTE);
+    res.bit.no_sweep = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_NO_SWEEP);
     movement_set_reserved(res);
 
     movement_location_t loc;
@@ -1775,6 +1891,253 @@ bool movement_set_env_config(const movement_env_config_t *cfg) {
     loc.bit.longitude = _env_cfg.longitude;
     movement_set_location(loc);
     return true;
+}
+
+// --- Breguet Pendule Sympathique Auto-Regulation + Harrison H4 Thermal Parabola ---
+
+#define SYMP_STATE_FILE "symp.bin"
+#define SYMP_STEP_CAP_Q8 6711      // +-25.0 ppm per sync in Q8 FREQCORR LSBs
+#define SYMP_BASE_CAP_Q8 21475     // +-80.0 ppm total envelope in Q8 FREQCORR LSBs
+#define SYMP_OBS_CAP_Q8  26844     // +-100.0 ppm plausibility gate
+
+static movement_symp_state_t _symp;
+static bool _symp_loaded = false;
+static int32_t _symp_dither_err_q8 = 0;
+static int32_t _symp_last_thermal_q8 = 0;
+static int16_t _symp_last_hw_corr = 0;
+
+int32_t movement_symp_q8_to_cppm(int32_t q8) {
+    // 1 Q8 = 10^6 / 2^28 = 0.00372529 ppm = 0.372529 cppm -> exact scale 24414 / 65536
+    return (int32_t)(((int64_t)q8 * 24414LL) >> 16);
+}
+
+static bool _symp_is_valid(const movement_symp_state_t *s) {
+    if (s->magic != MOVEMENT_SYMP_MAGIC || s->version != MOVEMENT_SYMP_VERSION) return false;
+    if (s->mode > 2 || s->beta_num > 200) return false;
+    if (s->base_q8 < -SYMP_BASE_CAP_Q8 || s->base_q8 > SYMP_BASE_CAP_Q8) return false;
+    if (s->hist_head >= MOVEMENT_SYMP_HIST_MAX || s->hist_count > MOVEMENT_SYMP_HIST_MAX) return false;
+    uint8_t calc = _env_cfg_crc8((const uint8_t *)s, sizeof(movement_symp_state_t) - 1);
+    return (calc == s->crc8);
+}
+
+static void _symp_persist(void) {
+    _symp.magic = MOVEMENT_SYMP_MAGIC;
+    _symp.version = MOVEMENT_SYMP_VERSION;
+    _symp.crc8 = _env_cfg_crc8((const uint8_t *)&_symp, sizeof(movement_symp_state_t) - 1);
+    movement_symp_state_t existing = {0};
+    if (!filesystem_file_exists(SYMP_STATE_FILE) ||
+        !filesystem_read_file(SYMP_STATE_FILE, (char *)&existing, sizeof(movement_symp_state_t)) ||
+        memcmp(&existing, &_symp, sizeof(movement_symp_state_t)) != 0) {
+        filesystem_write_file(SYMP_STATE_FILE, (char *)&_symp, sizeof(movement_symp_state_t));
+    }
+}
+
+static void _symp_init_or_load(bool cold_rtc_reset) {
+    if (!_symp_loaded) {
+        movement_symp_state_t loaded = {0};
+        if (filesystem_file_exists(SYMP_STATE_FILE) &&
+            filesystem_read_file(SYMP_STATE_FILE, (char *)&loaded, sizeof(movement_symp_state_t)) &&
+            _symp_is_valid(&loaded)) {
+            _symp = loaded;
+        } else {
+            memset(&_symp, 0, sizeof(_symp));
+            _symp.magic = MOVEMENT_SYMP_MAGIC;
+            _symp.version = MOVEMENT_SYMP_VERSION;
+            _symp.mode = (uint8_t)MOVEMENT_DEFAULT_SYMP_MODE;
+            _symp.beta_num = 94u; // -0.035 ppm/C^2 in Q8/1000
+            _symp.t0_c10_offset = 0;
+            _symp.anchor_subsec128 = 0xFFu;
+            _symp.anchor_mode = _symp.mode;
+        }
+        _symp_loaded = true;
+    }
+
+    if (cold_rtc_reset) {
+        movement_reserved_t res = movement_get_reserved();
+        res.bit.symp_manual_dirty = true;
+        movement_set_reserved(res);
+    }
+
+    // Restore learned crystal rate into hardware FREQCORR immediately on boot
+    _symp_apply_dither_step(false);
+}
+
+static int32_t _symp_compute_thermal_q8(void) {
+    if (_symp.mode != 2 || _symp.beta_num == 0) {
+        return 0;
+    }
+    int32_t temp_c10 = 250;
+#ifdef PHASE_ENGINE_ENABLED
+    if (movement_state.sensors.initialized) {
+        temp_c10 = (int32_t)sensors_get_temperature_c10((const struct sensor_state_t *)&movement_state.sensors);
+    } else
+#endif
+    {
+        float tc = movement_get_temperature();
+        if (tc < -50.0f || tc > 85.0f) {
+            return 0;
+        }
+        temp_c10 = (int32_t)(tc * 10.0f + (tc >= 0.0f ? 0.5f : -0.5f));
+    }
+    int32_t dt_c10 = temp_c10 - (250 + (int32_t)_symp.t0_c10_offset);
+    if (dt_c10 < -600) dt_c10 = -600;
+    if (dt_c10 > 600) dt_c10 = 600;
+    return -((int32_t)_symp.beta_num * dt_c10 * dt_c10) / 1000;
+}
+
+static void _symp_apply_dither_step(bool sample_temp) {
+    if (!_symp_loaded || _symp.mode == 0) {
+        return;
+    }
+    if (sample_temp) {
+        _symp_last_thermal_q8 = _symp_compute_thermal_q8();
+    } else if (_symp.mode != 2) {
+        _symp_last_thermal_q8 = 0;
+    }
+    int32_t acc = _symp.base_q8 + _symp_last_thermal_q8 + _symp_dither_err_q8;
+    int32_t hw = (acc >= 0) ? ((acc + 128) >> 8) : -(((-acc) + 128) >> 8);
+    if (hw > 127) hw = 127;
+    if (hw < -127) hw = -127;
+    _symp_dither_err_q8 = acc - (hw << 8);
+    _symp_last_hw_corr = (int16_t)hw;
+    watch_rtc_freqcorr_write((int16_t)(hw < 0 ? -hw : hw), (int16_t)(hw < 0 ? 1 : 0));
+}
+
+void movement_get_symp_state(movement_symp_state_t *out) {
+    if (!out) return;
+    if (!_symp_loaded) _symp_init_or_load(false);
+    *out = _symp;
+}
+
+int16_t movement_symp_get_hw_corr(void) {
+    return _symp_last_hw_corr;
+}
+
+int32_t movement_symp_get_thermal_q8(void) {
+    return _symp_last_thermal_q8;
+}
+
+bool movement_set_symp_config(uint8_t mode, int8_t t0_c10_off, uint8_t beta_num, bool reset_trim) {
+    if (mode > 2 || beta_num > 200) return false;
+    if (!_symp_loaded) _symp_init_or_load(false);
+    _symp.mode = mode;
+    _symp.t0_c10_offset = t0_c10_off;
+    _symp.beta_num = beta_num;
+    if (reset_trim) {
+        _symp.base_q8 = 0;
+        _symp.sync_count = 0;
+        _symp.hist_head = 0;
+        _symp.hist_count = 0;
+        _symp_dither_err_q8 = 0;
+        memset(_symp.hist, 0, sizeof(_symp.hist));
+    }
+    if (mode == 0) {
+        _symp_last_thermal_q8 = 0;
+        _symp_last_hw_corr = 0;
+        watch_rtc_freqcorr_write(0, 0);
+    } else {
+        _symp_apply_dither_step(true);
+    }
+    _symp_persist();
+    return true;
+}
+
+void movement_sync_utc_timestamp_subsec(uint32_t utc, uint8_t subsec_128, uint8_t sync_flags) {
+    if (!_symp_loaded) _symp_init_or_load(false);
+
+    bool subsec_valid = (subsec_128 < 128) && ((sync_flags & MOVEMENT_SYMP_SYNC_SUBSEC_VALID) != 0);
+    uint8_t eff_subsec = subsec_valid ? subsec_128 : 0xFFu;
+
+    int64_t watch_ticks128 = watch_rtc_get_ticks128();
+    int64_t true_ticks128 = ((int64_t)utc << 7) + (int64_t)(subsec_valid ? subsec_128 : 0);
+    int64_t delta_ticks128 = watch_ticks128 - true_ticks128; // >0 = watch ran fast
+
+    movement_reserved_t res = movement_get_reserved();
+    bool dirty = res.bit.symp_manual_dirty;
+
+    // Preserve phase & anchor on quick non-time config re-sync (<1h and |delta| < 0.25s)
+    if (_symp.anchor_utc != 0 && !dirty &&
+        (sync_flags & MOVEMENT_SYMP_SYNC_RESET_TRIM) == 0 &&
+        utc >= _symp.anchor_utc && (utc - _symp.anchor_utc) < 3600UL &&
+        delta_ticks128 > -32 && delta_ticks128 < 32) {
+        return;
+    }
+
+    if (sync_flags & MOVEMENT_SYMP_SYNC_RESET_TRIM) {
+        _symp.base_q8 = 0;
+        _symp.sync_count = 0;
+        _symp.hist_head = 0;
+        _symp.hist_count = 0;
+        _symp_dither_err_q8 = 0;
+        memset(_symp.hist, 0, sizeof(_symp.hist));
+    } else if (_symp.mode > 0 &&
+               !dirty &&
+               (sync_flags & MOVEMENT_SYMP_SYNC_NO_TRIM) == 0 &&
+               _symp.anchor_utc != 0 &&
+               _symp.anchor_mode == _symp.mode &&
+               utc > _symp.anchor_utc) {
+        uint32_t dt_sec = utc - _symp.anchor_utc;
+        // Strict guardrails: 24h <= dt <= 180d, |delta_t| <= 120s (15360 ticks)
+        if (dt_sec >= 86400UL && dt_sec <= (180UL * 86400UL) &&
+            delta_ticks128 >= -15360 && delta_ticks128 <= 15360) {
+            int64_t rate_err_q8 = (delta_ticks128 << 21) / (int64_t)dt_sec;
+            if (rate_err_q8 >= -SYMP_OBS_CAP_Q8 && rate_err_q8 <= SYMP_OBS_CAP_Q8) {
+                uint32_t tau0 = 604800UL; // 7d for legacy whole-second
+                if (_symp.sync_count == 0) {
+                    tau0 = 86400UL;       // 1d fast initial convergence
+                } else if (subsec_valid && (sync_flags & MOVEMENT_SYMP_SYNC_TIME_IS_CAL)) {
+                    tau0 = 259200UL;      // 3d time.is calibrated subsec
+                } else if (subsec_valid) {
+                    tau0 = 432000UL;      // 5d uncalibrated OS subsec
+                }
+
+                // Gain K = min(4/5, dt / (dt + tau0)) in integer Q16
+                uint64_t k_q16 = ((uint64_t)dt_sec << 16) / ((uint64_t)dt_sec + (uint64_t)tau0);
+                if (k_q16 > 52429ULL) k_q16 = 52429ULL; // 0.80 cap
+
+                int64_t raw_step = (rate_err_q8 * (int64_t)k_q16) >> 16;
+                if (raw_step > SYMP_STEP_CAP_Q8) raw_step = SYMP_STEP_CAP_Q8;
+                if (raw_step < -SYMP_STEP_CAP_Q8) raw_step = -SYMP_STEP_CAP_Q8;
+
+                int32_t next_base = _symp.base_q8 + (int32_t)raw_step;
+                if (next_base > SYMP_BASE_CAP_Q8) next_base = SYMP_BASE_CAP_Q8;
+                if (next_base < -SYMP_BASE_CAP_Q8) next_base = -SYMP_BASE_CAP_Q8;
+                _symp.base_q8 = next_base;
+
+                if (_symp.sync_count < 255) _symp.sync_count++;
+
+                // Record residual into 10-entry Observatory Rate Graph ring buffer
+                uint32_t dt_h = dt_sec / 3600UL;
+                movement_symp_hist_entry_t *e = &_symp.hist[_symp.hist_head];
+                e->dt_hours = (dt_h > 65535UL) ? 65535u : (uint16_t)dt_h;
+                e->err_ticks128 = (int16_t)delta_ticks128;
+                int32_t cppm = movement_symp_q8_to_cppm(_symp.base_q8);
+                if (cppm > 32767) cppm = 32767;
+                if (cppm < -32768) cppm = -32768;
+                e->base_cppm = (int16_t)cppm;
+
+                _symp.hist_head = (uint8_t)((_symp.hist_head + 1u) % MOVEMENT_SYMP_HIST_MAX);
+                if (_symp.hist_count < MOVEMENT_SYMP_HIST_MAX) _symp.hist_count++;
+            }
+        }
+    }
+
+    // Apply authoritative UTC + subsecond phase alignment
+    watch_rtc_set_unix_time_subsec(utc, eff_subsec);
+    _movement_set_top_of_minute_alarm();
+    _movement_reset_inactivity_countdown();
+    _movement_update_dst_offset_cache();
+
+    // Re-anchor cleanly and clear manual-dirty flag
+    _symp.anchor_utc = utc;
+    _symp.anchor_subsec128 = eff_subsec;
+    _symp.anchor_mode = _symp.mode;
+    if (res.bit.symp_manual_dirty) {
+        res.bit.symp_manual_dirty = false;
+        movement_set_reserved(res);
+    }
+    _symp_apply_dither_step(true);
+    _symp_persist();
 }
 
 uint8_t movement_find_timezone_index_for_offset_min(int16_t offset_min) {
@@ -1806,7 +2169,16 @@ bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len) {
     bool env_dirty = false;
     bool applied_any = false;
     uint32_t pending_utc = 0;
+    uint8_t pending_subsec128 = 0xFFu;
+    uint8_t pending_sync_flags = 0u;
     bool has_pending_utc = false;
+    bool has_pending_symp = false;
+    uint8_t pending_symp_mode = 0;
+    int8_t pending_symp_t0 = 0;
+    uint8_t pending_symp_beta = 94;
+    bool pending_symp_reset = false;
+    bool has_pending_chime = false;
+    bool pending_chime_enabled = false;
 #ifdef PHASE_ENGINE_ENABLED
     homebase_entry_t pending_fc[7];
     bool has_pending_fc = false;
@@ -1824,16 +2196,21 @@ bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len) {
 
         switch (tag) {
             case MOVEMENT_CFG_TLV_TIME_UTC: {
-                if (vlen != 5) return false;
+                if (vlen != 5 && vlen != 7) return false;
                 uint32_t ts = ((uint32_t)val[0] << 0) |
                               ((uint32_t)val[1] << 8) |
                               ((uint32_t)val[2] << 16) |
                               ((uint32_t)val[3] << 24);
                 uint8_t utz_idx = val[4];
+                uint8_t ss = (vlen == 7) ? val[5] : 0xFFu;
+                uint8_t sf = (vlen == 7) ? val[6] : 0u;
                 if (ts != 0 && (ts < 1577836800UL || ts > 4133980799UL)) return false;
                 if (utz_idx != 0xFFu && utz_idx >= NUM_ZONE_NAMES) return false;
+                if (ss >= 128 && ss != 0xFFu) return false;
                 if (ts != 0) {
                     pending_utc = ts;
+                    pending_subsec128 = ss;
+                    pending_sync_flags = sf;
                     has_pending_utc = true;
                 }
                 if (utz_idx != 0xFFu) {
@@ -1888,11 +2265,15 @@ bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len) {
                 break;
             }
             case MOVEMENT_CFG_TLV_DISPLAY_PREFS: {
-                if (vlen != 2) return false;
-                uint8_t mask = val[0] & 0x7Fu;
+                if (vlen != 2 && vlen != 4) return false;
+                uint8_t mask = val[0];
                 uint8_t bits = val[1] & mask;
                 next_cfg.flags = (uint8_t)((next_cfg.flags & (uint8_t)~mask) | bits);
                 env_dirty = true;
+                if (vlen == 4 && (val[2] & 0x01u)) {
+                    has_pending_chime = true;
+                    pending_chime_enabled = (val[3] & 0x01u) != 0;
+                }
                 applied_any = true;
                 break;
             }
@@ -1915,6 +2296,17 @@ bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len) {
                 applied_any = true;
                 break;
             }
+            case MOVEMENT_CFG_TLV_SYMP_CFG: {
+                if (vlen != 4) return false;
+                if (val[0] > 2 || val[2] > 200) return false;
+                pending_symp_mode = val[0];
+                pending_symp_t0 = (int8_t)val[1];
+                pending_symp_beta = val[2];
+                pending_symp_reset = (val[3] & 1u) != 0;
+                has_pending_symp = true;
+                applied_any = true;
+                break;
+            }
             default:
                 return false;
         }
@@ -1923,11 +2315,19 @@ bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len) {
     if (!applied_any) return false;
 
     // Pass 2: commit validated changes
+    if (has_pending_symp) {
+        if (!movement_set_symp_config(pending_symp_mode, pending_symp_t0, pending_symp_beta, pending_symp_reset)) {
+            return false;
+        }
+    }
     if (has_pending_utc) {
-        movement_set_utc_timestamp(pending_utc);
+        movement_sync_utc_timestamp_subsec(pending_utc, pending_subsec128, pending_sync_flags);
     }
     if (env_dirty) {
         if (!movement_set_env_config(&next_cfg)) return false;
+    }
+    if (has_pending_chime) {
+        movement_set_chime_enabled(pending_chime_enabled);
     }
 #ifdef PHASE_ENGINE_ENABLED
     if (has_pending_fc) {
@@ -1951,7 +2351,14 @@ float movement_get_temperature(void) {
         temperature_c = thermistor_driver_get_temperature();
         thermistor_driver_disable();
     } else if (movement_state.has_lis2dw) {
+#ifdef I2C_SERCOM
+            bool reenable_i2c = movement_volatile_state.is_sleeping;
+            if (reenable_i2c) watch_enable_i2c();
+#endif
             int16_t val = lis2dw_get_temperature();
+#ifdef I2C_SERCOM
+            if (reenable_i2c) watch_disable_i2c();
+#endif
             val = val >> 4;
             temperature_c = 25 + (float)val / 16.0;
     }
@@ -2067,13 +2474,17 @@ void app_init(void) {
     _movement_update_dst_offset_cache();
 
     watch_date_time_t date_time = watch_rtc_get_date_time();
-    if (date_time.reg == 0) {
+    bool cold_rtc_reset = (date_time.reg == 0);
+    if (cold_rtc_reset) {
         date_time = watch_get_init_date_time();
         // convert from default local timezone to UTC
         date_time = watch_utility_date_time_convert_zone(date_time, movement_get_current_timezone_offset(), 0);
         watch_rtc_set_date_time(date_time);
         _movement_update_dst_offset_cache();
     }
+
+    // Restore Breguet Pendule Sympathique crystal trim (and mark dirty on cold RTC reset)
+    _symp_init_or_load(cold_rtc_reset);
 
     // register callbacks to be notified when buzzer starts/stops playing.
     // this is so movement can be notified even when triggered by a face bypassing movement
@@ -2194,19 +2605,9 @@ void app_setup(void) {
             // Initialize sleep tracking (Stream 4)
             sleep_tracking_init();
 
-            // Enable tap detection for tap-to-wake functionality
-            // This will set the data rate to 400Hz for tap detection
-            movement_enable_tap_detection_if_available();
-
-            // At first boot, this next line sets the accelerometer's sampling rate to 0, which is LIS2DW_DATA_RATE_POWERDOWN.
-            // This means the interrupts we just configured won't fire.
-            // Tap detection will ramp up sensing and make use of the A3 interrupt.
-            // If a watch face wants to check in on the A4 interrupt pin for motion status, it can call
-            // movement_set_accelerometer_background_rate with another rate like LIS2DW_DATA_RATE_LOWEST or LIS2DW_DATA_RATE_25_HZ.
-            // FIX: Don't override the 400Hz set by tap detection! Only override if background rate is HIGHER than 400Hz.
-            if (movement_state.accelerometer_background_rate > LIS2DW_DATA_RATE_HP_400_HZ) {
-                lis2dw_set_data_rate(movement_state.accelerometer_background_rate);
-            }
+            // Keep LIS2DW12 at configured low-power background rate (do NOT permanently arm
+            // 400 Hz tap polling on boot; 400 Hz draws 45-90 uA on CR2016).
+            lis2dw_set_data_rate(movement_state.accelerometer_background_rate);
         }
 #endif
 
@@ -2255,15 +2656,20 @@ void app_setup(void) {
             sleep_tracker_initialized = true;
         }
         
-        // Initialize circadian data (or load from flash)
+        // Initialize circadian data (or load from flash; write only if active hours changed)
         if (!circadian_data_initialized) {
             circadian_data_load_from_flash(&global_circadian_data);
             
             // Sync Active Hours from BKUP[2]
             active_hours_config_t config = get_active_hours();
-            global_circadian_data.active_hours_start_min = (config.start * 15);  // Convert quarters to minutes
-            global_circadian_data.active_hours_end_min = (config.end * 15);
-            circadian_data_save_to_flash(&global_circadian_data);
+            uint16_t ah_start = (uint16_t)(config.start * 15);
+            uint16_t ah_end = (uint16_t)(config.end * 15);
+            if (global_circadian_data.active_hours_start_min != ah_start ||
+                global_circadian_data.active_hours_end_min != ah_end) {
+                global_circadian_data.active_hours_start_min = ah_start;
+                global_circadian_data.active_hours_end_min = ah_end;
+                circadian_data_save_to_flash(&global_circadian_data);
+            }
             
             circadian_data_initialized = true;
         }
@@ -2279,7 +2685,8 @@ static bool _movement_ps_lcd_blanked = false;
 #endif
 
 static void _sleep_mode_app_loop(void) {
-    // as long as we are in low energy mode, we wake up here, update the screen, and go right back to sleep.
+    bool first_entry = true;
+    // as long as we are in low energy mode, we wake up here, update the screen on minute ticks, and go right back to sleep.
     while (movement_volatile_state.is_sleeping) {
         // if we need to wake immediately, do it!
         if (movement_volatile_state.exit_sleep_mode) {
@@ -2290,7 +2697,8 @@ static void _sleep_mode_app_loop(void) {
         }
 
         // we also have to handle top-of-the-minute tasks here in the mini-runloop
-        if (movement_volatile_state.minute_alarm_fired) {
+        bool minute_ticked = movement_volatile_state.minute_alarm_fired;
+        if (minute_ticked) {
             movement_volatile_state.minute_alarm_fired = false;
             _movement_renew_top_of_minute_alarm();
             _movement_handle_top_of_minute();
@@ -2304,37 +2712,42 @@ static void _sleep_mode_app_loop(void) {
             return;
         }
 
+        // Only update LCD/sleep-blank state on initial LE entry or actual 1-minute alarm
+        // (prevents spurious peripheral wakes from hammering I2C or SLCD).
+        if (first_entry || minute_ticked) {
+            first_entry = false;
 #ifdef PHASE_ENGINE_ENABLED
-        // Casio MR-G PS Power Save: blank LCD while confirmed asleep in the sleep window
-        if (movement_get_reserved().bit.phase_engine_enabled && is_sleep_window() && is_confirmed_asleep()) {
-            if (!_movement_ps_lcd_blanked) {
-                watch_stop_sleep_animation();
-                watch_stop_blink();
-                watch_clear_display();
-                _movement_ps_lcd_blanked = true;
-            }
-        } else {
-            if (_movement_ps_lcd_blanked) {
-                _movement_ps_lcd_blanked = false;
-                // Once-per-morning exit from sleep window: wake cleanly through app_setup()
-                // so peripherals and arbitrary faces restore safely without I2C/tick races in sleep.
-                if (!is_sleep_window()) {
-                    movement_request_wake();
+            // Casio MR-G PS Power Save: blank LCD while confirmed asleep in the sleep window
+            if (movement_get_reserved().bit.phase_engine_enabled && is_sleep_window() && is_confirmed_asleep()) {
+                if (!_movement_ps_lcd_blanked) {
+                    watch_stop_sleep_animation();
+                    watch_stop_blink();
+                    watch_clear_display();
+                    _movement_ps_lcd_blanked = true;
+                }
+            } else {
+                if (_movement_ps_lcd_blanked) {
+                    _movement_ps_lcd_blanked = false;
+                    // Once-per-morning exit from sleep window: wake cleanly through app_setup()
+                    // so peripherals and arbitrary faces restore safely without I2C/tick races in sleep.
+                    if (!is_sleep_window()) {
+                        movement_request_wake();
+                    } else {
+                        movement_event_t event = { EVENT_LOW_ENERGY_UPDATE, 0 };
+                        watch_faces[movement_state.current_face_idx].loop(event, watch_face_contexts[movement_state.current_face_idx]);
+                    }
                 } else {
                     movement_event_t event = { EVENT_LOW_ENERGY_UPDATE, 0 };
                     watch_faces[movement_state.current_face_idx].loop(event, watch_face_contexts[movement_state.current_face_idx]);
                 }
-            } else {
-                movement_event_t event = { EVENT_LOW_ENERGY_UPDATE, 0 };
-                watch_faces[movement_state.current_face_idx].loop(event, watch_face_contexts[movement_state.current_face_idx]);
             }
-        }
 #else
-        movement_event_t event;
-        event.event_type = EVENT_LOW_ENERGY_UPDATE;
-        event.subsecond = 0;
-        watch_faces[movement_state.current_face_idx].loop(event, watch_face_contexts[movement_state.current_face_idx]);
+            movement_event_t event;
+            event.event_type = EVENT_LOW_ENERGY_UPDATE;
+            event.subsecond = 0;
+            watch_faces[movement_state.current_face_idx].loop(event, watch_face_contexts[movement_state.current_face_idx]);
 #endif
+        }
 
         // If any of the previous loops requested to wake up, do it!
         if (movement_volatile_state.exit_sleep_mode) {
@@ -2755,6 +3168,7 @@ void cb_led_fade_step(void) {
             movement_state.light_on = false;
         }
         movement_volatile_state.led_fade.mode = 0;
+        watch_led_fade_stop();
         return;
     }
     
@@ -2834,43 +3248,29 @@ void sleep_tracking_init(void) {
     sleep_data_dirty = false;
 }
 
-// Load sleep data from flash storage
+// Load sleep orientation data from LittleFS (avoids RWWEE Row 30 collision & 64B truncation)
+#define SLEEP_ORIENT_FILE "sleep_ori.bin"
+
 void sleep_tracking_load_from_flash(void) {
-    uint8_t buffer[sizeof(sleep_data_t)];
-    
-    // Read from flash storage row
-    if (watch_storage_read(SLEEP_STORAGE_ROW, 0, buffer, sizeof(sleep_data_t))) {
-        memcpy(&sleep_data, buffer, sizeof(sleep_data_t));
-        
-        // Validate the loaded data
-        if (sleep_data.current_index >= SLEEP_NIGHTS_STORED) {
-            // Invalid data, initialize fresh
-            memset(&sleep_data, 0, sizeof(sleep_data_t));
-            sleep_data.current_index = 0;
-        }
+    sleep_data_t loaded = {0};
+    if (filesystem_file_exists(SLEEP_ORIENT_FILE) &&
+        filesystem_read_file(SLEEP_ORIENT_FILE, (char *)&loaded, sizeof(sleep_data_t)) &&
+        loaded.current_index < SLEEP_NIGHTS_STORED) {
+        sleep_data = loaded;
     } else {
-        // No data in flash or read failed, initialize fresh
         memset(&sleep_data, 0, sizeof(sleep_data_t));
         sleep_data.current_index = 0;
     }
 }
 
-// Save sleep data to flash storage (batched to reduce write cycles)
+// Save sleep orientation data to LittleFS (only when modified)
 void sleep_tracking_save_to_flash(void) {
     if (!sleep_data_dirty) {
-        return;  // No changes to save
+        return;
     }
-    
-    // Erase the row first (required before write)
-    watch_storage_erase(SLEEP_STORAGE_ROW);
-    
-    // Write the data
-    watch_storage_write(SLEEP_STORAGE_ROW, 0, (const uint8_t *)&sleep_data, sizeof(sleep_data_t));
-    
-    // Wait for write to complete
-    watch_storage_sync();
-    
-    sleep_data_dirty = false;
+    if (filesystem_write_file(SLEEP_ORIENT_FILE, (char *)&sleep_data, sizeof(sleep_data_t))) {
+        sleep_data_dirty = false;
+    }
 }
 
 // Get which 15-minute bin we're currently in (0-31, or 255 if not in sleep window)
@@ -3288,9 +3688,12 @@ static void _movement_handle_accelerometer_wake(void) {
         return;
     }
 
-    // Not in sleep mode (or in alarm pre-wake window): normal behavior — wake on any motion.
+    // Not in sleep mode: notify active face, but only reset LE inactivity timeout on explicit tap
+    // (prevents everyday arm/desk motion from blocking Low-Energy sleep all day).
     movement_volatile_state.pending_events |= 1 << EVENT_ACCELEROMETER_WAKE;
-    _movement_reset_inactivity_countdown();
+    if (is_tap) {
+        _movement_reset_inactivity_countdown();
+    }
 }
 
 void cb_accelerometer_wake(void) {
@@ -3298,4 +3701,8 @@ void cb_accelerometer_wake(void) {
     // Set a flag; the real work is deferred to _movement_handle_accelerometer_wake()
     // which is called from app_loop on the next tick.
     movement_volatile_state.accelerometer_woke = true;
+}
+
+uint8_t movement_get_num_faces(void) {
+    return (uint8_t)MOVEMENT_NUM_FACES;
 }

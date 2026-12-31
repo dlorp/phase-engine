@@ -88,6 +88,7 @@ typedef struct {
     int8_t num_settings;
     int8_t led_color_start;
     int8_t led_color_end;
+    bool led_preview_active;
     settings_screen_t *settings_screens;
 } settings_state_t;
 

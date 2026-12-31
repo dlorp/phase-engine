@@ -14,12 +14,14 @@
  */
 
 #include "circadian_score.h"
+#include "filesystem.h"
+#include "movement.h"
 #include "watch.h"
 #include "watch_utility.h"
 #include <string.h>
 #include <stdlib.h>
 
-#define FLASH_ROW_CIRCADIAN 30
+#define CIRCADIAN_STATE_FILE "circadian.bin"
 #define MINUTES_PER_DAY 1440
 
 // Component weights (scaled to 100)
@@ -67,14 +69,15 @@ void circadian_score_calculate_components(const circadian_data_t *data,
     }
     components->efficiency_score = valid_nights > 0 ? (total_efficiency / valid_nights) : 0;
     
-    // Compliance: check sleep onset/offset vs Active Hours window
+    // Compliance: check sleep onset/offset (in local timezone!) vs Active Hours window
+    int32_t tz_offset_sec = movement_get_current_timezone_offset();
     uint8_t compliant_nights = 0;
     for (uint8_t i = 0; i < 7; i++) {
         if (!data->nights[i].valid) continue;
         
-        // Extract hour from timestamps
-        watch_date_time_t onset_dt = watch_utility_date_time_from_unix_time(data->nights[i].onset_timestamp, 0);
-        watch_date_time_t offset_dt = watch_utility_date_time_from_unix_time(data->nights[i].offset_timestamp, 0);
+        // Extract local hour/minute from UTC timestamps
+        watch_date_time_t onset_dt = watch_utility_date_time_from_unix_time(data->nights[i].onset_timestamp, tz_offset_sec);
+        watch_date_time_t offset_dt = watch_utility_date_time_from_unix_time(data->nights[i].offset_timestamp, tz_offset_sec);
         
         uint16_t onset_min = onset_dt.unit.hour * 60 + onset_dt.unit.minute;
         uint16_t offset_min = offset_dt.unit.hour * 60 + offset_dt.unit.minute;
@@ -130,14 +133,15 @@ uint8_t circadian_score_calculate_sri(const circadian_data_t *data) {
     uint32_t total_offset_variance = 0;
     uint8_t valid_pairs = 0;
     
+    int32_t tz_offset_sec = movement_get_current_timezone_offset();
     for (uint8_t i = 0; i < 6; i++) {
         if (!data->nights[i].valid || !data->nights[i+1].valid) continue;
         
-        // Calculate time-of-day for onset/offset
-        watch_date_time_t onset1 = watch_utility_date_time_from_unix_time(data->nights[i].onset_timestamp, 0);
-        watch_date_time_t onset2 = watch_utility_date_time_from_unix_time(data->nights[i+1].onset_timestamp, 0);
-        watch_date_time_t offset1 = watch_utility_date_time_from_unix_time(data->nights[i].offset_timestamp, 0);
-        watch_date_time_t offset2 = watch_utility_date_time_from_unix_time(data->nights[i+1].offset_timestamp, 0);
+        // Calculate local time-of-day for onset/offset
+        watch_date_time_t onset1 = watch_utility_date_time_from_unix_time(data->nights[i].onset_timestamp, tz_offset_sec);
+        watch_date_time_t onset2 = watch_utility_date_time_from_unix_time(data->nights[i+1].onset_timestamp, tz_offset_sec);
+        watch_date_time_t offset1 = watch_utility_date_time_from_unix_time(data->nights[i].offset_timestamp, tz_offset_sec);
+        watch_date_time_t offset2 = watch_utility_date_time_from_unix_time(data->nights[i+1].offset_timestamp, tz_offset_sec);
         
         uint16_t onset1_min = onset1.unit.hour * 60 + onset1.unit.minute;
         uint16_t onset2_min = onset2.unit.hour * 60 + onset2.unit.minute;
@@ -216,9 +220,9 @@ void circadian_data_add_night(circadian_data_t *data,
 }
 
 bool circadian_data_load_from_flash(circadian_data_t *data) {
-    // Read from flash row 30
-    bool ok = watch_storage_read(FLASH_ROW_CIRCADIAN, 0,
-                                 (uint8_t*)data, sizeof(circadian_data_t));
+    // Store via LittleFS (eliminates raw RWWEE Row 30 collision and 64-byte truncation)
+    bool ok = filesystem_file_exists(CIRCADIAN_STATE_FILE) &&
+              filesystem_read_file(CIRCADIAN_STATE_FILE, (char *)data, sizeof(circadian_data_t));
 
     // Validate: check return value and write_index range
     if (!ok || data->write_index >= 7) {
@@ -273,8 +277,13 @@ bool circadian_data_load_from_flash(circadian_data_t *data) {
 }
 
 bool circadian_data_save_to_flash(const circadian_data_t *data) {
-    return watch_storage_write(FLASH_ROW_CIRCADIAN, 0, 
-                                (const uint8_t*)data, sizeof(circadian_data_t));
+    circadian_data_t existing = {0};
+    if (filesystem_file_exists(CIRCADIAN_STATE_FILE) &&
+        filesystem_read_file(CIRCADIAN_STATE_FILE, (char *)&existing, sizeof(circadian_data_t)) &&
+        memcmp(&existing, data, sizeof(circadian_data_t)) == 0) {
+        return true;
+    }
+    return filesystem_write_file(CIRCADIAN_STATE_FILE, (char *)data, sizeof(circadian_data_t));
 }
 
 uint16_t circadian_data_export_binary(const circadian_data_t *data, uint8_t *buffer, uint16_t buffer_size) {

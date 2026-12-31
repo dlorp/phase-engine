@@ -88,13 +88,13 @@
             --color-amber-hot: #FFD060;
             --color-amber-bright: #FFB000;
             --color-amber-mid: #CC8800;
-            --color-amber-dim: #7A5200;
+            --color-amber-dim: #B37700;
             --color-amber-trace: #3D2900;
             --color-alert: #FF6B00;
             --color-critical: #FF3300;
-            --color-border: #7A5200;
+            --color-border: #8C5E00;
             --color-border-active: #FFB000;
-            --font-mono: 'IBM Plex Sans JP', 'Share Tech Mono', 'IBM Plex Mono', sans-serif;
+            --font-mono: 'Share Tech Mono', 'IBM Plex Mono', 'IBM Plex Sans JP', monospace;
             --font-display: 'Heritage Display', serif;
             --line-height-dense: 1.25;
             --touch-min: 44px;
@@ -126,7 +126,7 @@
         /* Clean fallback background when CRT effects are disabled. */
         html.crt-effects-off,
         html.crt-effects-off body {
-            background-color: #000;
+            background-color: var(--color-bg);
         }
 
         html.crt-effects-off body {
@@ -1960,7 +1960,7 @@
         <div style="margin: 4px 0 12px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-text-dimmer); line-height: 1.4;">
             Standard timezone code or UTC offset<br>
             <span style="color: var(--color-text-dim);">Formats:</span> AKST, PST, EST, HST, UTC-9, UTC+3, or -540 (minutes from UTC)<br>
-            <span style="color: var(--color-amber); font-weight: bold;">⚠ Use standard time (not daylight saving)</span>
+            <span style="color: var(--color-amber-bright); font-weight: bold;">[WARN] Use standard time (not daylight saving)</span>
         </div>
 
         <div class="setting-row">
@@ -2172,6 +2172,44 @@
                     </div>
                     <span class="toggle-label" id="labelQuietMute">OFF</span>
                 </label>
+            </div>
+        </div>
+
+        <!-- GLOBAL CHIME GATE -->
+        <div class="setting-row">
+            <span class="setting-label">GLOBAL CHIME</span>
+            <div class="setting-control">
+                <label class="toggle-wrap" aria-label="Master enable for hourly and phase zone chimes">
+                    <div class="toggle-track" id="toggleChimeEnabled" role="switch" aria-checked="false">
+                        <div class="toggle-thumb"></div>
+                    </div>
+                    <span class="toggle-label" id="labelChimeEnabled">OFF</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- NO SWEEP (INSTANT SNAP TRANSITIONS) -->
+        <div class="setting-row">
+            <span class="setting-label">NO SWEEP</span>
+            <div class="setting-control">
+                <label class="toggle-wrap" aria-label="Disable face reveal sweeps for instant snap transitions">
+                    <div class="toggle-track" id="toggleNoSweep" role="switch" aria-checked="false">
+                        <div class="toggle-thumb"></div>
+                    </div>
+                    <span class="toggle-label" id="labelNoSweep">OFF</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- BREGUET SYMPATHIQUE AUTO-REGULATION -->
+        <div class="setting-row">
+            <span class="setting-label">SYMPATHIQUE</span>
+            <div class="setting-control">
+                <select id="sympMode" aria-label="Breguet Sympathique auto-regulation mode">
+                    <option value="2" selected>Auto-Trim + Thermal (H4)</option>
+                    <option value="1">Auto-Trim Only (Static)</option>
+                    <option value="0">Off (Manual FREQCORR)</option>
+                </select>
             </div>
         </div>
 
@@ -2419,14 +2457,14 @@ function getDeviceTier() {
     // MOBILE PHONES = LOW TIER (regardless of hardware specs)
     // Battery life and thermal management matter more than raw power
     if (isMobile) {
-        console.log('🔍 Device Detection: Mobile phone → LOW tier (battery-friendly)');
+        console.log('[DEV] Device Detection: Mobile phone -> LOW tier (battery-friendly)');
         return 'low';
     }
     
     // TABLETS = MEDIUM TIER
     // Larger screens, better cooling, but still mobile devices
     if (isTablet) {
-        console.log('🔍 Device Detection: Tablet → MEDIUM tier');
+        console.log('[DEV] Device Detection: Tablet -> MEDIUM tier');
         return 'medium';
     }
     
@@ -2435,11 +2473,11 @@ function getDeviceTier() {
     const cores = navigator.hardwareConcurrency || 4;
     
     if (memory < 4 || cores < 4) {
-        console.log('🔍 Device Detection: Desktop (low-spec) → MEDIUM tier');
+        console.log('[DEV] Device Detection: Desktop (low-spec) -> MEDIUM tier');
         return 'medium';
     }
     
-    console.log('🔍 Device Detection: Desktop (high-spec) → HIGH tier');
+    console.log('[DEV] Device Detection: Desktop (high-spec) -> HIGH tier');
     return 'high';
 }
 
@@ -3608,6 +3646,9 @@ let state = {
     circadianSpectralLed: false,
     btnSound: true,
     quietMute: false,
+    chimeEnabled: false,
+    noSweep: false,
+    sympMode: 2,
     buttonVolume: 'SOFT',
     signalVolume: 'LOUD',
     alarmVolume: 'LOUD',
@@ -3949,6 +3990,8 @@ function buildConfigV2() {
             },
             clock_24h: !!state.clock24h,
             use_imperial_units: !!state.useImperialUnits,
+            no_sweep: !!state.noSweep,
+            symp_mode: parseIntSafe(state.sympMode, 2),
             active_hours: {
                 enabled: !!state.activeHoursEnabled,
                 start_qh: parseIntSafe(state.activeHoursStart, 16),
@@ -3965,6 +4008,7 @@ function buildConfigV2() {
             audio: {
                 button_sound: !!state.btnSound,
                 quiet_mute: !!state.quietMute,
+                chime_enabled: !!state.chimeEnabled,
                 button_volume: state.buttonVolume || 'SOFT',
                 signal_volume: state.signalVolume || 'LOUD',
                 alarm_volume: state.alarmVolume || 'LOUD',
@@ -4007,7 +4051,11 @@ function syncV2ControlsFromState() {
     setToggle('toggleImperial', 'labelImperial', !!state.useImperialUnits);
     setToggle('toggleSpectralLed', 'labelSpectralLed', !!state.circadianSpectralLed);
     setToggle('toggleQuietMute', 'labelQuietMute', !!state.quietMute);
+    setToggle('toggleChimeEnabled', 'labelChimeEnabled', !!state.chimeEnabled);
+    setToggle('toggleNoSweep', 'labelNoSweep', !!state.noSweep);
     setToggle('toggleNoSleep', 'labelNoSleep', !!state.nosleep);
+    const sympEl = document.getElementById('sympMode');
+    if (sympEl) sympEl.value = String(state.sympMode ?? 2);
     const durEl = document.getElementById('ledDuration');
     if (durEl) durEl.value = String(state.ledDuration ?? 1);
     const bvEl = document.getElementById('btnVolume');
@@ -4061,6 +4109,8 @@ function applyBuildConfigV2(cfg) {
 
     state.clock24h = !!g.clock_24h;
     state.useImperialUnits = !!g.use_imperial_units;
+    state.noSweep = !!g.no_sweep;
+    state.sympMode = g.symp_mode !== undefined ? parseIntSafe(g.symp_mode, 2) : (state.board === 'sensorwatch_pro' ? 2 : 1);
     state.activeHoursEnabled = ah.enabled !== false;
     state.activeHoursStart = ah.start_qh ?? 16;
     state.activeHoursEnd = ah.end_qh ?? 92;
@@ -4074,6 +4124,7 @@ function applyBuildConfigV2(cfg) {
 
     state.btnSound = audio.button_sound !== false;
     state.quietMute = !!audio.quiet_mute;
+    state.chimeEnabled = audio.chime_enabled !== undefined ? !!audio.chime_enabled : !!pe.enabled;
     state.buttonVolume = audio.button_volume || 'SOFT';
     state.signalVolume = audio.signal_volume || 'LOUD';
     state.alarmVolume = audio.alarm_volume || 'LOUD';
@@ -4194,29 +4245,76 @@ function qhToHHMM(qh) {
     return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 }
 
+function computeCapMask() {
+    const { primary, secondary, tertiary } = splitFaceTiers();
+    const fset = new Set([...primary, ...secondary, ...tertiary]);
+    const pe = !!state.phaseEngineEnabled;
+    let caps = 0;
+    if (state.board === 'sensorwatch_pro' && fset.has('comms_face')) caps |= (1 << 0);
+    if (pe) caps |= (1 << 1);
+    if (pe || ['sleep_tracker_face', 'circadian_score_face', 'sleep_score_face', 'fesk_demo_lite_face'].some(f => fset.has(f))) caps |= (1 << 2);
+    if (pe || ['sunrise_sunset_face', 'moon_phase_face', 'mars_time_face', 'oracle_face'].some(f => fset.has(f))) caps |= (1 << 3);
+    if (state.presetId === 'expedition' || state.presetId === 'frogman' || (state.tideLtiMin || 0) > 0) caps |= (1 << 4);
+    caps |= (1 << 5); // CAP_SYMPATHIQUE
+    if (fset.has('world_clock_face')) caps |= (1 << 6);
+    if (fset.has('totp_face') || fset.has('totp_lfs_face')) caps |= (1 << 7);
+    if (['temperature_display_face', 'temperature_logging_face', 'temperature_forecast_face'].some(f => fset.has(f))) caps |= (1 << 8);
+    if (state.board === 'sensorwatch_pro' && (pe || ['lis2dw_monitor_face', 'accelerometer_status_face', 'sleep_tracker_face'].some(f => fset.has(f)))) caps |= (1 << 9);
+    if (fset.has('comms_face')) caps |= (1 << 10);
+    if (fset.has('finetune_face') || fset.has('nanosec_face')) caps |= (1 << 11);
+    if (['advanced_alarm_face', 'alarm_face', 'smart_alarm_face'].some(f => fset.has(f))) caps |= (1 << 12);
+    if (state.circadianSpectralLed) caps |= (1 << 13);
+    caps |= (1 << 14); // CAP_CHIME_GATE
+    caps |= (1 << 15); // CAP_NO_SWEEP
+    if (state.smoothLEDFade) caps |= (1 << 16);
+    if (state.nosleep) caps |= (1 << 17);
+    if (state.display === 'custom') caps |= (1 << 18);
+    return caps >>> 0;
+}
+
 function updateCompanionSyncLink() {
     const link = document.getElementById('companionSyncLink');
     if (!link) return;
     const utzRow = UTZ_OPTIONS.find(r => r[0] === state.timezoneUtz);
+    const { primary, secondary, tertiary } = splitFaceTiers();
+    const manifest = {
+        v: 1,
+        p: state.presetId || 'custom',
+        b: state.board,
+        d: state.display,
+        c: computeCapMask(),
+        f: primary.length + secondary.length + tertiary.length,
+        g: {
+            utz: utzRow ? utzRow[3] : 15,
+            lat: state.homebaseLat != null && state.homebaseLat !== '' ? Number(state.homebaseLat) : 0,
+            lon: state.homebaseLon != null && state.homebaseLon !== '' ? Number(state.homebaseLon) : 0,
+            decl: Number(((state.declinationDeg10 || 0) / 10).toFixed(1)),
+            lti: state.tideLtiMin || 0,
+            rng: state.tideRangeDm || 0,
+            stn: (state.tideStation || '---').toUpperCase(),
+            ah_s: qhToHHMM(state.activeHoursStart),
+            ah_e: qhToHHMM(state.activeHoursEnd),
+            ah_en: state.activeHoursEnabled ? 1 : 0,
+            c24: state.clock24h ? 1 : 0,
+            imp: state.useImperialUnits ? 1 : 0,
+            spec: state.circadianSpectralLed ? 1 : 0,
+            pe: state.phaseEngineEnabled ? 1 : 0,
+            qm: state.quietMute ? 1 : 0,
+            bs: state.btnSound ? 1 : 0,
+            ns: state.noSweep ? 1 : 0,
+            ch: state.chimeEnabled ? 1 : 0,
+            sm: parseIntSafe(state.sympMode, 2)
+        }
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(manifest));
+    let bin = '';
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    const m = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const params = new URLSearchParams();
+    params.set('m', m);
     if (utzRow) params.set('utz', String(utzRow[3]));
     if (state.homebaseLat != null && state.homebaseLat !== '') params.set('lat', String(state.homebaseLat));
     if (state.homebaseLon != null && state.homebaseLon !== '') params.set('lon', String(state.homebaseLon));
-    if (state.declinationDeg10) params.set('decl', (state.declinationDeg10 / 10).toFixed(1));
-    if (state.tideLtiMin > 0) {
-        params.set('lti', String(state.tideLtiMin));
-        params.set('rng', String(state.tideRangeDm || 0));
-        params.set('stn', (state.tideStation || '---').toUpperCase());
-    }
-    params.set('ah_start', qhToHHMM(state.activeHoursStart));
-    params.set('ah_end', qhToHHMM(state.activeHoursEnd));
-    params.set('ah_en', state.activeHoursEnabled ? '1' : '0');
-    params.set('c24', state.clock24h ? '1' : '0');
-    params.set('imp', state.useImperialUnits ? '1' : '0');
-    params.set('spec', state.circadianSpectralLed ? '1' : '0');
-    params.set('pe', state.phaseEngineEnabled ? '1' : '0');
-    params.set('qm', state.quietMute ? '1' : '0');
-    params.set('bs', state.btnSound ? '1' : '0');
     link.href = '../companion-app/index.html#cfg?' + params.toString();
 }
 
@@ -4906,6 +5004,7 @@ async function init() {
     bindInput('timeoutInterval', v => { state.timeoutInterval = parseIntSafe(v, 0); });
     bindInput('lowEnergyInterval', v => { state.lowEnergyInterval = parseIntSafe(v, 2); });
     bindInput('debounceTicks', v => { state.debounceTicks = Math.max(0, Math.min(16, parseIntSafe(v, 0))); });
+    bindInput('sympMode', v => { state.sympMode = Math.max(0, Math.min(2, parseIntSafe(v, 2))); });
 
     const bindToggle = (trackId, labelId, key) => {
         const el = document.getElementById(trackId);
@@ -4923,6 +5022,8 @@ async function init() {
     bindToggle('toggleImperial', 'labelImperial', 'useImperialUnits');
     bindToggle('toggleSpectralLed', 'labelSpectralLed', 'circadianSpectralLed');
     bindToggle('toggleQuietMute', 'labelQuietMute', 'quietMute');
+    bindToggle('toggleChimeEnabled', 'labelChimeEnabled', 'chimeEnabled');
+    bindToggle('toggleNoSweep', 'labelNoSweep', 'noSweep');
     bindToggle('toggleNoSleep', 'labelNoSleep', 'nosleep');
 
     const peAcc = document.getElementById('peAcceptPresetBtn');
@@ -6250,6 +6351,8 @@ function parseHash() {
                     timezoneUtz: g.timezone_utz || 'UTZ_UTC',
                     clock24h: !!g.clock_24h,
                     useImperialUnits: !!g.use_imperial_units,
+                    noSweep: !!g.no_sweep,
+                    sympMode: g.symp_mode !== undefined ? parseIntSafe(g.symp_mode, 2) : 2,
                     ledRed: led.red ?? 0,
                     ledGreen: led.green ?? 15,
                     ledBlue: led.blue ?? 0,
@@ -6258,6 +6361,7 @@ function parseHash() {
                     circadianSpectralLed: !!led.circadian_spectral,
                     btnSound: audio.button_sound !== false,
                     quietMute: !!audio.quiet_mute,
+                    chimeEnabled: audio.chime_enabled !== undefined ? !!audio.chime_enabled : !!pe.enabled,
                     buttonVolume: audio.button_volume || 'SOFT',
                     signalVolume: audio.signal_volume || 'LOUD',
                     alarmVolume: audio.alarm_volume || 'LOUD',
