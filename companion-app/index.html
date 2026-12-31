@@ -652,7 +652,7 @@
                     <span id="deltaTimeBadge" class="badge badge-match">READY</span>
                 </div>
 
-                <div class="clock-readout" id="liveCalClock">--:--:--.- UTC</div>
+                <div class="clock-readout" id="liveCalClock">--:--:--.- LOCAL</div>
                 <div class="clock-sub" id="liveCalMeta">TIME.IS OFFSET: +0 MS | SUBSEC128: -- | MODE: OS CLOCK</div>
 
                 <div class="cfg-row" style="margin-bottom:8px;">
@@ -1017,7 +1017,7 @@ const CAP = {
 };
 
 const ARCHETYPES = {
-    phase_engine: { name: 'PHASE ENGINE (FLAGSHIP)', bezel: '#FFB000', board: 'sensorwatch_pro', display: 'classic', caps: 0x0001F67F, faces: 20 },
+    phase_engine: { name: 'PHASE ENGINE',            bezel: '#FFB000', board: 'sensorwatch_pro', display: 'classic', caps: 0x0001F67F, faces: 20 },
     expedition:   { name: 'EXPEDITION / FROGMAN',    bezel: '#FF6B00', board: 'sensorwatch_pro', display: 'classic', caps: 0x0001D779, faces: 15 },
     celestial:    { name: 'ASTRONAUT / CELESTIAL',   bezel: '#FFD060', board: 'sensorwatch_pro', display: 'classic', caps: 0x0001C569, faces: 12 },
     sovereign:    { name: 'SOVEREIGN AIR-GAP',       bezel: '#CC8800', board: 'sensorwatch_pro', display: 'classic', caps: 0x0001DCE1, faces: 12 },
@@ -1530,16 +1530,26 @@ function getCalibratedEpochMs(extraMs = 0) {
     return Date.now() + timeIsOffsetMs + extraMs;
 }
 
+function getLocalTzAbbr(d) {
+    try {
+        const parts = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' }).formatToParts(d);
+        const tzPart = parts.find(p => p.type === 'timeZoneName');
+        if (tzPart && tzPart.value) return tzPart.value.toUpperCase();
+    } catch (e) {}
+    return 'LOCAL';
+}
+
 function updateLiveClock() {
     const nowMs = getCalibratedEpochMs();
     const d = new Date(nowMs);
-    const hh = String(d.getUTCHours()).padStart(2, '0');
-    const mm = String(d.getUTCMinutes()).padStart(2, '0');
-    const ss = String(d.getUTCSeconds()).padStart(2, '0');
-    const ds = Math.floor((nowMs % 1000) / 100);
-    const sub128 = Math.floor(((nowMs % 1000) * 128) / 1000) & 0x7F;
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+    const ds = Math.floor(d.getMilliseconds() / 100);
+    const tz = getLocalTzAbbr(d);
+    const sub128 = Math.floor((d.getMilliseconds() * 128) / 1000) & 0x7F;
     const el = document.getElementById('liveCalClock');
-    if (el) el.textContent = `${hh}:${mm}:${ss}.${ds} UTC`;
+    if (el) el.textContent = `${hh}:${mm}:${ss}.${ds} ${tz}`;
     const meta = document.getElementById('liveCalMeta');
     if (meta) {
         meta.textContent = `TIME.IS OFFSET: ${timeIsOffsetMs >= 0 ? '+' : ''}${timeIsOffsetMs} MS | SUBSEC128: ${sub128} | ${timeIsCalibrated ? 'TIME.IS CAL' : 'OS CLOCK'}`;
