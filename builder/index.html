@@ -1744,6 +1744,51 @@
         </div>
     </section>
 
+    <!-- ACTIVE HOURS (WAKE / SLEEP SCHEDULE) -->
+    <section class="section" id="activeHoursSection">
+        <div class="section-title">ACTIVE HOURS (WAKE / SLEEP SCHEDULE)</div>
+        <div style="font-size: 9px; color: var(--color-amber-dim); margin-bottom: 8px; line-height: 1.4;">
+            Set your normal wake and sleep hours (e.g. 04:00 to 23:00). Controls sleep tracking, quiet window, and the Phase Zone schedule below.
+        </div>
+
+        <div class="setting-row">
+            <span class="setting-label">ACTIVE HRS</span>
+            <div class="setting-control">
+                <label class="toggle-wrap" aria-label="Active hours enabled toggle">
+                    <div class="toggle-track" id="toggleAhEn" role="switch" aria-checked="true">
+                        <div class="toggle-thumb"></div>
+                    </div>
+                    <span class="toggle-label" id="labelAhEn">ON</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="setting-row" id="ahStartRow">
+            <span class="setting-label">WAKE START</span>
+            <div class="setting-control">
+                <select id="ahStart" aria-label="Active hours start time"></select>
+            </div>
+        </div>
+
+        <div class="setting-row" id="ahEndRow">
+            <span class="setting-label">SLEEP START</span>
+            <div class="setting-control">
+                <select id="ahEnd" aria-label="Active hours end time"></select>
+            </div>
+        </div>
+
+        <div class="ah-visual-container" id="ahVisual">
+            <div class="ah-visual-bar" id="ahVisualBar"></div>
+            <div class="ah-visual-label">
+                <span>00:00</span>
+                <span>06:00</span>
+                <span>12:00</span>
+                <span>18:00</span>
+                <span>00:00</span>
+            </div>
+        </div>
+    </section>
+
     <!-- ZONE CONFIGURATION (PHASE 3) - Option B: Presets + Multi-Handle Bar -->
     <section id="zone-config" class="section" style="display: none;">
         <div class="section-title">ZONE CONFIGURATION</div>
@@ -1913,15 +1958,13 @@
                     WHAT IS HOMEBASE?
                 </summary>
                 <div style="margin-top: 12px; font-family: var(--font-mono); font-size: 9px; line-height: 1.6; color: var(--color-text-dim); border-top: 1px solid var(--color-border); padding-top: 12px;">
-                    <p style="margin: 0 0 8px 0;"><strong style="color: var(--color-amber);">Homebase</strong> is your primary location for circadian-aware features.</p>
-                    <p style="margin: 0 0 8px 0;">The watch uses your coordinates to generate a seasonal table with:</p>
+                    <p style="margin: 0 0 8px 0;"><strong style="color: var(--color-amber-bright);">Homebase</strong> sets your first-boot location baked into firmware:</p>
                     <ul style="margin: 4px 0 8px 20px; padding: 0;">
-                        <li>Expected daylight hours for each day</li>
-                        <li>Typical temperatures by season</li>
-                        <li>Circadian energy baselines</li>
+                        <li>Phase Engine seasonal daylight &amp; temperature table</li>
+                        <li>Sunrise, sunset, and moon phase calculations</li>
+                        <li>Nearest offline coastal tide port &amp; compass offset</li>
                     </ul>
-                    <p style="margin: 0 0 8px 0;">This enables <strong style="color: var(--color-amber);">phase engine</strong> watch faces to track your natural rhythms and provide context-aware recommendations.</p>
-                    <p style="margin: 0; font-style: italic; color: var(--color-text-dimmer);">Only needed for phase-aware faces. Leave blank if not using circadian features (~2KB flash saved).</p>
+                    <p style="margin: 0;">All of these can be updated live anytime via Unified Comms without re-flashing. Leave blank if you only use basic timekeeping.</p>
                 </div>
             </details>
         </div>
@@ -1978,22 +2021,26 @@
         </div>
 
         <div class="setting-row">
-            <span class="setting-label">MAG DECL</span>
+            <span class="setting-label">COMPASS DECL</span>
             <div class="setting-control">
                 <input type="number" id="magDeclination" step="0.1" min="-180" max="180" value="0" placeholder="deg (+E/-W)" style="flex:1;min-height:38px;background:var(--color-bg-recessed);border:1px solid var(--color-border);color:var(--color-amber-bright);padding:4px 8px;font-family:var(--font-mono);font-size:11px;">
             </div>
         </div>
+        <div style="margin: 2px 0 8px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-amber-dim); line-height: 1.4;">
+            Magnetic declination: angle between True North and a magnetic compass needle (+East / -West; e.g. +14.5 in Anchorage). Leave 0 unless using compass/navigation complications.
+        </div>
 
         <div class="setting-row">
             <span class="setting-label">TIDE PORT</span>
-            <div class="setting-control" style="display:grid;grid-template-columns:70px 1fr 1fr;gap:6px;width:100%;">
-                <input type="text" id="tideStation" maxlength="3" value="---" placeholder="STN" title="3-char station code" style="min-height:38px;background:var(--color-bg-recessed);border:1px solid var(--color-border);color:var(--color-amber-bright);padding:4px 6px;font-family:var(--font-mono);font-size:11px;text-transform:uppercase;">
+            <div class="setting-control" style="display:grid;grid-template-columns:64px 1fr 1fr auto;gap:6px;width:100%;">
+                <input type="text" id="tideStation" maxlength="3" value="---" placeholder="STN" title="3-char coastal port code" style="min-height:38px;background:var(--color-bg-recessed);border:1px solid var(--color-border);color:var(--color-amber-bright);padding:4px 6px;font-family:var(--font-mono);font-size:11px;text-transform:uppercase;">
                 <input type="number" id="tideLti" min="0" max="745" value="0" placeholder="LTI min" title="Lunitidal interval (0-745 min)" style="min-height:38px;background:var(--color-bg-recessed);border:1px solid var(--color-border);color:var(--color-amber-bright);padding:4px 6px;font-family:var(--font-mono);font-size:11px;">
-                <input type="number" id="tideRange" min="0" max="250" value="0" placeholder="Range dm" title="Mean tide range (0-250 dm)" style="min-height:38px;background:var(--color-bg-recessed);border:1px solid var(--color-border);color:var(--color-amber-bright);padding:4px 6px;font-family:var(--font-mono);font-size:11px;">
+                <input type="number" id="tideRange" min="0" max="250" value="0" placeholder="Range dm" title="Mean tide range in decimeters (e.g. 88 = 8.8m)" style="min-height:38px;background:var(--color-bg-recessed);border:1px solid var(--color-border);color:var(--color-amber-bright);padding:4px 6px;font-family:var(--font-mono);font-size:11px;">
+                <button type="button" id="autoTideBtn" style="min-height:38px;font-size:9px;padding:0 8px;">[AUTO]</button>
             </div>
         </div>
-        <div style="margin: 2px 0 6px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-text-dimmer);">
-            First-boot defaults baked into firmware. All of these can be updated live anytime via Unified Comms without re-flashing.
+        <div id="tidePortHelp" style="margin: 2px 0 8px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-amber-dim); line-height: 1.4;">
+            Auto-fills nearest coastal port from Lat/Lon using an offline port table (or update live via Unified Comms without re-flashing).
         </div>
     </div>
 
@@ -2020,49 +2067,6 @@
                     </div>
                     <span class="toggle-label" id="labelImperial">OFF</span>
                 </label>
-            </div>
-        </div>
-
-        <!-- ACTIVE HOURS ENABLED -->
-        <div class="setting-row">
-            <span class="setting-label">ACTIVE HRS</span>
-            <div class="setting-control">
-                <label class="toggle-wrap" aria-label="Active hours enabled toggle">
-                    <div class="toggle-track" id="toggleAhEn" role="switch" aria-checked="true">
-                        <div class="toggle-thumb"></div>
-                    </div>
-                    <span class="toggle-label" id="labelAhEn">ON</span>
-                </label>
-            </div>
-        </div>
-
-        <!-- ACTIVE HOURS START -->
-        <div class="setting-row" id="ahStartRow">
-            <span class="setting-label">AH START</span>
-            <div class="setting-control">
-                <select id="ahStart" aria-label="Active hours start time"></select>
-            </div>
-        </div>
-
-        <!-- ACTIVE HOURS END -->
-        <div class="setting-row" id="ahEndRow">
-            <span class="setting-label">AH END</span>
-            <div class="setting-control">
-                <select id="ahEnd" aria-label="Active hours end time"></select>
-            </div>
-        </div>
-
-        <!-- ACTIVE HOURS VISUAL -->
-        <div class="ah-visual-container" id="ahVisual">
-            <div class="ah-visual-bar" id="ahVisualBar">
-                <!-- Segments generated by JavaScript -->
-            </div>
-            <div class="ah-visual-label">
-                <span>00:00</span>
-                <span>06:00</span>
-                <span>12:00</span>
-                <span>18:00</span>
-                <span>00:00</span>
             </div>
         </div>
 
@@ -2148,6 +2152,9 @@
                 </select>
             </div>
         </div>
+        <div id="ledTimingReadout" style="margin: 2px 0 8px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-amber-dim); letter-spacing: 0.05em;">
+            PREVIEW: 0.31S FADE IN + 1.0S HOLD + 0.50S FADE OUT
+        </div>
 
         <!-- BTN SOUND -->
         <div class="setting-row">
@@ -2201,16 +2208,19 @@
             </div>
         </div>
 
-        <!-- BREGUET SYMPATHIQUE AUTO-REGULATION -->
+        <!-- AUTO-ACCURACY (BREGUET SYMPATHIQUE) -->
         <div class="setting-row">
-            <span class="setting-label">SYMPATHIQUE</span>
+            <span class="setting-label">AUTO-ACCURACY</span>
             <div class="setting-control">
-                <select id="sympMode" aria-label="Breguet Sympathique auto-regulation mode">
-                    <option value="2" selected>Auto-Trim + Thermal (H4)</option>
-                    <option value="1">Auto-Trim Only (Static)</option>
-                    <option value="0">Off (Manual FREQCORR)</option>
+                <select id="sympMode" aria-label="Automatic crystal accuracy regulation (Breguet Sympathique)">
+                    <option value="2" selected>Auto-Tune + Temp Curve</option>
+                    <option value="1">Auto-Tune Only</option>
+                    <option value="0">Off (Manual Fine-Tune)</option>
                 </select>
             </div>
+        </div>
+        <div style="margin: 2px 0 8px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-amber-dim); line-height: 1.4;">
+            Breguet Sympathique mode: each time you sync via Unified Comms (&gt;=24h apart), the watch measures its quartz drift and self-tunes accuracy + temperature compensation (~1 sec/month).
         </div>
 
         <!-- POWER & AUDIO VOLUMES (COLLAPSIBLE) -->
@@ -2388,12 +2398,12 @@
 
     <!-- GITHUB TOKEN -->
     <div class="share-section">
-        <div class="share-title">GITHUB ACCESS TOKEN</div>
+        <div class="share-title">CLOUD BUILD TOKEN (OPTIONAL FOR LOCAL BUILDS)</div>
         <div class="token-note">
-            REQUIRED TO TRIGGER BUILDS. STORED IN SESSIONSTORAGE ONLY.
+            ONLY REQUIRED FOR ONE-CLICK GITHUB ACTIONS CLOUD BUILDS (GITHUB BLOCKS UNAUTHENTICATED WORKFLOW RUNS). NO TOKEN NEEDED TO EXPORT build_config.json OR BUILD LOCALLY WITH make. STORED IN SESSIONSTORAGE ONLY.
             <input type="password" id="githubToken" placeholder="ghp_XXXXXXXXXXXXXXXXXXXX" autocomplete="off" spellcheck="false">
             <div id="tokenStatus" style="margin-top: 6px; font-size: 10px; letter-spacing: 0.08em; display: none;">
-                <span id="tokenIndicator">⬤</span>
+                <span id="tokenIndicator">*</span>
                 <span id="tokenLabel"></span>
             </div>
         </div>
@@ -5029,7 +5039,7 @@ async function init() {
     bindInput('tideStation', v => { state.tideStation = (v || '---').toUpperCase().slice(0, 3); });
     bindInput('tideLti', v => { state.tideLtiMin = Math.max(0, Math.min(745, parseIntSafe(v, 0))); });
     bindInput('tideRange', v => { state.tideRangeDm = Math.max(0, Math.min(250, parseIntSafe(v, 0))); });
-    bindInput('ledDuration', v => { state.ledDuration = parseIntSafe(v, 1); });
+    bindInput('ledDuration', v => { state.ledDuration = parseIntSafe(v, 1); updateLEDPreview(); });
     bindInput('btnVolume', v => { state.buttonVolume = v; });
     bindInput('sigVolume', v => { state.signalVolume = v; });
     bindInput('almVolume', v => { state.alarmVolume = v; });
@@ -5190,12 +5200,7 @@ async function init() {
     document.getElementById('toggleSmoothLED').addEventListener('click', () => {
         state.smoothLEDFade = !state.smoothLEDFade;
         setToggle('toggleSmoothLED', 'labelSmoothLED', state.smoothLEDFade);
-        updateLEDFadePreview(); // Show/hide animation preview
-        // Toggle animation on LED preview
-        const ring = document.getElementById('led-color-ring');
-        if (ring) {
-            ring.classList.toggle('animating', state.smoothLEDFade);
-        }
+        updateLEDPreview();
         updateHash();
     });
     document.getElementById('toggleAhEn').addEventListener('click', () => {
@@ -5398,6 +5403,67 @@ async function init() {
         previewDragging = false;
     });
     
+    // Offline nearest coastal tide port table (20 major reference ports)
+    const OFFLINE_TIDE_PORTS = [
+        ['ANC', 'Anchorage, AK', 61.22, -149.90, 318, 88],
+        ['JNU', 'Juneau, AK', 58.30, -134.42, 46, 49],
+        ['SEA', 'Seattle, WA', 47.60, -122.34, 276, 34],
+        ['YVR', 'Vancouver, BC', 49.29, -123.11, 300, 31],
+        ['SFO', 'San Francisco, CA', 37.81, -122.47, 690, 18],
+        ['LAX', 'Los Angeles, CA', 33.72, -118.27, 570, 16],
+        ['SAN', 'San Diego, CA', 32.71, -117.17, 575, 17],
+        ['HNL', 'Honolulu, HI', 21.31, -157.87, 228, 6],
+        ['NYC', 'New York, NY', 40.70, -74.01, 485, 14],
+        ['BOS', 'Boston, MA', 42.35, -71.05, 675, 29],
+        ['MIA', 'Miami, FL', 25.77, -80.13, 470, 8],
+        ['GAL', 'Galveston, TX', 29.31, -94.79, 240, 4],
+        ['LON', 'London / Thames, UK', 51.50, -0.05, 110, 66],
+        ['CRN', 'Cornwall / Newlyn, UK', 50.10, -5.54, 295, 48],
+        ['BRS', 'Brest, FR', 48.38, -4.49, 230, 56],
+        ['LIS', 'Lisbon, PT', 38.71, -9.13, 150, 31],
+        ['TYO', 'Tokyo Bay, JP', 35.65, 139.77, 315, 15],
+        ['OSA', 'Osaka, JP', 34.65, 135.43, 435, 11],
+        ['SYD', 'Sydney, AU', -33.86, 151.21, 505, 14],
+        ['AKL', 'Auckland, NZ', -36.84, 174.77, 430, 26]
+    ];
+
+    function applyNearestTidePort(lat, lon) {
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+        let best = null, bestD2 = Infinity;
+        for (const p of OFFLINE_TIDE_PORTS) {
+            const dlat = lat - p[2];
+            const dlon = (lon - p[3]) * Math.cos(lat * Math.PI / 180);
+            const d2 = dlat * dlat + dlon * dlon;
+            if (d2 < bestD2) { bestD2 = d2; best = p; }
+        }
+        if (best) {
+            state.tideStation = best[0];
+            state.tideLtiMin = best[4];
+            state.tideRangeDm = best[5];
+            document.getElementById('tideStation').value = best[0];
+            document.getElementById('tideLti').value = best[4];
+            document.getElementById('tideRange').value = best[5];
+            const help = document.getElementById('tidePortHelp');
+            if (help) help.textContent = `Nearest offline port: ${best[1]} (${best[0]}, LTI ${best[4]}m, ${(best[5] / 10).toFixed(1)}m range). Edit manually anytime.`;
+        }
+        return best;
+    }
+
+    const autoTideBtn = document.getElementById('autoTideBtn');
+    if (autoTideBtn) {
+        autoTideBtn.addEventListener('click', () => {
+            const lat = parseFloat(document.getElementById('homebase-lat').value);
+            const lon = parseFloat(document.getElementById('homebase-lon').value);
+            if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+                showStatus('[WARN] ENTER LATITUDE & LONGITUDE FIRST', 'error');
+                return;
+            }
+            applyNearestTidePort(lat, lon);
+            updateCompanionSyncLink();
+            updateHash();
+        });
+    }
+
     // Use browser location button
     document.getElementById('use-browser-location').addEventListener('click', function() {
         if (!navigator.geolocation) {
@@ -5416,11 +5482,19 @@ async function init() {
             state.homebaseLat = parseFloat(lat);
             state.homebaseLon = parseFloat(lon);
             
-            // Auto-estimate timezone from longitude
-            const tzOffset = Math.round(position.coords.longitude / 15);
-            const tzString = `UTC${tzOffset >= 0 ? '+' : ''}${tzOffset}`;
+            // Use browser's real standard-time offset (avoids wrong longitude rounding in AK/EU)
+            const janOff = -new Date(new Date().getFullYear(), 0, 1).getTimezoneOffset();
+            const julOff = -new Date(new Date().getFullYear(), 6, 1).getTimezoneOffset();
+            const stdMin = Math.min(janOff, julOff);
+            const stdHr = Math.round(stdMin / 60);
+            const tzString = (stdMin % 60 === 0) ? `UTC${stdHr >= 0 ? '+' : ''}${stdHr}` : String(stdMin);
             document.getElementById('homebase-tz').value = tzString;
             state.homebaseTz = tzString;
+
+            // Auto-fill nearest offline coastal tide port
+            applyNearestTidePort(state.homebaseLat, state.homebaseLon);
+            updateCompanionSyncLink();
+            updateHash();
             
             // Trigger Phase Engine auto-populate
             checkPhaseEngineAutoPopulate();
@@ -5531,38 +5605,70 @@ function updateClock() {
 // ============================================================
 // LED PREVIEW (CRT GLOW VISUALIZATION)
 // ============================================================
+let ledRingWebAnim = null;
+
+function getLedDwellMs() {
+    const map = { 0: 200, 1: 1000, 2: 3000, 3: 5000, 7: 0 };
+    const dur = parseInt(state.ledDuration, 10);
+    return map[dur] !== undefined ? map[dur] : 1000;
+}
+
 function updateLEDPreview(red, green, blue) {
-    // Use passed values if provided, otherwise read from DOM
     if (red === undefined) red = parseInt(document.getElementById('ledRed').value || '0', 10);
     if (green === undefined) green = parseInt(document.getElementById('ledGreen').value || '0', 10);
     if (blue === undefined) blue = parseInt(document.getElementById('ledBlue').value || '0', 10);
-    
-    // Convert 0-15 to 0-150 (dimmer to match actual watch LED brightness)
-    // Watch LEDs are much less saturated than full RGB (17*15=255)
+
     const r = red * 10;
     const g = green * 10;
     const b = blue * 10;
-    
     const color = `rgb(${r}, ${g}, ${b})`;
     const ring = document.getElementById('led-color-ring');
     const center = document.getElementById('led-color-center');
-    
+    const readout = document.getElementById('ledTimingReadout');
+    const dwellCode = parseInt(state.ledDuration, 10);
+    const holdMs = getLedDwellMs();
+
+    if (ledRingWebAnim) {
+        try { ledRingWebAnim.cancel(); } catch (e) {}
+        ledRingWebAnim = null;
+    }
+
     if (ring) {
+        ring.classList.remove('animating');
         ring.style.backgroundColor = color;
-        
-        // Restart animation to show new color immediately
-        const wasAnimating = ring.classList.contains('animating');
-        if (wasAnimating) {
-            ring.classList.remove('animating');
-            // Force reflow to restart animation
-            void ring.offsetWidth;
-            ring.classList.add('animating');
+    }
+    if (center) {
+        center.style.backgroundColor = color;
+        center.style.opacity = (dwellCode === 7) ? '0.15' : '1';
+    }
+
+    if (dwellCode === 7) {
+        if (ring) ring.style.opacity = '0.1';
+        if (readout) readout.textContent = 'PREVIEW: LED BACKLIGHT DISABLED';
+    } else if (ring && typeof ring.animate === 'function') {
+        const fadeIn = state.smoothLEDFade ? 312 : 10;
+        const fadeOut = state.smoothLEDFade ? 500 : 10;
+        const pauseMs = 900;
+        const total = fadeIn + holdMs + fadeOut + pauseMs;
+        const t1 = fadeIn / total;
+        const t2 = (fadeIn + holdMs) / total;
+        const t3 = (fadeIn + holdMs + fadeOut) / total;
+        ring.style.opacity = '1';
+        ledRingWebAnim = ring.animate([
+            { opacity: 0, offset: 0, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' },
+            { opacity: 1, offset: t1, easing: 'linear' },
+            { opacity: 1, offset: t2, easing: 'cubic-bezier(0.55, 0.085, 0.68, 0.53)' },
+            { opacity: 0, offset: t3, easing: 'linear' },
+            { opacity: 0, offset: 1 }
+        ], { duration: total, iterations: Infinity });
+        if (readout) {
+            const holdLbl = dwellCode === 0 ? 'INSTANT (WHILE HELD)' : `${(holdMs / 1000).toFixed(1)}S HOLD`;
+            readout.textContent = state.smoothLEDFade
+                ? `PREVIEW: 0.31S FADE IN + ${holdLbl} + 0.50S FADE OUT`
+                : `PREVIEW: SNAP ON + ${holdLbl} + SNAP OFF`;
         }
     }
-    
-    if (center) center.style.backgroundColor = color;
-    
-    // Update fade preview if running
+
     updateLEDFadePreview();
 }
 
@@ -5645,7 +5751,7 @@ function startLEDPreview() {
         } else if (phase === 'hold-on') {
             brightness = 1.0;
             
-            if (elapsed > 1000) { // Hold 1 second
+            if (elapsed > getLedDwellMs()) {
                 phase = 'fade-out';
                 step = 0;
                 startTime = Date.now();
