@@ -156,44 +156,49 @@ void psg_tone_play_pattern(const int8_t *pattern, void (*callback)(void)) {
 }
 
 /* ─────────────────────────────────────────────────────────────
- * 5-Limit Just Intonation Phase-Dependent Orchestric Motifs
+ * 5-Limit Just Intonation Phase-Dependent Cohesive Trill Suite
  * Anchored at P0 = 480 us (2^5 * 3 * 5 => 2083.33 Hz; octave 240 us = 4166.67 Hz)
- * Zero quantization error on 1 MHz TCC0; ~17x lower energy than legacy PSG.
+ * Zero quantization error on 1 MHz TCC0; all 4 modes share ONE signature 2-tick
+ * trill cadence split into 4 chapters of a single diurnal musical arc at uniform volume.
+ *   0: Emergence (Dawn)     - (1/1 <-> 5/4) trill -> rises to 3/2
+ *   1: Momentum  (Climbing) - (5/4 <-> 3/2) trill -> climbs through 5/3 -> 2/1
+ *   2: Active    (Zenith)   - (3/2 <-> 2/1) trill -> crowns cleanly on 2/1
+ *   3: Descent   (Evening)  - (3/2 <-> 5/4) trill -> resolves home to 1/1
  * ───────────────────────────────────────────────────────────── */
 typedef struct {
     uint16_t period_us;
     uint8_t  ticks;
 } ji_step_t;
 
-// 0: Emergence (Dawn - rising Lydian bloom: 1/1 -> 5/4 -> 45/32 -> 3/2)
+// 0: Emergence (Chapter I: Dawn awakening trill -> 3/2)
 static const ji_step_t _ji_emergence[] = {
-    {480, 4}, {WATCH_BUZZER_PERIOD_REST, 1},
-    {384, 4}, {WATCH_BUZZER_PERIOD_REST, 1},
-    {341, 3}, {320, 7},
+    {480, 2}, {384, 2}, {480, 2}, {384, 3},
+    {WATCH_BUZZER_PERIOD_REST, 1},
+    {320, 7},
     {0, 0}
 };
 
-// 1: Momentum (Afternoon/Dusk - warm descending 4th cadence: 5/3 -> 3/2 -> 4/3 -> 1/1)
+// 1: Momentum (Chapter II: Rising drive trill -> 5/3 -> 2/1)
 static const ji_step_t _ji_momentum[] = {
-    {288, 3}, {WATCH_BUZZER_PERIOD_REST, 1},
-    {320, 3}, {WATCH_BUZZER_PERIOD_REST, 1},
-    {360, 4}, {WATCH_BUZZER_PERIOD_REST, 1},
-    {480, 6},
+    {384, 2}, {320, 2}, {384, 2}, {320, 3},
+    {WATCH_BUZZER_PERIOD_REST, 1},
+    {288, 3}, {240, 6},
     {0, 0}
 };
 
-// 2: Active (Peak - crisp percussive 5th->octave detent: 3/2 -> 2/1)
+// 2: Active (Chapter III: Zenith peak trill -> 2/1 crown)
 static const ji_step_t _ji_active[] = {
-    {320, 2}, {WATCH_BUZZER_PERIOD_REST, 2},
-    {240, 4},
+    {320, 2}, {240, 2}, {320, 2}, {240, 3},
+    {WATCH_BUZZER_PERIOD_REST, 2},
+    {240, 6},
     {0, 0}
 };
 
-// 3: Descent (Evening rest - hushed 2% whisper cadence: 5/4 -> 1/1 -> 3/4)
+// 3: Descent (Chapter IV: Evening resolving trill -> 1/1 home, full normal volume)
 static const ji_step_t _ji_descent[] = {
-    {384, 4}, {WATCH_BUZZER_PERIOD_REST, 2},
-    {480, 5}, {WATCH_BUZZER_PERIOD_REST, 2},
-    {640, 7},
+    {320, 2}, {384, 2}, {320, 2}, {384, 3},
+    {WATCH_BUZZER_PERIOD_REST, 1},
+    {480, 8},
     {0, 0}
 };
 
@@ -219,7 +224,7 @@ static bool _ji_raw_source(uint16_t position, void *userdata, uint16_t *period, 
 watch_buzzer_raw_source_t psg_phase_ji_get_source(uint8_t zone_idx, void **out_userdata, watch_buzzer_volume_t base_vol, watch_buzzer_volume_t *out_vol) {
     uint8_t idx = zone_idx & 0x03u;
     if (out_userdata) *out_userdata = (void *)_ji_zone_table[idx];
-    if (out_vol) *out_vol = (idx == 3u) ? WATCH_BUZZER_VOLUME_WHISPER : base_vol;
+    if (out_vol) *out_vol = base_vol;
     return _ji_raw_source;
 }
 

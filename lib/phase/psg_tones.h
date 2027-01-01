@@ -99,19 +99,18 @@ void psg_tone_play(uint8_t score_index, void (*callback)(void));
 void psg_tone_play_pattern(const int8_t *pattern, void (*callback)(void));
 
 /**
- * Play a Phase-dependent 5-limit Just Intonation orchestric motif (P0 = 480 us,
- * 2083..4167 Hz inside the F-91W piezo resonant sweet spot, 0.00-cent error).
+ * Play a Phase-dependent 5-limit Just Intonation cohesive trill chapter
+ * (P0 = 480 us, 2083..4167 Hz inside the F-91W piezo resonant sweet spot, 0.00-cent error).
  *
- * @param zone_idx 0=Emergence (rising Lydian), 1=Momentum (descending 4th),
- *                 2=Active (crisp 5th->octave detent), 3=Descent (2% whisper lullaby)
- * @param volume   Buzzer volume override (Descent always caps to WHISPER)
+ * @param zone_idx 0=Emergence, 1=Momentum, 2=Active, 3=Descent
+ * @param volume   Buzzer volume (uniform across all 4 modes)
  * @param callback Optional completion callback
  */
 void psg_phase_ji_play(uint8_t zone_idx, watch_buzzer_volume_t volume, void (*callback)(void));
 
 /**
  * Retrieve the raw buzzer source callback, sequence userdata, and effective volume
- * (Descent capped to WHISPER) for a Phase zone, enabling deep-sleep-safe dispatch.
+ * for a Phase zone, enabling deep-sleep-safe dispatch.
  */
 watch_buzzer_raw_source_t psg_phase_ji_get_source(uint8_t zone_idx, void **out_userdata, watch_buzzer_volume_t base_vol, watch_buzzer_volume_t *out_vol);
 
