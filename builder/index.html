@@ -2294,103 +2294,41 @@
     <!-- ALARM TUNES -->
     <section class="panel" id="alarmTunesPanel">
         <button class="panel-header" id="alarmTunesPanelBtn" aria-expanded="true" aria-controls="alarmTunesPanelBody">
-            <span>[ ALARM TUNES ]</span>
+            <span>[ HOURLY CHIME &amp; TUNES ]</span>
             <span class="panel-chevron" id="alarmTunesChevron">-</span>
         </button>
         <div class="panel-body" id="alarmTunesPanelBody">
             <div style="margin-bottom: 12px;">
-                <label for="hourlyChimeTune" style="display: block; margin-bottom: 4px; color: var(--color-amber-mid); font-size: 10px; letter-spacing: 0.08em;">HOURLY CHIME TUNE</label>
+                <label for="hourlyChimeTune" style="display: block; margin-bottom: 4px; color: var(--color-amber-mid); font-size: 10px; letter-spacing: 0.08em;">HOURLY CHIME TUNE (COMPILED INTO FIRMWARE)</label>
                 <div class="signal-tune-row">
-                    <select id="hourlyChimeTune" aria-label="Hourly chime tune selection">
-                        <option value="SIGNAL_TUNE_DEFAULT">Default</option>
-                        <option value="SIGNAL_TUNE_ZELDA_SECRET">Zelda Secret</option>
-                        <option value="SIGNAL_TUNE_MARIO_THEME">Mario Theme</option>
-                        <option value="SIGNAL_TUNE_MGS_CODEC">MGS Codec</option>
-                        <option value="SIGNAL_TUNE_MGS_ALERT">MGS Alert (!)</option>
-                        <option value="SIGNAL_TUNE_KIM_POSSIBLE">Kim Possible</option>
-                        <option value="SIGNAL_TUNE_POWER_RANGERS">Power Rangers</option>
-                        <option value="SIGNAL_TUNE_LAYLA">Layla (Derek and Dominos)</option>
-                        <option value="SIGNAL_TUNE_HARRY_POTTER_SHORT">Harry Potter (Short)</option>
-                        <option value="SIGNAL_TUNE_HARRY_POTTER_LONG">Harry Potter (Long)</option>
-                        <option value="SIGNAL_TUNE_JURASSIC_PARK">Jurassic Park</option>
-                        <option value="SIGNAL_TUNE_EVANGELION">A Cruel Angels Thesis (NGE)</option>
-                        <option value="SIGNAL_TUNE_NOKIA">Nokia</option>
-                        <option value="SIGNAL_TUNE_TETRIS">Tetris</option>
-                        <option value="SIGNAL_TUNE_IMPERIAL">Imperial March (Star Wars)</option>
-                        <option value="SIGNAL_TUNE_POKEMON">Pokemon Center</option>
-                        <option value="SIGNAL_TUNE_VICTORY">Victory Fanfare (FF)</option>
-                        <option value="SIGNAL_TUNE_SONIC">Sonic Ring</option>
-                        <option value="SIGNAL_TUNE_PACMAN">Pac-Man Death</option>
-                        <option value="SIGNAL_TUNE_TRITONE">Tritone</option>
-                        <option value="SIGNAL_TUNE_SOSUMI">Sosumi (Mac)</option>
-                        <option value="SIGNAL_TUNE_OLDPHONE">Old Phone Ring</option>
-                        <option value="SIGNAL_TUNE_WINERROR">Windows Error</option>
-                    </select>
+                    <select id="hourlyChimeTune" aria-label="Hourly chime tune selection"></select>
                     <button id="hourlyChimePreviewBtn" class="preview-btn" aria-label="Preview hourly chime tune">PREVIEW</button>
+                </div>
+                <div id="hourlyChimeDesc" style="margin-top: 6px; font-family: var(--font-mono); font-size: 9px; color: var(--color-amber-dim); line-height: 1.4;"></div>
+                <div id="phaseZoneAuditionRow" style="display: none; margin-top: 6px; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" class="preview-btn" data-phase-zone="0" style="font-size: 9px; padding: 4px 8px;">EMERGENCE</button>
+                    <button type="button" class="preview-btn" data-phase-zone="1" style="font-size: 9px; padding: 4px 8px;">MOMENTUM</button>
+                    <button type="button" class="preview-btn" data-phase-zone="2" style="font-size: 9px; padding: 4px 8px;">ACTIVE</button>
+                    <button type="button" class="preview-btn" data-phase-zone="3" style="font-size: 9px; padding: 4px 8px;">DESCENT (2%)</button>
                 </div>
             </div>
 
             <div style="margin-bottom: 12px;">
-                <label for="alarmTune" style="display: block; margin-bottom: 4px; color: var(--color-amber-mid); font-size: 10px; letter-spacing: 0.08em;">ALARM TUNE</label>
+                <label for="alarmTune" style="display: block; margin-bottom: 4px; color: var(--color-amber-mid); font-size: 10px; letter-spacing: 0.08em;">ALARM TUNE (PRESET METADATA / PREVIEW)</label>
                 <div class="signal-tune-row">
-                    <select id="alarmTune" aria-label="Alarm tune selection">
-                        <option value="SIGNAL_TUNE_DEFAULT">Default</option>
-                        <option value="SIGNAL_TUNE_ZELDA_SECRET">Zelda Secret</option>
-                        <option value="SIGNAL_TUNE_MARIO_THEME">Mario Theme</option>
-                        <option value="SIGNAL_TUNE_MGS_CODEC">MGS Codec</option>
-                        <option value="SIGNAL_TUNE_MGS_ALERT">MGS Alert (!)</option>
-                        <option value="SIGNAL_TUNE_KIM_POSSIBLE">Kim Possible</option>
-                        <option value="SIGNAL_TUNE_POWER_RANGERS">Power Rangers</option>
-                        <option value="SIGNAL_TUNE_LAYLA">Layla (Derek and Dominos)</option>
-                        <option value="SIGNAL_TUNE_HARRY_POTTER_SHORT">Harry Potter (Short)</option>
-                        <option value="SIGNAL_TUNE_HARRY_POTTER_LONG">Harry Potter (Long)</option>
-                        <option value="SIGNAL_TUNE_JURASSIC_PARK">Jurassic Park</option>
-                        <option value="SIGNAL_TUNE_EVANGELION">A Cruel Angels Thesis (NGE)</option>
-                        <option value="SIGNAL_TUNE_NOKIA">Nokia</option>
-                        <option value="SIGNAL_TUNE_TETRIS">Tetris</option>
-                        <option value="SIGNAL_TUNE_IMPERIAL">Imperial March (Star Wars)</option>
-                        <option value="SIGNAL_TUNE_POKEMON">Pokemon Center</option>
-                        <option value="SIGNAL_TUNE_VICTORY">Victory Fanfare (FF)</option>
-                        <option value="SIGNAL_TUNE_SONIC">Sonic Ring</option>
-                        <option value="SIGNAL_TUNE_PACMAN">Pac-Man Death</option>
-                        <option value="SIGNAL_TUNE_TRITONE">Tritone</option>
-                        <option value="SIGNAL_TUNE_SOSUMI">Sosumi (Mac)</option>
-                        <option value="SIGNAL_TUNE_OLDPHONE">Old Phone Ring</option>
-                        <option value="SIGNAL_TUNE_WINERROR">Windows Error</option>
-                    </select>
+                    <select id="alarmTune" aria-label="Alarm tune selection"></select>
                     <button id="alarmTunePreviewBtn" class="preview-btn" aria-label="Preview alarm tune">PREVIEW</button>
                 </div>
             </div>
 
             <div>
-                <label for="smartAlarmTune" style="display: block; margin-bottom: 4px; color: var(--color-amber-mid); font-size: 10px; letter-spacing: 0.08em;">SMART ALARM TUNE</label>
+                <label for="smartAlarmTune" style="display: block; margin-bottom: 4px; color: var(--color-amber-mid); font-size: 10px; letter-spacing: 0.08em;">SMART ALARM TUNE (PRESET METADATA / PREVIEW)</label>
                 <div class="signal-tune-row">
-                    <select id="smartAlarmTune" aria-label="Smart alarm tune selection">
-                        <option value="SIGNAL_TUNE_DEFAULT">Default</option>
-                        <option value="SIGNAL_TUNE_ZELDA_SECRET">Zelda Secret</option>
-                        <option value="SIGNAL_TUNE_MARIO_THEME">Mario Theme</option>
-                        <option value="SIGNAL_TUNE_MGS_CODEC">MGS Codec</option>
-                        <option value="SIGNAL_TUNE_MGS_ALERT">MGS Alert (!)</option>
-                        <option value="SIGNAL_TUNE_KIM_POSSIBLE">Kim Possible</option>
-                        <option value="SIGNAL_TUNE_POWER_RANGERS">Power Rangers</option>
-                        <option value="SIGNAL_TUNE_LAYLA">Layla (Derek and Dominos)</option>
-                        <option value="SIGNAL_TUNE_HARRY_POTTER_SHORT">Harry Potter (Short)</option>
-                        <option value="SIGNAL_TUNE_HARRY_POTTER_LONG">Harry Potter (Long)</option>
-                        <option value="SIGNAL_TUNE_JURASSIC_PARK">Jurassic Park</option>
-                        <option value="SIGNAL_TUNE_EVANGELION">A Cruel Angels Thesis (NGE)</option>
-                        <option value="SIGNAL_TUNE_NOKIA">Nokia</option>
-                        <option value="SIGNAL_TUNE_TETRIS">Tetris</option>
-                        <option value="SIGNAL_TUNE_IMPERIAL">Imperial March (Star Wars)</option>
-                        <option value="SIGNAL_TUNE_POKEMON">Pokemon Center</option>
-                        <option value="SIGNAL_TUNE_VICTORY">Victory Fanfare (FF)</option>
-                        <option value="SIGNAL_TUNE_SONIC">Sonic Ring</option>
-                        <option value="SIGNAL_TUNE_PACMAN">Pac-Man Death</option>
-                        <option value="SIGNAL_TUNE_TRITONE">Tritone</option>
-                        <option value="SIGNAL_TUNE_SOSUMI">Sosumi (Mac)</option>
-                        <option value="SIGNAL_TUNE_OLDPHONE">Old Phone Ring</option>
-                        <option value="SIGNAL_TUNE_WINERROR">Windows Error</option>
-                    </select>
+                    <select id="smartAlarmTune" aria-label="Smart alarm tune selection"></select>
                     <button id="smartAlarmTunePreviewBtn" class="preview-btn" aria-label="Preview smart alarm tune">PREVIEW</button>
+                </div>
+                <div style="margin-top: 6px; font-family: var(--font-mono); font-size: 9px; color: var(--color-text-dimmer); line-height: 1.4;">
+                    Hourly chime compiles directly into firmware (zero flash bloat for unselected tunes). Wake alarms use the built-in 10-round Casio C8 sequence for reliability.
                 </div>
             </div>
         </div>
@@ -3046,33 +2984,7 @@ const BRANCHES = [
 const VALID_BOARDS = BOARDS.map(b => b.id);
 const VALID_DISPLAYS = DISPLAYS.map(d => d.id);
 const VALID_BRANCHES = BRANCHES.map(b => b.id);
-const VALID_SIGNAL_TUNES = [
-    'SIGNAL_TUNE_DEFAULT',
-    'SIGNAL_TUNE_ZELDA_SECRET',
-    'SIGNAL_TUNE_MARIO_THEME',
-    'SIGNAL_TUNE_MGS_CODEC',
-    'SIGNAL_TUNE_KIM_POSSIBLE',
-    'SIGNAL_TUNE_POWER_RANGERS',
-    'SIGNAL_TUNE_LAYLA',
-    'SIGNAL_TUNE_HARRY_POTTER_SHORT',
-    'SIGNAL_TUNE_HARRY_POTTER_LONG',
-    'SIGNAL_TUNE_JURASSIC_PARK',
-    'SIGNAL_TUNE_EVANGELION',
-    'SIGNAL_TUNE_NOKIA',
-    'SIGNAL_TUNE_TETRIS',
-    'SIGNAL_TUNE_IMPERIAL',
-    'SIGNAL_TUNE_POKEMON',
-    'SIGNAL_TUNE_VICTORY',
-    'SIGNAL_TUNE_TRITONE',
-    'SIGNAL_TUNE_SOSUMI',
-    'SIGNAL_TUNE_OLDPHONE',
-    'SIGNAL_TUNE_MGS_ALERT',
-    'SIGNAL_TUNE_SONIC',
-    'SIGNAL_TUNE_PACMAN',
-    'SIGNAL_TUNE_WINERROR'
-];
-
-// Note frequencies (Hz) — from BUZZER_NOTE_* in watch_tcc.h
+// Note frequencies (Hz) from BUZZER_NOTE_* in watch_tcc.h
 const NOTE_FREQUENCIES = {
     A1:55, Bb1:58.27, B1:61.74,
     C2:65.41, Db2:69.30, D2:73.42, Eb2:77.78, E2:82.41, F2:87.31, Gb2:92.50, G2:98, Ab2:103.83,
@@ -3090,7 +3002,7 @@ const NOTE_FREQUENCIES = {
     C8:4186.01, Db8:4434.92, D8:4698.63, Eb8:4978.03, E8:5274.04, F8:5587.65, Gb8:5919.91, G8:6271.93, Ab8:6644.88,
     A8:7040, Bb8:7458.62, B8:7902.13,
     REST:0,
-    // X#Y enharmonic aliases used in movement_custom_signal_tunes.h
+    // X#Y enharmonic aliases synced with movement_custom_signal_tunes.h
     'F#G5':739.99, 'D#E5':622.25, 'G#A4':415.30, 'G#A5':830.61,
     'F#G6':1479.98, 'A#B5':932.33, 'D#E6':1244.51, 'A#B7':3729.31,
     'F#G4':369.99, 'G#A6':1661.22, 'A#B6':1864.66, 'D#E4':311.13,
@@ -3099,56 +3011,113 @@ const NOTE_FREQUENCIES = {
     'C#D4':277.18, 'C#D5':554.37, 'C#D6':1108.73
 };
 
-// Signal tune data — note sequences from movement_custom_signal_tunes.h
-// Each entry: { id, name, notes: [[NOTE, ticks], ...] }  (1 tick ≈ 16 ms)
-const SIGNAL_TUNES = [
-    { id:'SIGNAL_TUNE_DEFAULT',          name:'Default',
-      notes:[['C8',5],['REST',6],['C8',5]] },
-    { id:'SIGNAL_TUNE_ZELDA_SECRET',     name:'Zelda Secret',
-      notes:[['G5',8],['F#G5',8],['D#E5',8],['A4',8],['G#A4',8],['E5',8],['G#A5',8],['C6',20]] },
-    { id:'SIGNAL_TUNE_MARIO_THEME',      name:'Mario Theme',
-      notes:[['E6',7],['REST',2],['E6',7],['REST',10],['E6',7],['REST',11],['C6',7],['REST',1],['E6',7],['REST',10],['G6',8],['REST',30],['G5',8]] },
-    { id:'SIGNAL_TUNE_MGS_CODEC',        name:'MGS Codec',
-      notes:[['G#A5',1],['C6',1],['G#A5',1],['C6',1],['G#A5',1],['C6',1],['G#A5',1],['C6',1],['G#A5',1],['C6',1],['G#A5',1],['C6',1],['G#A5',1],['C6',1],['G#A5',1],['C6',1]] },
-    { id:'SIGNAL_TUNE_KIM_POSSIBLE',     name:'Kim Possible',
-      notes:[['G7',6],['G4',2],['REST',5],['G7',6],['G4',2],['REST',5],['A#B7',6],['REST',2],['G7',6],['G4',2]] },
-    { id:'SIGNAL_TUNE_POWER_RANGERS',    name:'Power Rangers',
-      notes:[['D8',6],['REST',8],['D8',6],['REST',8],['C8',6],['REST',2],['D8',6],['REST',8],['F8',6],['REST',8],['D8',6]] },
-    { id:'SIGNAL_TUNE_LAYLA',            name:'Layla (Derek & Dominos)',
-      notes:[['A6',5],['REST',1],['C7',5],['REST',1],['D7',5],['REST',1],['F7',5],['REST',1],['D7',5],['REST',1],['C7',5],['REST',1],['D7',20]] },
-    { id:'SIGNAL_TUNE_HARRY_POTTER_SHORT', name:'Harry Potter (Short)',
-      notes:[['B5',12],['REST',1],['E6',12],['REST',1],['G6',6],['REST',1],['F#G6',6],['REST',1],['E6',16],['REST',1],['B6',8],['REST',1],['A6',24],['REST',1],['F#G6',24]] },
-    { id:'SIGNAL_TUNE_HARRY_POTTER_LONG',  name:'Harry Potter (Long)',
-      notes:[['B5',12],['REST',1],['E6',12],['REST',1],['G6',6],['REST',1],['F#G6',6],['REST',1],['E6',16],['REST',1],['B6',8],['REST',1],['A6',24],['REST',1],['F#G6',24],['REST',1],['E6',12],['REST',1],['G6',6],['REST',1],['F#G6',6],['REST',1],['D#E6',16],['REST',1],['F6',8],['REST',1],['B5',24]] },
-    { id:'SIGNAL_TUNE_JURASSIC_PARK',    name:'Jurassic Park',
-      notes:[['B5',7],['REST',7],['A#B5',7],['REST',7],['B5',13],['REST',13],['F#G5',13],['REST',13],['E5',13],['REST',13]] },
-    { id:'SIGNAL_TUNE_EVANGELION',       name:"A Cruel Angel's Thesis (NGE)",
-      notes:[['G5',8],['A5',8],['C6',8],['REST',4],['A5',4],['C6',8],['D6',8],['REST',8],['G5',8],['A5',8],['C6',8],['REST',4],['A5',4],['E6',16]] },
-    { id:'SIGNAL_TUNE_NOKIA',            name:'Nokia Ringtone',
-      notes:[['E6',8],['D6',8],['F#G5',16],['G#A5',16],['REST',4],['C#D6',8],['B5',8],['D5',16],['E5',16],['REST',4]] },
-    { id:'SIGNAL_TUNE_TETRIS',           name:'Tetris Theme',
-      notes:[['E5',12],['B4',6],['C5',6],['D5',12],['C5',6],['B4',6],['A4',12],['REST',2],['A4',6],['C5',6],['E5',12],['D5',6],['C5',6],['B4',12],['REST',2],['C5',6],['D5',12],['E5',12],['C5',12],['A4',12],['A4',16]] },
-    { id:'SIGNAL_TUNE_IMPERIAL',         name:'Imperial March',
-      notes:[['G5',12],['G5',12],['G5',12],['REST',2],['D#E5',10],['A#B5',4],['G5',12],['REST',2],['D#E5',10],['A#B5',4],['G5',20]] },
-    { id:'SIGNAL_TUNE_POKEMON',          name:'Pokemon Center',
-      notes:[['C6',6],['E6',6],['G6',6],['C7',6],['E7',6],['REST',4],['G6',6],['E6',6],['C6',10]] },
-    { id:'SIGNAL_TUNE_VICTORY',          name:'Victory Fanfare',
-      notes:[['C6',6],['C6',6],['C6',6],['C6',12],['REST',4],['G#A5',6],['A#B5',6],['C6',20]] },
-    { id:'SIGNAL_TUNE_TRITONE',          name:'Tritone Alert',
-      notes:[['A5',8],['E6',8],['A6',16]] },
-    { id:'SIGNAL_TUNE_SOSUMI',           name:'Sosumi',
-      notes:[['C6',4],['G5',4],['E5',4],['C5',8]] },
-    { id:'SIGNAL_TUNE_OLDPHONE',         name:'Old Phone Ring',
-      notes:[['E5',8],['G5',8],['E5',8],['G5',8],['REST',8],['E5',8],['G5',8],['E5',8],['G5',8]] },
-    { id:'SIGNAL_TUNE_MGS_ALERT',        name:'MGS Alert',
-      notes:[['B6',8]] },
-    { id:'SIGNAL_TUNE_SONIC',            name:'Sonic Ring',
-      notes:[['E6',3],['G6',3],['C7',6]] },
-    { id:'SIGNAL_TUNE_PACMAN',           name:'Pac-Man Chromatic',
-      notes:[['C6',2],['B5',2],['A#B5',2],['A5',2],['G#A5',2],['G5',2],['F#G5',2],['F5',2],['E5',2],['D#E5',2],['D5',2],['C#D5',2],['C5',2],['B4',2],['A#B4',2],['A4',2],['G#A4',2],['G4',2],['F#G4',2],['F4',2],['E4',2],['D#E4',2],['D4',2],['C#D4',2],['C4',2],['B3',2],['A#B3',2],['A3',2],['G#A3',2],['G3',2],['F#G3',2],['F3',2],['E3',2],['D#E3',2],['D3',2],['C#D3',2],['C3',4]] },
-    { id:'SIGNAL_TUNE_WINERROR',         name:'Windows Error',
-      notes:[['C4',10],['G3',10],['C4',10]] }
+// 5-Limit Just Intonation Phase Engine zone motifs (synced 1:1 with lib/phase/psg_tones.c)
+const PHASE_ZONE_MOTIFS = [
+    { name:'Emergence (Dawn Lydian)', gainScale:1.0, notes:[[2083.33,4],['REST',1],[2604.17,4],['REST',1],[2932.55,3],[3125.00,7]] },
+    { name:'Momentum (Dusk 4th)',     gainScale:1.0, notes:[[3472.22,3],['REST',1],[3125.00,3],['REST',1],[2777.78,4],['REST',1],[2083.33,6]] },
+    { name:'Active (Peak 5th->8ve)',  gainScale:1.0, notes:[[3125.00,2],['REST',2],[4166.67,4]] },
+    { name:'Descent (2% Whisper)',    gainScale:0.08, notes:[[2604.17,4],['REST',2],[2083.33,5],['REST',2],[1562.50,7]] }
 ];
+
+// Signal tune data synced 1:1 with movement_custom_signal_tunes.h
+// Each entry: { id, name, group, desc, gainScale?, notes: [[NOTE_OR_HZ, ticks], ...] } (1 tick = 15.625 ms)
+const SIGNAL_TUNES = [
+    // HOROLOGICAL & ORCHESTRAL
+    { id:'SIGNAL_TUNE_PHASE_ORCHESTRAL', name:'Phase Orchestral (4-Zone JI Auto-Shift)', group:'horological',
+      desc:'Auto-shifts by circadian Phase zone in exact 5-limit Just Intonation (Emergence -> Momentum -> Active -> Descent 2% Whisper). Falls back to Dawn Lydian if Phase Engine is off.',
+      notes:[[2083.33,4],['REST',1],[2604.17,4],['REST',1],[2932.55,3],[3125.00,7]] },
+    { id:'SIGNAL_TUNE_WESTMINSTER',      name:'Westminster Quarter (Big Ben)', group:'horological',
+      desc:'Grand Sonnerie first-quarter bell cadence (E7-C7-D7-G6) voiced in the F-91W piezo sweet spot.',
+      notes:[['E7',10],['REST',2],['C7',10],['REST',2],['D7',10],['REST',2],['G6',18]] },
+    { id:'SIGNAL_TUNE_CATHEDRAL_GONG',   name:'Cathedral Repeater (Breguet Twin-Gong)', group:'horological',
+      desc:'Rapid 16 ms alternating 5-limit fifth/octave overtone shimmer settling onto a resonant low gong strike.',
+      notes:[[3125.00,1],[4166.67,1],[3125.00,1],[4166.67,1],[3125.00,2],[2083.33,5],['REST',3],[3125.00,1],[4166.67,1],[3125.00,1],[4166.67,1],[2083.33,8]] },
+    { id:'SIGNAL_TUNE_KYOTO_YO',         name:'Kyoto Temple (Japanese Yo Pentatonic)', group:'horological',
+      desc:'Ascending 5-limit JI Japanese Yo pentatonic scale (1/1 -> 9/8 -> 4/3 -> 3/2 -> 2/1, zero quantization error).',
+      notes:[[2083.33,4],['REST',1],[2341.92,4],['REST',1],[2777.78,4],['REST',1],[3125.00,5],['REST',1],[4166.67,8]] },
+    { id:'SIGNAL_TUNE_SHIPS_BELL',       name:"Ship's Watch Bell (Maritime Double)", group:'horological',
+      desc:'Paired maritime brass bell double-strike (C8-G7) suited for Expedition / Frogman field setups.',
+      notes:[['C8',3],['G7',5],['REST',4],['C8',3],['G7',9]] },
+    { id:'SIGNAL_TUNE_APOLLO_QUINDAR',   name:'Apollo Quindar (NASA 2525 / 2475 Hz)', group:'horological',
+      desc:'Exact NASA Apollo Capcom Quindar intro/outro pair (2525.3 Hz / 2475.2 Hz via 1 MHz TCC0 raw source).',
+      notes:[[2525.25,12],['REST',6],[2475.25,12]] },
+    { id:'SIGNAL_TUNE_WHISPER_DROP',     name:'Whisper Dewdrop (2% Duty Stealth)', group:'horological',
+      gainScale:0.08,
+      desc:'Forced 2% duty-cycle hushed harmonic pair (2604 -> 2083 Hz) for office, library, and Sovereign Air-Gap use.',
+      notes:[[2604.17,3],['REST',2],[2083.33,5]] },
+
+    // CLASSIC & RETRO
+    { id:'SIGNAL_TUNE_DEFAULT',          name:'Casio Classic Beep (Default)', group:'classic',
+      desc:'Crisp double C8 piezo chirp (4186 Hz) matching the classic F-91W hourly signal.',
+      notes:[['C8',5],['REST',6],['C8',5]] },
+    { id:'SIGNAL_TUNE_ZELDA_SECRET',     name:'Zelda Secret', group:'classic',
+      desc:'Classic discovery chime lifted +1 octave into piezo resonant range.',
+      notes:[['G6',8],['F#G6',8],['D#E6',8],['A5',8],['G#A5',8],['E6',8],['G#A6',8],['C7',20]] },
+    { id:'SIGNAL_TUNE_MARIO_THEME',      name:'Mario Theme', group:'classic',
+      desc:'Overworld opening motif.',
+      notes:[['E6',7],['REST',2],['E6',7],['REST',10],['E6',7],['REST',11],['C6',7],['REST',1],['E6',7],['REST',10],['G6',8],['REST',30],['G5',8]] },
+    { id:'SIGNAL_TUNE_MGS_CODEC',        name:'MGS Codec', group:'classic',
+      desc:'Twin-burst B5/E6 16 ms tactical codec trill.',
+      notes:[['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1],['REST',6],['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1]] },
+    { id:'SIGNAL_TUNE_MGS_ALERT',        name:'MGS Alert (!)', group:'classic',
+      desc:'2-note exclamation alert stab (G6 -> D7).',
+      notes:[['G6',4],['D7',12]] },
+    { id:'SIGNAL_TUNE_KIM_POSSIBLE',     name:'Kim Possible', group:'classic',
+      desc:'Authentic 4-chirp kimmunicator motif voiced for the F-91W piezo.',
+      notes:[['G7',6],['G5',2],['REST',5],['G7',6],['G5',2],['REST',5],['A#B7',6],['REST',2],['G7',6],['G5',2]] },
+    { id:'SIGNAL_TUNE_POWER_RANGERS',    name:'Power Rangers', group:'classic',
+      desc:'Wrist communicator riff in bright D8-C8-D8-F8-D8 register.',
+      notes:[['D8',6],['REST',8],['D8',6],['REST',8],['C8',6],['REST',2],['D8',6],['REST',8],['F8',6],['REST',8],['D8',6]] },
+    { id:'SIGNAL_TUNE_LAYLA',            name:'Layla (Derek & Dominos)', group:'classic',
+      desc:'Signature guitar hook in A6-F7 range.',
+      notes:[['A6',5],['REST',1],['C7',5],['REST',1],['D7',5],['REST',1],['F7',5],['REST',1],['D7',5],['REST',1],['C7',5],['REST',1],['D7',20]] },
+    { id:'SIGNAL_TUNE_HARRY_POTTER_SHORT', name:'Harry Potter (Short)', group:'classic',
+      desc:'Hedwig theme opening phrase.',
+      notes:[['B5',12],['REST',1],['E6',12],['REST',1],['G6',6],['REST',1],['F#G6',6],['REST',1],['E6',16],['REST',1],['B6',8],['REST',1],['A6',24],['REST',1],['F#G6',24]] },
+    { id:'SIGNAL_TUNE_HARRY_POTTER_LONG',  name:'Harry Potter (Long)', group:'classic',
+      desc:'Extended two-phrase Hedwig motif.',
+      notes:[['B5',12],['REST',1],['E6',12],['REST',1],['G6',6],['REST',1],['F#G6',6],['REST',1],['E6',16],['REST',1],['B6',8],['REST',1],['A6',24],['REST',1],['F#G6',24],['REST',1],['E6',12],['REST',1],['G6',6],['REST',1],['F#G6',6],['REST',1],['D#E6',16],['REST',1],['F6',8],['REST',1],['B5',24]] },
+    { id:'SIGNAL_TUNE_JURASSIC_PARK',    name:'Jurassic Park', group:'classic',
+      desc:'Two-phrase brass motif lifted +1 octave for piezo clarity.',
+      notes:[['B6',7],['REST',5],['A#B6',7],['REST',5],['B6',13],['REST',10],['F#G6',13],['REST',10],['E6',13],['REST',12],['B6',7],['REST',5],['A#B6',7],['REST',5],['B6',13],['REST',10],['F#G6',13],['REST',10],['E6',16]] },
+    { id:'SIGNAL_TUNE_EVANGELION',       name:"A Cruel Angel's Thesis (NGE)", group:'classic',
+      desc:'Opening vocal phrase lifted into C6-Bb6 piezo sweet spot.',
+      notes:[['C6',10],['REST',4],['D#E6',10],['REST',4],['F6',10],['REST',4],['D#E6',10],['REST',4],['F6',6],['REST',2],['F6',6],['REST',2],['F6',6],['REST',2],['A#B6',6],['REST',2],['G#A6',6],['REST',2],['G6',4],['REST',2],['F6',6],['REST',2],['G6',14]] },
+    { id:'SIGNAL_TUNE_NOKIA',            name:'Nokia Ringtone', group:'classic',
+      desc:'Gran Vals classic handset chime.',
+      notes:[['E6',8],['D6',8],['F#G5',16],['G#A5',16],['REST',4],['C#D6',8],['B5',8],['D5',16],['E5',16],['REST',4]] },
+    { id:'SIGNAL_TUNE_TETRIS',           name:'Tetris Theme', group:'classic',
+      desc:'Korobeiniki lifted +1 octave for clear piezo projection.',
+      notes:[['E6',12],['B5',6],['C6',6],['D6',12],['C6',6],['B5',6],['A5',12],['REST',2],['A5',6],['C6',6],['E6',12],['D6',6],['C6',6],['B5',12],['REST',2],['C6',6],['D6',12],['E6',12],['C6',12],['A5',12],['A5',16]] },
+    { id:'SIGNAL_TUNE_IMPERIAL',         name:'Imperial March (Star Wars)', group:'classic',
+      desc:'Opening march cadence.',
+      notes:[['G5',12],['G5',12],['G5',12],['REST',2],['D#E5',10],['A#B5',4],['G5',12],['REST',2],['D#E5',10],['A#B5',4],['G5',20]] },
+    { id:'SIGNAL_TUNE_POKEMON',          name:'Pokemon Center', group:'classic',
+      desc:'Healing chime arpeggio.',
+      notes:[['C6',6],['E6',6],['G6',6],['C7',6],['E7',6],['REST',4],['G6',6],['E6',6],['C6',10]] },
+    { id:'SIGNAL_TUNE_VICTORY',          name:'Victory Fanfare (FF)', group:'classic',
+      desc:'Classic RPG victory cadence.',
+      notes:[['C6',6],['C6',6],['C6',6],['C6',12],['REST',4],['G#A5',6],['A#B5',6],['C6',20]] },
+    { id:'SIGNAL_TUNE_SONIC',            name:'Sonic Ring', group:'classic',
+      desc:'Quick 3-note rising chime.',
+      notes:[['E6',3],['G6',3],['C7',6]] },
+    { id:'SIGNAL_TUNE_PACMAN',           name:'Pac-Man Chromatic', group:'classic',
+      desc:'Descending chromatic sweep voiced in piezo-audible C7-C5 range.',
+      notes:[['C7',2],['B6',2],['A#B6',2],['A6',2],['G#A6',2],['G6',2],['F#G6',2],['F6',2],['E6',2],['D#E6',2],['D6',2],['C#D6',2],['C6',2],['B5',2],['A#B5',2],['A5',2],['G#A5',2],['G5',2],['F#G5',2],['F5',2],['E5',2],['D#E5',2],['D5',2],['C#D5',2],['C5',4]] },
+    { id:'SIGNAL_TUNE_TRITONE',          name:'Tri-Tone Chime', group:'classic',
+      desc:'Crisp 3-note E7-B7-A7 notification chime.',
+      notes:[['E7',6],['B7',6],['A7',14]] },
+    { id:'SIGNAL_TUNE_SOSUMI',           name:'Sosumi (Mac)', group:'classic',
+      desc:'Classic Mac xylophone alert lifted +1 octave for piezo.',
+      notes:[['C7',4],['G6',4],['E6',4],['C6',8]] },
+    { id:'SIGNAL_TUNE_OLDPHONE',         name:'Old Phone Ring', group:'classic',
+      desc:'Dual-bell mechanical telephone trill lifted +1 octave.',
+      notes:[['E6',6],['G6',6],['E6',6],['G6',6],['REST',8],['E6',6],['G6',6],['E6',6],['G6',6]] },
+    { id:'SIGNAL_TUNE_WINERROR',         name:'Windows Error', group:'classic',
+      desc:'Classic error chord lifted +2 octaves so it stays audible on piezo.',
+      notes:[['C6',8],['G5',8],['C6',12]] }
+];
+const VALID_SIGNAL_TUNES = SIGNAL_TUNES.map(t => t.id);
 
 // ============================================================
 // HELPERS
@@ -3245,7 +3214,7 @@ const PRESET_TEMPLATES = [
             clock24h: false,
             ledRed: 0, ledGreen: 15, ledBlue: 0,
             btnSound: true,
-            hourlyChimeTune: 'SIGNAL_TUNE_DEFAULT',
+            hourlyChimeTune: 'SIGNAL_TUNE_PHASE_ORCHESTRAL',
             alarmTune: 'SIGNAL_TUNE_DEFAULT',
             smartAlarmTune: 'SIGNAL_TUNE_DEFAULT',
             activeHoursEnabled: true,
@@ -3662,7 +3631,7 @@ let state = {
     buttonVolume: 'SOFT',
     signalVolume: 'LOUD',
     alarmVolume: 'LOUD',
-    hourlyChimeTune: 'SIGNAL_TUNE_DEFAULT',
+    hourlyChimeTune: 'SIGNAL_TUNE_PHASE_ORCHESTRAL',
     alarmTune: 'SIGNAL_TUNE_DEFAULT',
     smartAlarmTune: 'SIGNAL_TUNE_DEFAULT',
     timeoutInterval: 0,
@@ -3795,6 +3764,7 @@ function loadTemplate(tmplState) {
     document.getElementById('hourlyChimeTune').value = state.hourlyChimeTune;
     document.getElementById('alarmTune').value = state.alarmTune;
     document.getElementById('smartAlarmTune').value = state.smartAlarmTune;
+    updateHourlyChimeInfo();
     setToggle('toggle24h', 'label24h', state.clock24h);
     setToggle('toggleBtn', 'labelBtn', state.btnSound);
     setToggle('toggleSmoothLED', 'labelSmoothLED', state.smoothLEDFade);
@@ -4142,9 +4112,11 @@ function applyBuildConfigV2(cfg) {
     state.buttonVolume = audio.button_volume || 'SOFT';
     state.signalVolume = audio.signal_volume || 'LOUD';
     state.alarmVolume = audio.alarm_volume || 'LOUD';
-    state.hourlyChimeTune = audio.hourly_chime_tune || 'SIGNAL_TUNE_DEFAULT';
-    state.alarmTune = audio.alarm_tune || 'SIGNAL_TUNE_DEFAULT';
-    state.smartAlarmTune = audio.smart_alarm_tune || 'SIGNAL_TUNE_DEFAULT';
+    state.hourlyChimeTune = VALID_SIGNAL_TUNES.includes(audio.hourly_chime_tune)
+        ? audio.hourly_chime_tune
+        : (pe.enabled ? 'SIGNAL_TUNE_PHASE_ORCHESTRAL' : 'SIGNAL_TUNE_DEFAULT');
+    state.alarmTune = VALID_SIGNAL_TUNES.includes(audio.alarm_tune) ? audio.alarm_tune : 'SIGNAL_TUNE_DEFAULT';
+    state.smartAlarmTune = VALID_SIGNAL_TUNES.includes(audio.smart_alarm_tune) ? audio.smart_alarm_tune : 'SIGNAL_TUNE_DEFAULT';
 
     state.timeoutInterval = power.timeout_interval ?? 0;
     state.lowEnergyInterval = power.low_energy_interval ?? 2;
@@ -4169,6 +4141,7 @@ function applyBuildConfigV2(cfg) {
     document.getElementById('hourlyChimeTune').value = state.hourlyChimeTune;
     document.getElementById('alarmTune').value = state.alarmTune;
     document.getElementById('smartAlarmTune').value = state.smartAlarmTune;
+    updateHourlyChimeInfo();
     setToggle('toggle24h', 'label24h', state.clock24h);
     setToggle('toggleBtn', 'labelBtn', state.btnSound);
     setToggle('toggleSmoothLED', 'labelSmoothLED', state.smoothLEDFade);
@@ -4333,41 +4306,83 @@ function updateCompanionSyncLink() {
 }
 
 // ============================================================
-// AUDIO PREVIEW
+// AUDIO PREVIEW & CHIME SELECTORS
 // ============================================================
-function playSignalTune(tuneId, buttonId) {
-    const tune = SIGNAL_TUNES.find(t => t.id === tuneId);
-    if (!tune) return;
+function populateSignalTuneSelects() {
+    const groups = [
+        { key: 'horological', label: 'HOROLOGICAL & ORCHESTRAL' },
+        { key: 'classic', label: 'CLASSIC & RETRO' }
+    ];
+    ['hourlyChimeTune', 'alarmTune', 'smartAlarmTune'].forEach(selectId => {
+        const el = document.getElementById(selectId);
+        if (!el) return;
+        el.innerHTML = '';
+        groups.forEach(g => {
+            const og = document.createElement('optgroup');
+            og.label = g.label;
+            SIGNAL_TUNES.filter(t => t.group === g.key).forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = t.name;
+                og.appendChild(opt);
+            });
+            el.appendChild(og);
+        });
+    });
+}
+
+function updateHourlyChimeInfo() {
+    const tune = SIGNAL_TUNES.find(t => t.id === state.hourlyChimeTune);
+    const descEl = document.getElementById('hourlyChimeDesc');
+    if (descEl) descEl.textContent = tune && tune.desc ? tune.desc : '';
+    const zoneRow = document.getElementById('phaseZoneAuditionRow');
+    if (zoneRow) {
+        zoneRow.style.display = (state.hourlyChimeTune === 'SIGNAL_TUNE_PHASE_ORCHESTRAL') ? 'flex' : 'none';
+    }
+}
+
+function playNoteSequence(notes, buttonOrId, gainScale) {
+    if (!Array.isArray(notes) || notes.length === 0) return;
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
 
     const audioCtx = new AudioCtx();
-    const gainNode = audioCtx.createGain();
-    gainNode.gain.value = 0.3;
-    gainNode.connect(audioCtx.destination);
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+    }
+    const masterGain = audioCtx.createGain();
+    const baseGain = 0.22 * (typeof gainScale === 'number' ? gainScale : 1.0);
+    masterGain.gain.value = baseGain;
+    masterGain.connect(audioCtx.destination);
 
-    const TICK_SEC = 0.016; // 16 ms per tick
-    let t = audioCtx.currentTime;
+    const TICK_SEC = 1 / 64; // Exact 64 Hz TC0 tick (15.625 ms)
+    let t = audioCtx.currentTime + 0.01;
 
-    tune.notes.forEach(([note, ticks]) => {
-        const freq = NOTE_FREQUENCIES[note] ?? 0;
+    notes.forEach(([note, ticks]) => {
+        const freq = (typeof note === 'number') ? note : (NOTE_FREQUENCIES[note] ?? 0);
         const dur = ticks * TICK_SEC;
         if (freq > 0) {
             const osc = audioCtx.createOscillator();
-            osc.type = 'square';
+            const env = audioCtx.createGain();
+            osc.type = 'triangle';
             osc.frequency.value = freq;
-            osc.connect(gainNode);
+            const ramp = Math.min(0.003, dur * 0.25);
+            env.gain.setValueAtTime(0.0001, t);
+            env.gain.linearRampToValueAtTime(1.0, t + ramp);
+            env.gain.setValueAtTime(1.0, Math.max(t + ramp, t + dur - ramp));
+            env.gain.linearRampToValueAtTime(0.0001, t + dur);
+            osc.connect(env);
+            env.connect(masterGain);
             osc.start(t);
-            osc.stop(t + dur);
+            osc.stop(t + dur + 0.002);
         }
         t += dur;
     });
 
-    // show "playing" state on button
-    const btn = buttonId ? document.getElementById(buttonId) : null;
-    const totalMs = tune.notes.reduce((sum, [, ticks]) => sum + ticks * 16, 0);
-    
+    const btn = (typeof buttonOrId === 'string') ? document.getElementById(buttonOrId) : buttonOrId;
+    const totalMs = Math.ceil(notes.reduce((sum, [, ticks]) => sum + ticks * (1000 / 64), 0));
+
     if (btn) {
         btn.classList.add('playing');
         btn.disabled = true;
@@ -4379,6 +4394,12 @@ function playSignalTune(tuneId, buttonId) {
     } else {
         setTimeout(() => { try { audioCtx.close(); } catch(e) {} }, totalMs + 200);
     }
+}
+
+function playSignalTune(tuneId, buttonId) {
+    const tune = SIGNAL_TUNES.find(t => t.id === tuneId);
+    if (!tune) return;
+    playNoteSequence(tune.notes, buttonId, tune.gainScale ?? 1.0);
 }
 
 // ============================================================
@@ -4972,6 +4993,7 @@ async function init() {
     }
 
     // restore sliders / toggles from state
+    populateSignalTuneSelects();
     document.getElementById('ledRed').value = state.ledRed;
     document.getElementById('ledRedVal').textContent = state.ledRed;
     document.getElementById('ledGreen').value = state.ledGreen;
@@ -4981,6 +5003,7 @@ async function init() {
     document.getElementById('hourlyChimeTune').value = state.hourlyChimeTune;
     document.getElementById('alarmTune').value = state.alarmTune;
     document.getElementById('smartAlarmTune').value = state.smartAlarmTune;
+    updateHourlyChimeInfo();
     setToggle('toggle24h', 'label24h', state.clock24h);
     setToggle('toggleBtn', 'labelBtn', state.btnSound);
     setToggle('toggleSmoothLED', 'labelSmoothLED', state.smoothLEDFade);
@@ -5128,10 +5151,18 @@ async function init() {
         updateHash(); 
     });
     
-    // Alarm tune dropdowns
+    // Hourly chime & tune dropdowns
     document.getElementById('hourlyChimeTune').addEventListener('change', e => {
         state.hourlyChimeTune = e.target.value;
+        updateHourlyChimeInfo();
         updateHash();
+    });
+    document.querySelectorAll('#phaseZoneAuditionRow button[data-phase-zone]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = parseInt(btn.getAttribute('data-phase-zone'), 10);
+            const motif = PHASE_ZONE_MOTIFS[idx];
+            if (motif) playNoteSequence(motif.notes, btn, motif.gainScale);
+        });
     });
     document.getElementById('alarmTune').addEventListener('change', e => {
         state.alarmTune = e.target.value;
@@ -6513,9 +6544,11 @@ function parseHash() {
                     buttonVolume: audio.button_volume || 'SOFT',
                     signalVolume: audio.signal_volume || 'LOUD',
                     alarmVolume: audio.alarm_volume || 'LOUD',
-                    hourlyChimeTune: audio.hourly_chime_tune || 'SIGNAL_TUNE_DEFAULT',
-                    alarmTune: audio.alarm_tune || 'SIGNAL_TUNE_DEFAULT',
-                    smartAlarmTune: audio.smart_alarm_tune || 'SIGNAL_TUNE_DEFAULT',
+                    hourlyChimeTune: VALID_SIGNAL_TUNES.includes(audio.hourly_chime_tune)
+                        ? audio.hourly_chime_tune
+                        : (pe.enabled ? 'SIGNAL_TUNE_PHASE_ORCHESTRAL' : 'SIGNAL_TUNE_DEFAULT'),
+                    alarmTune: VALID_SIGNAL_TUNES.includes(audio.alarm_tune) ? audio.alarm_tune : 'SIGNAL_TUNE_DEFAULT',
+                    smartAlarmTune: VALID_SIGNAL_TUNES.includes(audio.smart_alarm_tune) ? audio.smart_alarm_tune : 'SIGNAL_TUNE_DEFAULT',
                     timeoutInterval: power.timeout_interval ?? 0,
                     lowEnergyInterval: power.low_energy_interval ?? 2,
                     nosleep: !!power.nosleep,

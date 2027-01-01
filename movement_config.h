@@ -98,7 +98,11 @@ const watch_face_t watch_faces[] = {
 #endif
 
 /* Custom hourly chime tune. Check movement_custom_signal_tunes.h for options. */
+#ifdef PHASE_ENGINE_ENABLED
+#define SIGNAL_TUNE_PHASE_ORCHESTRAL
+#else
 #define SIGNAL_TUNE_DEFAULT
+#endif
 
 /* Determines the intensity of the led colors
  * Set a hex value 0-15 with 0x0 being off and 0xF being max intensity

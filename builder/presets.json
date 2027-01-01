@@ -35,7 +35,7 @@
           "audio": {
             "button_sound": true, "quiet_mute": false, "chime_enabled": true,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
-            "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+            "hourly_chime_tune": "SIGNAL_TUNE_PHASE_ORCHESTRAL", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
           },
           "power": { "timeout_interval": 0, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
           "phase_engine": {
@@ -79,7 +79,7 @@
           "audio": {
             "button_sound": true, "quiet_mute": false, "chime_enabled": false,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
-            "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+            "hourly_chime_tune": "SIGNAL_TUNE_SHIPS_BELL", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
           },
           "power": { "timeout_interval": 1, "low_energy_interval": 3, "nosleep": false, "debounce_ticks": 0 },
           "phase_engine": {
@@ -163,7 +163,7 @@
           "audio": {
             "button_sound": false, "quiet_mute": true, "chime_enabled": false,
             "button_volume": "SOFT", "signal_volume": "SOFT", "alarm_volume": "LOUD",
-            "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+            "hourly_chime_tune": "SIGNAL_TUNE_WHISPER_DROP", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
           },
           "power": { "timeout_interval": 0, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
           "phase_engine": {
@@ -207,7 +207,7 @@
           "audio": {
             "button_sound": true, "quiet_mute": false, "chime_enabled": false,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
-            "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+            "hourly_chime_tune": "SIGNAL_TUNE_APOLLO_QUINDAR", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
           },
           "power": { "timeout_interval": 1, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
           "phase_engine": {
