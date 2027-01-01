@@ -188,8 +188,6 @@ bool wyoscan_face_loop(movement_event_t event, void *context) {
             break;
         case EVENT_LOW_ENERGY_UPDATE:
             break;
-        case EVENT_ALARM_LONG_PRESS:
-            break;
         case EVENT_BACKGROUND_TASK:
             break;
         default:

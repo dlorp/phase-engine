@@ -266,11 +266,11 @@ void sensors_sample_lux(struct sensor_state_t *state) {
     // Store raw sample for stuck detection
     state->lux_raw = lux;
     
-    // Stuck sensor detection: if raw reading is identical for N consecutive
-    // samples, the sensor or ADC is likely frozen. Mark unhealthy.
-    // Compare against the AEMA's current output (not a separate cached field).
+    // Stuck sensor detection: dark rooms legitimately read 0 for hours (sleep),
+    // so only flag constant non-zero readings or ADC railed at 0xFFFF.
     uint16_t lux_filtered = (uint16_t)aema_get(&state->lux_aema);
-    if (lux_filtered == lux) {
+    bool suspect_stuck = (raw == 0xFFFF) || (lux > 0 && lux_filtered == lux);
+    if (suspect_stuck) {
         if (state->lux_stuck_count < LUX_STUCK_THRESHOLD) {
             state->lux_stuck_count++;
         }

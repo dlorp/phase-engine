@@ -332,7 +332,7 @@ bool nanosec_face_loop(movement_event_t event, void *context) {
 
             // If temperature is 0xFFFFFFFF, no temperature sensor is installed.
             // Should we assume nominal temperature here? Seems better than aborting.
-            if (temperature_c == 0xFFFFFFFF) temperature_c = nanosec_state.center_temperature;
+            if (temperature_c == 0xFFFFFFFF) temperature_c = nanosec_state.center_temperature / 100.0f;
             // L22 correction scaling is 0.95367ppm per 1 in FREQCORR
             // At wrong temperature crystall starting to run slow, negative correction will speed up frequency to correct
             // Default 32kHz correciton factor is -0.034, centered around 25°C

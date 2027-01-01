@@ -217,7 +217,15 @@ void watch_buzzer_abort_sequence(void) {
         return;
     }
 
+#ifdef SMOOTH_LED_FADE
+    // Keep TC0 running if an LED fade callback is registered so buzzer playback
+    // does not kill subsequent LED fade-in/fade-out steps.
+    if (!_cb_led_fade) {
+        _tc0_stop();
+    }
+#else
     _tc0_stop();
+#endif
 
     watch_set_buzzer_off();
 

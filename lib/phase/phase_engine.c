@@ -108,33 +108,39 @@ uint16_t phase_compute(phase_state_t *state,
     if (score < 0) score = 0;
     if (score > 100) score = 100;
     
+    bool same_hour_update = (state->last_day_of_year != 0 &&
+                             hour == state->last_hour &&
+                             day_of_year == state->last_day_of_year);
+
     state->last_phase_score = (uint16_t)score;
     state->last_hour = hour;
     state->last_day_of_year = day_of_year;
-    
-    // Update circular buffer
-    uint8_t old_score = state->phase_history[state->history_index];
-    state->phase_history[state->history_index] = (uint8_t)score;
-    
+
+    // Update 24-hour circular buffer: overwrite current hour slot on intra-hour
+    // ticks so phase_history[24] covers 24 full hours instead of 6 hours.
+    uint8_t slot = same_hour_update ? (uint8_t)((state->history_index + 23) % 24)
+                                    : state->history_index;
+    uint8_t old_score = state->phase_history[slot];
+    state->phase_history[slot] = (uint8_t)score;
+
     // Update cumulative sum with proper saturating arithmetic
-    // Saturating subtract
     if (state->cumulative_phase >= old_score) {
         state->cumulative_phase -= old_score;
     } else {
         state->cumulative_phase = 0;
     }
-    
-    // Saturating add
+
     uint32_t temp = (uint32_t)state->cumulative_phase + score;
     if (temp > UINT16_MAX) {
         state->cumulative_phase = UINT16_MAX;
     } else {
         state->cumulative_phase = (uint16_t)temp;
     }
-    
-    // THEN increment index
-    state->history_index = (state->history_index + 1) % 24;
-    
+
+    if (!same_hour_update) {
+        state->history_index = (state->history_index + 1) % 24;
+    }
+
     return (uint16_t)score;
 }
 

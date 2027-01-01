@@ -41,7 +41,7 @@ typedef enum {
 
 // Words per level
 #define WORDS_PER_LEVEL 12
-#define WILDCARD_COUNT 96
+#define WILDCARD_COUNT 130
 
 // Word arrays - all words ≤8 characters for 7-segment LCD
 // EM (Emergence/Balance) - 48 words

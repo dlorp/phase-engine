@@ -32,8 +32,8 @@
  * Enables the Phase Watch system - real-time circadian alignment scoring
  * based on time of day, season, activity, temperature, and light exposure.
  * 
- * Flash impact: ~12 KB (homebase table + computation logic)
- * RAM impact: ~64 bytes (phase state)
+ * Flash impact: ~15.1 KB (homebase table + metrics/sensor/phase engine)
+ * RAM impact: ~1.8 KB (phase, metrics, sensor, sleep telemetry state)
  * 
  * See lib/phase/README.md for documentation.
  * 

@@ -12,14 +12,14 @@ jobs:
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Build deploy directory
         run: |
           mkdir -p _deploy
           cp -r companion-app/ _deploy/companion-app/
           cp -r builder/ _deploy/builder/
-          printf '<!DOCTYPE html><html><head><title>second-movement</title><meta http-equiv="refresh" content="0; url=companion-app/"></head><body><p><a href="companion-app/">Companion App</a> | <a href="builder/">Firmware Builder</a></p></body></html>' > _deploy/index.html
+          printf '<!DOCTYPE html><html><head><title>Phase Engine</title><meta http-equiv="refresh" content="0; url=companion-app/"></head><body><p><a href="companion-app/">Companion App</a> | <a href="builder/">Firmware Builder</a></p></body></html>' > _deploy/index.html
 
       - name: Deploy
         uses: peaceiris/actions-gh-pages@373f7f263a76c20808c831209c920827a82a2847  # v3
