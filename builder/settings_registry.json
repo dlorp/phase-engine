@@ -4,9 +4,9 @@
     {
       "id": "MOVEMENT_SECONDARY_FACE_INDEX",
       "name": "Secondary Face Index",
-      "type": "choice",
-      "default": "(MOVEMENT_NUM_FACES - 5)",
-      "description": "Last 5 faces: comms, lis2dw, light_sensor, voltage, settings"
+      "type": "int",
+      "default": 11,
+      "description": "Contiguous tier boundaries: [Primary | Secondary | Tertiary]. Set an index to 0 to disable that tier."
     },
     {
       "id": "SIGNAL_TUNE_DEFAULT",
