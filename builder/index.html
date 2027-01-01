@@ -2309,7 +2309,7 @@
                     <button type="button" class="preview-btn" data-phase-zone="0" style="font-size: 9px; padding: 4px 8px;">EMERGENCE</button>
                     <button type="button" class="preview-btn" data-phase-zone="1" style="font-size: 9px; padding: 4px 8px;">MOMENTUM</button>
                     <button type="button" class="preview-btn" data-phase-zone="2" style="font-size: 9px; padding: 4px 8px;">ACTIVE</button>
-                    <button type="button" class="preview-btn" data-phase-zone="3" style="font-size: 9px; padding: 4px 8px;">DESCENT (2%)</button>
+                    <button type="button" class="preview-btn" data-phase-zone="3" style="font-size: 9px; padding: 4px 8px;">DESCENT</button>
                 </div>
             </div>
 
@@ -3008,114 +3008,139 @@ const NOTE_FREQUENCIES = {
     'F#G4':369.99, 'G#A6':1661.22, 'A#B6':1864.66, 'D#E4':311.13,
     'A#B4':466.16, 'F#G3':185, 'G#A3':207.65,
     'C#D3':138.59, 'D#E3':155.56, 'A#B3':233.08,
-    'C#D4':277.18, 'C#D5':554.37, 'C#D6':1108.73
+    'C#D4':277.18, 'C#D5':554.37, 'C#D6':1108.73,
+    'C#D7':2217.46, 'D#E7':2489.02
 };
 
-// 5-Limit Just Intonation Phase Engine zone motifs (synced 1:1 with lib/phase/psg_tones.c)
+// 5-Limit Just Intonation Cohesive 4-Mode Phase Trill (synced 1:1 with lib/phase/psg_tones.c)
+// Uniform volume across all 4 modes; one signature 2-tick trill unfolding across the diurnal arc.
 const PHASE_ZONE_MOTIFS = [
-    { name:'Emergence (Dawn Lydian)', gainScale:1.0, notes:[[2083.33,4],['REST',1],[2604.17,4],['REST',1],[2932.55,3],[3125.00,7]] },
-    { name:'Momentum (Dusk 4th)',     gainScale:1.0, notes:[[3472.22,3],['REST',1],[3125.00,3],['REST',1],[2777.78,4],['REST',1],[2083.33,6]] },
-    { name:'Active (Peak 5th->8ve)',  gainScale:1.0, notes:[[3125.00,2],['REST',2],[4166.67,4]] },
-    { name:'Descent (2% Whisper)',    gainScale:0.08, notes:[[2604.17,4],['REST',2],[2083.33,5],['REST',2],[1562.50,7]] }
+    { name:'Emergence (Dawn Trill)',      gainScale:1.0, notes:[[2083.33,2],[2604.17,2],[2083.33,2],[2604.17,3],['REST',1],[3125.00,7]] },
+    { name:'Momentum (Climbing Trill)',   gainScale:1.0, notes:[[2604.17,2],[3125.00,2],[2604.17,2],[3125.00,3],['REST',1],[3472.22,3],[4166.67,6]] },
+    { name:'Active (Zenith Peak Trill)',  gainScale:1.0, notes:[[3125.00,2],[4166.67,2],[3125.00,2],[4166.67,3],['REST',2],[4166.67,6]] },
+    { name:'Descent (Resolving Trill)',   gainScale:1.0, notes:[[3125.00,2],[2604.17,2],[3125.00,2],[2604.17,3],['REST',1],[2083.33,8]] }
+];
+
+// Full 4-chapter preview suite for SIGNAL_TUNE_PHASE_ORCHESTRAL
+const PHASE_FULL_SUITE_NOTES = [
+    ...PHASE_ZONE_MOTIFS[0].notes, ['REST', 14],
+    ...PHASE_ZONE_MOTIFS[1].notes, ['REST', 14],
+    ...PHASE_ZONE_MOTIFS[2].notes, ['REST', 14],
+    ...PHASE_ZONE_MOTIFS[3].notes
 ];
 
 // Signal tune data synced 1:1 with movement_custom_signal_tunes.h
 // Each entry: { id, name, group, desc, gainScale?, notes: [[NOTE_OR_HZ, ticks], ...] } (1 tick = 15.625 ms)
 const SIGNAL_TUNES = [
-    // HOROLOGICAL & ORCHESTRAL
-    { id:'SIGNAL_TUNE_PHASE_ORCHESTRAL', name:'Phase Orchestral (4-Zone JI Auto-Shift)', group:'horological',
-      desc:'Auto-shifts by circadian Phase zone in exact 5-limit Just Intonation (Emergence -> Momentum -> Active -> Descent 2% Whisper). Falls back to Dawn Lydian if Phase Engine is off.',
-      notes:[[2083.33,4],['REST',1],[2604.17,4],['REST',1],[2932.55,3],[3125.00,7]] },
+    // HOROLOGICAL & ORCHESTRAL (9)
+    { id:'SIGNAL_TUNE_PHASE_ORCHESTRAL', name:'Phase Trill Suite (4-Mode Cohesive JI)', group:'horological',
+      desc:'One cohesive 5-limit JI horological trill split into 4 chapters (Emergence -> Momentum -> Active -> Descent) at uniform volume. PREVIEW plays all 4 chapters in sequence; use buttons below to solo each mode.',
+      notes:PHASE_FULL_SUITE_NOTES },
     { id:'SIGNAL_TUNE_WESTMINSTER',      name:'Westminster Quarter (Big Ben)', group:'horological',
       desc:'Grand Sonnerie first-quarter bell cadence (E7-C7-D7-G6) voiced in the F-91W piezo sweet spot.',
-      notes:[['E7',10],['REST',2],['C7',10],['REST',2],['D7',10],['REST',2],['G6',18]] },
+      notes:[['E7',14],['REST',3],['C7',14],['REST',3],['D7',14],['REST',3],['G6',24]] },
     { id:'SIGNAL_TUNE_CATHEDRAL_GONG',   name:'Cathedral Repeater (Breguet Twin-Gong)', group:'horological',
-      desc:'Rapid 16 ms alternating 5-limit fifth/octave overtone shimmer settling onto a resonant low gong strike.',
-      notes:[[3125.00,1],[4166.67,1],[3125.00,1],[4166.67,1],[3125.00,2],[2083.33,5],['REST',3],[3125.00,1],[4166.67,1],[3125.00,1],[4166.67,1],[2083.33,8]] },
+      desc:'Alternating 5-limit fifth/octave overtone shimmer settling onto a resonant low gong strike.',
+      notes:[[3125.00,2],[4166.67,2],[3125.00,2],[4166.67,2],[2083.33,7],['REST',4],[3125.00,2],[4166.67,2],[3125.00,2],[4166.67,2],[2083.33,10]] },
     { id:'SIGNAL_TUNE_KYOTO_YO',         name:'Kyoto Temple (Japanese Yo Pentatonic)', group:'horological',
       desc:'Ascending 5-limit JI Japanese Yo pentatonic scale (1/1 -> 9/8 -> 4/3 -> 3/2 -> 2/1, zero quantization error).',
-      notes:[[2083.33,4],['REST',1],[2341.92,4],['REST',1],[2777.78,4],['REST',1],[3125.00,5],['REST',1],[4166.67,8]] },
+      notes:[[2083.33,6],['REST',2],[2341.92,6],['REST',2],[2777.78,6],['REST',2],[3125.00,7],['REST',2],[4166.67,12]] },
     { id:'SIGNAL_TUNE_SHIPS_BELL',       name:"Ship's Watch Bell (Maritime Double)", group:'horological',
       desc:'Paired maritime brass bell double-strike (C8-G7) suited for Expedition / Frogman field setups.',
-      notes:[['C8',3],['G7',5],['REST',4],['C8',3],['G7',9]] },
+      notes:[['C8',3],['G7',6],['REST',6],['C8',3],['G7',11]] },
+    { id:'SIGNAL_TUNE_GREENWICH_PIPS',   name:'Greenwich Time Signal (BBC 6 Pips)', group:'horological',
+      desc:'Royal Observatory 5 short pips + elongated top-of-the-hour pip at exact 2000 Hz piezo harmonic.',
+      notes:[[2000.00,5],['REST',11],[2000.00,5],['REST',11],[2000.00,5],['REST',11],[2000.00,5],['REST',11],[2000.00,5],['REST',11],[2000.00,22]] },
     { id:'SIGNAL_TUNE_APOLLO_QUINDAR',   name:'Apollo Quindar (NASA 2525 / 2475 Hz)', group:'horological',
       desc:'Exact NASA Apollo Capcom Quindar intro/outro pair (2525.3 Hz / 2475.2 Hz via 1 MHz TCC0 raw source).',
-      notes:[[2525.25,12],['REST',6],[2475.25,12]] },
+      notes:[[2525.25,14],['REST',8],[2475.25,14]] },
+    { id:'SIGNAL_TUNE_CASIO_MELODY',     name:'Casio M-12 Vintage Melody (1980)', group:'horological',
+      desc:'Crystalline rising C7-E7-G7-C8 digital horology chime inspired by 1980 Casio melody watches.',
+      notes:[['C7',6],['REST',1],['E7',6],['REST',1],['G7',6],['REST',1],['C8',12]] },
     { id:'SIGNAL_TUNE_WHISPER_DROP',     name:'Whisper Dewdrop (2% Duty Stealth)', group:'horological',
-      gainScale:0.08,
-      desc:'Forced 2% duty-cycle hushed harmonic pair (2604 -> 2083 Hz) for office, library, and Sovereign Air-Gap use.',
-      notes:[[2604.17,3],['REST',2],[2083.33,5]] },
+      gainScale:0.28,
+      desc:'Optional forced 2% duty-cycle hushed harmonic pair (2604 -> 2083 Hz) for library or Sovereign Air-Gap stealth.',
+      notes:[[2604.17,4],['REST',3],[2083.33,7]] },
 
-    // CLASSIC & RETRO
+    // CLASSIC & RETRO (26)
     { id:'SIGNAL_TUNE_DEFAULT',          name:'Casio Classic Beep (Default)', group:'classic',
       desc:'Crisp double C8 piezo chirp (4186 Hz) matching the classic F-91W hourly signal.',
       notes:[['C8',5],['REST',6],['C8',5]] },
+    { id:'SIGNAL_TUNE_GAMEBOY_BOOT',     name:'Game Boy Startup (Ba-Ding)', group:'classic',
+      desc:'Iconic 2-note C7 -> C8 octave startup chime.',
+      notes:[['C7',5],['C8',22]] },
+    { id:'SIGNAL_TUNE_INDIANA_JONES',    name:'Raiders March (Indiana Jones)', group:'classic',
+      desc:'Heroic opening riff (Ollee Watch favorite) at authentic ~128 BPM.',
+      notes:[['E6',12],['REST',3],['F6',6],['REST',2],['G6',10],['REST',2],['C7',26],['REST',6],['D6',12],['REST',3],['E6',6],['REST',2],['F6',28]] },
+    { id:'SIGNAL_TUNE_SUPERMAN',         name:'Superman Fanfare', group:'classic',
+      desc:'Classic fifth/octave brass fanfare (Ollee Watch favorite) at ~126 BPM.',
+      notes:[['G6',8],['REST',2],['G6',8],['REST',2],['C7',18],['REST',4],['G6',8],['REST',2],['G6',8],['REST',2],['D7',14],['REST',3],['C7',24]] },
     { id:'SIGNAL_TUNE_ZELDA_SECRET',     name:'Zelda Secret', group:'classic',
       desc:'Classic discovery chime lifted +1 octave into piezo resonant range.',
-      notes:[['G6',8],['F#G6',8],['D#E6',8],['A5',8],['G#A5',8],['E6',8],['G#A6',8],['C7',20]] },
+      notes:[['G6',9],['F#G6',9],['D#E6',9],['A5',9],['G#A5',9],['E6',9],['G#A6',9],['C7',22]] },
     { id:'SIGNAL_TUNE_MARIO_THEME',      name:'Mario Theme', group:'classic',
-      desc:'Overworld opening motif.',
-      notes:[['E6',7],['REST',2],['E6',7],['REST',10],['E6',7],['REST',11],['C6',7],['REST',1],['E6',7],['REST',10],['G6',8],['REST',30],['G5',8]] },
+      desc:'Overworld opening motif in bright piezo register.',
+      notes:[['E7',8],['REST',3],['E7',8],['REST',11],['E7',8],['REST',11],['C7',8],['REST',3],['E7',10],['REST',10],['G7',12],['REST',22],['G6',14]] },
     { id:'SIGNAL_TUNE_MGS_CODEC',        name:'MGS Codec', group:'classic',
       desc:'Twin-burst B5/E6 16 ms tactical codec trill.',
       notes:[['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1],['REST',6],['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1],['B5',1],['E6',1]] },
     { id:'SIGNAL_TUNE_MGS_ALERT',        name:'MGS Alert (!)', group:'classic',
       desc:'2-note exclamation alert stab (G6 -> D7).',
-      notes:[['G6',4],['D7',12]] },
+      notes:[['G6',4],['D7',14]] },
     { id:'SIGNAL_TUNE_KIM_POSSIBLE',     name:'Kim Possible', group:'classic',
       desc:'Authentic 4-chirp kimmunicator motif voiced for the F-91W piezo.',
-      notes:[['G7',6],['G5',2],['REST',5],['G7',6],['G5',2],['REST',5],['A#B7',6],['REST',2],['G7',6],['G5',2]] },
+      notes:[['G7',6],['G5',2],['REST',6],['G7',6],['G5',2],['REST',6],['A#B7',6],['REST',3],['G7',6],['G5',3]] },
     { id:'SIGNAL_TUNE_POWER_RANGERS',    name:'Power Rangers', group:'classic',
       desc:'Wrist communicator riff in bright D8-C8-D8-F8-D8 register.',
-      notes:[['D8',6],['REST',8],['D8',6],['REST',8],['C8',6],['REST',2],['D8',6],['REST',8],['F8',6],['REST',8],['D8',6]] },
+      notes:[['D8',6],['REST',8],['D8',6],['REST',8],['C8',6],['REST',2],['D8',6],['REST',8],['F8',6],['REST',8],['D8',8]] },
     { id:'SIGNAL_TUNE_LAYLA',            name:'Layla (Derek & Dominos)', group:'classic',
       desc:'Signature guitar hook in A6-F7 range.',
-      notes:[['A6',5],['REST',1],['C7',5],['REST',1],['D7',5],['REST',1],['F7',5],['REST',1],['D7',5],['REST',1],['C7',5],['REST',1],['D7',20]] },
+      notes:[['A6',7],['REST',2],['C7',7],['REST',2],['D7',7],['REST',2],['F7',7],['REST',2],['D7',7],['REST',2],['C7',7],['REST',2],['D7',24]] },
     { id:'SIGNAL_TUNE_HARRY_POTTER_SHORT', name:'Harry Potter (Short)', group:'classic',
-      desc:'Hedwig theme opening phrase.',
-      notes:[['B5',12],['REST',1],['E6',12],['REST',1],['G6',6],['REST',1],['F#G6',6],['REST',1],['E6',16],['REST',1],['B6',8],['REST',1],['A6',24],['REST',1],['F#G6',24]] },
+      desc:'Hedwig theme opening phrase at true waltz tempo.',
+      notes:[['B5',14],['REST',2],['E6',16],['REST',2],['G6',8],['REST',2],['F#G6',12],['REST',2],['E6',22],['REST',2],['B6',12],['REST',2],['A6',28],['REST',2],['F#G6',28]] },
     { id:'SIGNAL_TUNE_HARRY_POTTER_LONG',  name:'Harry Potter (Long)', group:'classic',
-      desc:'Extended two-phrase Hedwig motif.',
-      notes:[['B5',12],['REST',1],['E6',12],['REST',1],['G6',6],['REST',1],['F#G6',6],['REST',1],['E6',16],['REST',1],['B6',8],['REST',1],['A6',24],['REST',1],['F#G6',24],['REST',1],['E6',12],['REST',1],['G6',6],['REST',1],['F#G6',6],['REST',1],['D#E6',16],['REST',1],['F6',8],['REST',1],['B5',24]] },
+      desc:'Extended two-phrase Hedwig motif at true waltz tempo.',
+      notes:[['B5',14],['REST',2],['E6',16],['REST',2],['G6',8],['REST',2],['F#G6',12],['REST',2],['E6',22],['REST',2],['B6',12],['REST',2],['A6',28],['REST',2],['F#G6',28],['REST',2],['E6',16],['REST',2],['G6',8],['REST',2],['F#G6',12],['REST',2],['D#E6',22],['REST',2],['F6',12],['REST',2],['B5',28]] },
     { id:'SIGNAL_TUNE_JURASSIC_PARK',    name:'Jurassic Park', group:'classic',
-      desc:'Two-phrase brass motif lifted +1 octave for piezo clarity.',
-      notes:[['B6',7],['REST',5],['A#B6',7],['REST',5],['B6',13],['REST',10],['F#G6',13],['REST',10],['E6',13],['REST',12],['B6',7],['REST',5],['A#B6',7],['REST',5],['B6',13],['REST',10],['F#G6',13],['REST',10],['E6',16]] },
+      desc:'Two-phrase brass motif at natural tempo, lifted +1 octave for piezo clarity.',
+      notes:[['B6',10],['REST',4],['A#B6',10],['REST',4],['B6',22],['REST',6],['F#G6',20],['REST',6],['E6',22],['REST',10],['B6',10],['REST',4],['A#B6',10],['REST',4],['B6',22],['REST',6],['F#G6',20],['REST',6],['E6',26]] },
     { id:'SIGNAL_TUNE_EVANGELION',       name:"A Cruel Angel's Thesis (NGE)", group:'classic',
-      desc:'Opening vocal phrase lifted into C6-Bb6 piezo sweet spot.',
-      notes:[['C6',10],['REST',4],['D#E6',10],['REST',4],['F6',10],['REST',4],['D#E6',10],['REST',4],['F6',6],['REST',2],['F6',6],['REST',2],['F6',6],['REST',2],['A#B6',6],['REST',2],['G#A6',6],['REST',2],['G6',4],['REST',2],['F6',6],['REST',2],['G6',14]] },
+      desc:'Opening vocal phrase at authentic ~128 BPM in the C6-Bb6 piezo sweet spot.',
+      notes:[['C6',22],['REST',4],['D#E6',22],['REST',4],['F6',18],['REST',3],['D#E6',18],['REST',3],['F6',12],['REST',2],['F6',12],['REST',2],['F6',12],['REST',2],['A#B6',12],['REST',2],['G#A6',12],['REST',2],['G6',7],['REST',2],['F6',12],['REST',2],['G6',28]] },
     { id:'SIGNAL_TUNE_NOKIA',            name:'Nokia Ringtone', group:'classic',
-      desc:'Gran Vals classic handset chime.',
-      notes:[['E6',8],['D6',8],['F#G5',16],['G#A5',16],['REST',4],['C#D6',8],['B5',8],['D5',16],['E5',16],['REST',4]] },
+      desc:'Full Gran Vals handset chime lifted into bright piezo register.',
+      notes:[['E7',10],['D7',10],['F#G6',20],['G#A6',20],['C#D7',10],['B6',10],['D6',20],['E6',20],['B6',10],['A6',10],['C#D6',20],['E6',20],['A6',30]] },
     { id:'SIGNAL_TUNE_TETRIS',           name:'Tetris Theme', group:'classic',
-      desc:'Korobeiniki lifted +1 octave for clear piezo projection.',
-      notes:[['E6',12],['B5',6],['C6',6],['D6',12],['C6',6],['B5',6],['A5',12],['REST',2],['A5',6],['C6',6],['E6',12],['D6',6],['C6',6],['B5',12],['REST',2],['C6',6],['D6',12],['E6',12],['C6',12],['A5',12],['A5',16]] },
+      desc:'Korobeiniki at authentic Game Boy ~144 BPM with clear articulation.',
+      notes:[['E6',20],['REST',2],['B5',9],['REST',2],['C6',9],['REST',2],['D6',20],['REST',2],['C6',9],['REST',2],['B5',9],['REST',2],['A5',20],['REST',2],['A5',9],['REST',2],['C6',9],['REST',2],['E6',20],['REST',2],['D6',9],['REST',2],['C6',9],['REST',2],['B5',22],['REST',2],['C6',9],['REST',2],['D6',20],['REST',2],['E6',20],['REST',2],['C6',20],['REST',2],['A5',20],['REST',2],['A5',26]] },
     { id:'SIGNAL_TUNE_IMPERIAL',         name:'Imperial March (Star Wars)', group:'classic',
-      desc:'Opening march cadence.',
-      notes:[['G5',12],['G5',12],['G5',12],['REST',2],['D#E5',10],['A#B5',4],['G5',12],['REST',2],['D#E5',10],['A#B5',4],['G5',20]] },
+      desc:'Opening march cadence at ~104 BPM with crisp staccato articulation.',
+      notes:[['G6',18],['REST',4],['G6',18],['REST',4],['G6',18],['REST',4],['D#E6',14],['REST',2],['A#B6',6],['REST',2],['G6',18],['REST',4],['D#E6',14],['REST',2],['A#B6',6],['REST',2],['G6',30]] },
     { id:'SIGNAL_TUNE_POKEMON',          name:'Pokemon Center', group:'classic',
-      desc:'Healing chime arpeggio.',
-      notes:[['C6',6],['E6',6],['G6',6],['C7',6],['E7',6],['REST',4],['G6',6],['E6',6],['C6',10]] },
+      desc:'Authentic 5-note Pokemon Center healing jingle (B6-B6-B6-Ab6-E7).',
+      notes:[['B6',10],['REST',4],['B6',10],['REST',4],['B6',10],['REST',4],['G#A6',10],['REST',4],['E7',26]] },
     { id:'SIGNAL_TUNE_VICTORY',          name:'Victory Fanfare (FF)', group:'classic',
-      desc:'Classic RPG victory cadence.',
-      notes:[['C6',6],['C6',6],['C6',6],['C6',12],['REST',4],['G#A5',6],['A#B5',6],['C6',20]] },
+      desc:'Classic RPG victory cadence with articulated opening triplet (~136 BPM).',
+      notes:[['C7',7],['REST',2],['C7',7],['REST',2],['C7',7],['REST',2],['C7',18],['REST',4],['G#A6',18],['REST',3],['A#B6',18],['REST',3],['C7',12],['REST',3],['A#B6',7],['REST',2],['C7',28]] },
     { id:'SIGNAL_TUNE_SONIC',            name:'Sonic Ring', group:'classic',
       desc:'Quick 3-note rising chime.',
-      notes:[['E6',3],['G6',3],['C7',6]] },
+      notes:[['E6',4],['G6',4],['C7',10]] },
     { id:'SIGNAL_TUNE_PACMAN',           name:'Pac-Man Chromatic', group:'classic',
       desc:'Descending chromatic sweep voiced in piezo-audible C7-C5 range.',
-      notes:[['C7',2],['B6',2],['A#B6',2],['A6',2],['G#A6',2],['G6',2],['F#G6',2],['F6',2],['E6',2],['D#E6',2],['D6',2],['C#D6',2],['C6',2],['B5',2],['A#B5',2],['A5',2],['G#A5',2],['G5',2],['F#G5',2],['F5',2],['E5',2],['D#E5',2],['D5',2],['C#D5',2],['C5',4]] },
+      notes:[['C7',2],['B6',2],['A#B6',2],['A6',2],['G#A6',2],['G6',2],['F#G6',2],['F6',2],['E6',2],['D#E6',2],['D6',2],['C#D6',2],['C6',2],['B5',2],['A#B5',2],['A5',2],['G#A5',2],['G5',2],['F#G5',2],['F5',2],['E5',2],['D#E5',2],['D5',2],['C#D5',2],['C5',6]] },
     { id:'SIGNAL_TUNE_TRITONE',          name:'Tri-Tone Chime', group:'classic',
       desc:'Crisp 3-note E7-B7-A7 notification chime.',
-      notes:[['E7',6],['B7',6],['A7',14]] },
-    { id:'SIGNAL_TUNE_SOSUMI',           name:'Sosumi (Mac)', group:'classic',
-      desc:'Classic Mac xylophone alert lifted +1 octave for piezo.',
-      notes:[['C7',4],['G6',4],['E6',4],['C6',8]] },
+      notes:[['E7',7],['B7',7],['A7',16]] },
+    { id:'SIGNAL_TUNE_SOSUMI',           name:'Sosumi (Mac System 7)', group:'classic',
+      desc:'Authentic 1991 Mac System 7 staccato Eb diminished xylophone roll (Eb6-Gb6-A6-C7-Eb7).',
+      notes:[['D#E6',2],['F#G6',2],['A6',2],['C7',2],['D#E7',8]] },
     { id:'SIGNAL_TUNE_OLDPHONE',         name:'Old Phone Ring', group:'classic',
       desc:'Dual-bell mechanical telephone trill lifted +1 octave.',
-      notes:[['E6',6],['G6',6],['E6',6],['G6',6],['REST',8],['E6',6],['G6',6],['E6',6],['G6',6]] },
+      notes:[['E6',6],['G6',6],['E6',6],['G6',6],['REST',10],['E6',6],['G6',6],['E6',6],['G6',8]] },
     { id:'SIGNAL_TUNE_WINERROR',         name:'Windows Error', group:'classic',
       desc:'Classic error chord lifted +2 octaves so it stays audible on piezo.',
-      notes:[['C6',8],['G5',8],['C6',12]] }
+      notes:[['C6',10],['G5',10],['C6',14]] }
 ];
 const VALID_SIGNAL_TUNES = SIGNAL_TUNES.map(t => t.id);
 
@@ -4341,59 +4366,108 @@ function updateHourlyChimeInfo() {
     }
 }
 
-function playNoteSequence(notes, buttonOrId, gainScale) {
+let _previewAudioCtx = null;
+let _activePreviewNodes = [];
+let _activePreviewMaster = null;
+let _activePreviewTimer = null;
+let _activePreviewBtn = null;
+
+function stopActivePreview() {
+    if (_activePreviewTimer) {
+        clearTimeout(_activePreviewTimer);
+        _activePreviewTimer = null;
+    }
+    if (_activePreviewBtn) {
+        _activePreviewBtn.classList.remove('playing');
+        _activePreviewBtn.disabled = false;
+        _activePreviewBtn = null;
+    }
+    _activePreviewNodes.forEach(({ osc, gain }) => {
+        try { osc.stop(); } catch (e) {}
+        try { osc.disconnect(); } catch (e) {}
+        try { gain.disconnect(); } catch (e) {}
+    });
+    _activePreviewNodes = [];
+    if (_activePreviewMaster) {
+        try { _activePreviewMaster.disconnect(); } catch (e) {}
+        _activePreviewMaster = null;
+    }
+}
+
+async function playNoteSequence(notes, buttonOrId, gainScale) {
     if (!Array.isArray(notes) || notes.length === 0) return;
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
 
-    const audioCtx = new AudioCtx();
-    if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
+    // Cancel any overlapping preview cleanly without closing the singleton AudioContext
+    stopActivePreview();
+
+    if (!_previewAudioCtx || _previewAudioCtx.state === 'closed') {
+        _previewAudioCtx = new AudioCtx();
     }
+    const audioCtx = _previewAudioCtx;
+    if (audioCtx.state === 'suspended') {
+        try { await audioCtx.resume(); } catch (e) { return; }
+    }
+
     const masterGain = audioCtx.createGain();
-    const baseGain = 0.22 * (typeof gainScale === 'number' ? gainScale : 1.0);
-    masterGain.gain.value = baseGain;
+    const baseGain = 0.24 * (typeof gainScale === 'number' ? gainScale : 1.0);
+    masterGain.gain.setValueAtTime(baseGain, audioCtx.currentTime);
     masterGain.connect(audioCtx.destination);
+    _activePreviewMaster = masterGain;
 
     const TICK_SEC = 1 / 64; // Exact 64 Hz TC0 tick (15.625 ms)
-    let t = audioCtx.currentTime + 0.01;
+    const START_LEAD_SEC = 0.06; // 60 ms lookahead prevents startup glitches or dropped attacks
+    let t = audioCtx.currentTime + START_LEAD_SEC;
 
-    notes.forEach(([note, ticks]) => {
+    // Identify last audible note so it gets a gentle natural ring-out instead of abrupt cutoff
+    let lastSoundIdx = -1;
+    notes.forEach(([note], idx) => {
+        const freq = (typeof note === 'number') ? note : (NOTE_FREQUENCIES[note] ?? 0);
+        if (freq > 0) lastSoundIdx = idx;
+    });
+
+    notes.forEach(([note, ticks], idx) => {
         const freq = (typeof note === 'number') ? note : (NOTE_FREQUENCIES[note] ?? 0);
         const dur = ticks * TICK_SEC;
         if (freq > 0) {
             const osc = audioCtx.createOscillator();
             const env = audioCtx.createGain();
             osc.type = 'triangle';
-            osc.frequency.value = freq;
-            const ramp = Math.min(0.003, dur * 0.25);
+            osc.frequency.setValueAtTime(freq, t);
+            const attack = Math.min(0.003, dur * 0.2);
+            const release = (idx === lastSoundIdx) ? 0.022 : Math.min(0.004, dur * 0.2);
+            const stopAt = t + dur + release;
             env.gain.setValueAtTime(0.0001, t);
-            env.gain.linearRampToValueAtTime(1.0, t + ramp);
-            env.gain.setValueAtTime(1.0, Math.max(t + ramp, t + dur - ramp));
-            env.gain.linearRampToValueAtTime(0.0001, t + dur);
+            env.gain.linearRampToValueAtTime(1.0, t + attack);
+            env.gain.setValueAtTime(1.0, Math.max(t + attack, t + dur - 0.001));
+            env.gain.exponentialRampToValueAtTime(0.0001, stopAt);
             osc.connect(env);
             env.connect(masterGain);
             osc.start(t);
-            osc.stop(t + dur + 0.002);
+            osc.stop(stopAt + 0.015);
+            _activePreviewNodes.push({ osc, gain: env });
         }
         t += dur;
     });
 
     const btn = (typeof buttonOrId === 'string') ? document.getElementById(buttonOrId) : buttonOrId;
-    const totalMs = Math.ceil(notes.reduce((sum, [, ticks]) => sum + ticks * (1000 / 64), 0));
+    const totalMs = Math.ceil(notes.reduce((sum, [, ticks]) => sum + ticks * (1000 / 64), 0)) + Math.ceil((START_LEAD_SEC + 0.06) * 1000);
 
     if (btn) {
         btn.classList.add('playing');
-        btn.disabled = true;
-        setTimeout(() => {
-            btn.classList.remove('playing');
-            btn.disabled = false;
-            try { audioCtx.close(); } catch(e) {}
-        }, totalMs + 200);
-    } else {
-        setTimeout(() => { try { audioCtx.close(); } catch(e) {} }, totalMs + 200);
+        _activePreviewBtn = btn;
     }
+    _activePreviewTimer = setTimeout(() => {
+        if (_activePreviewBtn) {
+            _activePreviewBtn.classList.remove('playing');
+            _activePreviewBtn.disabled = false;
+            _activePreviewBtn = null;
+        }
+        _activePreviewNodes = [];
+        _activePreviewTimer = null;
+    }, totalMs);
 }
 
 function playSignalTune(tuneId, buttonId) {
