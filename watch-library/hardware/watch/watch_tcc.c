@@ -36,6 +36,7 @@ static void _watch_disable_led_pins(void);
 static void (*_cb_tc0)(void) = NULL;
 static void cb_watch_buzzer_seq(void);
 static void cb_watch_buzzer_raw_source(void);
+static void cb_watch_buzzer_env_source(void);
 
 #ifdef SMOOTH_LED_FADE
 static void (*_cb_led_fade)(void) = NULL;
@@ -46,6 +47,7 @@ static uint16_t _seq_position;
 static int8_t _tone_ticks, _repeat_counter;
 static int8_t *_sequence;
 static watch_buzzer_raw_source_t _raw_source;
+static watch_buzzer_env_source_t _env_source;
 static void* _userdata;
 static uint8_t _volume;
 static void (*_cb_finished)(void);
@@ -212,6 +214,57 @@ void cb_watch_buzzer_raw_source(void) {
             }
 
             // set duration ticks and move to next tone
+            _tone_ticks = duration - 1;
+            _seq_position += 1;
+        }
+    } else {
+        _tone_ticks--;
+    }
+}
+
+void watch_buzzer_play_env_source_with_volume(watch_buzzer_env_source_t env_source, void* userdata, watch_cb_t callback_on_end, watch_buzzer_volume_t volume) {
+    watch_buzzer_abort_sequence();
+
+    if (_cb_start_global) {
+        _cb_start_global();
+    }
+
+    watch_enable_buzzer();
+    watch_set_buzzer_off();
+    _env_source = env_source;
+    _userdata = userdata;
+    _cb_finished = callback_on_end;
+    _volume = _volume_to_duty(volume);
+    _seq_position = 0;
+    _tone_ticks = 0;
+
+    _cb_tc0 = cb_watch_buzzer_env_source;
+    _tc0_initialize();
+    _tc0_start();
+}
+
+void cb_watch_buzzer_env_source(void) {
+    uint16_t period;
+    uint16_t duration;
+    uint8_t duty;
+    bool done;
+
+    if (_tone_ticks == 0) {
+        done = _env_source(_seq_position, _userdata, &period, &duration, &duty);
+
+        if (done || duration == 0) {
+            watch_buzzer_abort_sequence();
+        } else {
+            if (period == WATCH_BUZZER_PERIOD_REST || duty == 0) {
+                watch_set_buzzer_off();
+            } else {
+                if (duty > 25) duty = 25;
+                uint8_t eff_duty = (uint8_t)(((uint16_t)duty * (uint16_t)_volume + 12u) / 25u);
+                if (eff_duty == 0) eff_duty = 1;
+                watch_set_buzzer_period_and_duty_cycle(period, eff_duty);
+                watch_set_buzzer_on();
+            }
+
             _tone_ticks = duration - 1;
             _seq_position += 1;
         }

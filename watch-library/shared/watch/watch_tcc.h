@@ -130,6 +130,7 @@ typedef enum {
 #define WATCH_BUZZER_PERIOD_REST 0
 
 typedef bool (*watch_buzzer_raw_source_t)(uint16_t position, void* userdata, uint16_t* period, uint16_t* duration);
+typedef bool (*watch_buzzer_env_source_t)(uint16_t position, void* userdata, uint16_t* period, uint16_t* duration, uint8_t* duty);
 
 /** @addtogroup tcc Buzzer and LED Control (via the TCC peripheral)
   * @brief This section covers functions related to Timer Counter for Control peripheral, which drives the piezo buzzer
@@ -250,6 +251,11 @@ void watch_buzzer_play_raw_source(watch_buzzer_raw_source_t raw_source, void* us
   * @param volume either WATCH_BUZZER_VOLUME_SOFT or WATCH_BUZZER_VOLUME_LOUD
   */
 void watch_buzzer_play_raw_source_with_volume(watch_buzzer_raw_source_t raw_source, void* userdata, watch_cb_t callback_on_end, watch_buzzer_volume_t volume);
+
+/** @brief Plays a per-step enveloped raw buzzer source with explicit duty cycle (1..25%) per step.
+  *        Updates TCC0 PERBUF/CCBUF glitch-free at 64 Hz for natural decaying bell / Sonnerie acoustics.
+  */
+void watch_buzzer_play_env_source_with_volume(watch_buzzer_env_source_t env_source, void* userdata, watch_cb_t callback_on_end, watch_buzzer_volume_t volume);
 
 /** @brief Aborts a playing sequence.
   */

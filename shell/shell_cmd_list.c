@@ -359,12 +359,32 @@ static int symp_cmd(int argc, char *argv[]) {
 
 static int tone_cmd(int argc, char *argv[]) {
     if (argc < 2) {
-        printf("usage: tone <0|1|2|3|chime>\r\n");
+        printf("usage: tone <hr|dawn|noon|dusk|chime|0|1|2|3>\r\n");
         return -1;
     }
     if (strcmp(argv[1], "chime") == 0) {
         movement_play_signal();
         printf("OK chime\r\n");
+        return 0;
+    }
+    if (strcmp(argv[1], "hr") == 0) {
+        movement_play_signal_for_hour(10);
+        printf("OK sonnerie hr (10:00)\r\n");
+        return 0;
+    }
+    if (strcmp(argv[1], "dawn") == 0) {
+        movement_play_signal_for_hour(6);
+        printf("OK sonnerie dawn (06:00)\r\n");
+        return 0;
+    }
+    if (strcmp(argv[1], "noon") == 0) {
+        movement_play_signal_for_hour(12);
+        printf("OK sonnerie noon (12:00)\r\n");
+        return 0;
+    }
+    if (strcmp(argv[1], "dusk") == 0) {
+        movement_play_signal_for_hour(18);
+        printf("OK sonnerie dusk (18:00)\r\n");
         return 0;
     }
     int z = atoi(argv[1]);

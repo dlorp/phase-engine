@@ -34,12 +34,14 @@ static uint8_t buzzer_duty_cycle = 25;
 
 void cb_watch_buzzer_seq(void *userData);
 void cb_watch_buzzer_raw_source(void *userData);
+void cb_watch_buzzer_env_source(void *userData);
 
 static uint16_t _seq_position;
 static int8_t _tone_ticks, _repeat_counter;
 static volatile long _em_interval_id = 0;
 static int8_t *_sequence;
 static watch_buzzer_raw_source_t _raw_source;
+static watch_buzzer_env_source_t _env_source;
 static void* _userdata;
 static uint8_t _volume;
 static void (*_cb_finished)(void);
@@ -178,6 +180,59 @@ void cb_watch_buzzer_raw_source(void *userData) {
     }
 }
 
+void watch_buzzer_play_env_source_with_volume(watch_buzzer_env_source_t env_source, void* userdata, watch_cb_t callback_on_end, watch_buzzer_volume_t volume) {
+    watch_buzzer_abort_sequence();
+
+    watch_enable_buzzer();
+    watch_set_buzzer_off();
+
+    _buzzer_is_active = true;
+
+    if (_cb_start_global) {
+        _cb_start_global();
+    }
+
+    _env_source = env_source;
+    _userdata = userdata;
+    _cb_finished = callback_on_end;
+    _volume = (volume == WATCH_BUZZER_VOLUME_WHISPER) ? 2 : (volume == WATCH_BUZZER_VOLUME_SOFT ? 5 : 25);
+    _seq_position = 0;
+    _tone_ticks = 0;
+
+    _em_interval_id = emscripten_set_interval(cb_watch_buzzer_env_source, 1000.0 / 64.0, (void *)NULL);
+}
+
+void cb_watch_buzzer_env_source(void *userData) {
+    (void) userData;
+    uint16_t period;
+    uint16_t duration;
+    uint8_t duty;
+    bool done;
+
+    if (_tone_ticks == 0) {
+        done = _env_source(_seq_position, _userdata, &period, &duration, &duty);
+
+        if (done || duration == 0) {
+            watch_buzzer_abort_sequence();
+        } else {
+            if (period == WATCH_BUZZER_PERIOD_REST || duty == 0) {
+                watch_set_buzzer_off();
+            } else {
+                if (duty > 25) duty = 25;
+                uint8_t eff_duty = (uint8_t)(((uint16_t)duty * (uint16_t)_volume + 12u) / 25u);
+                if (eff_duty == 0) eff_duty = 1;
+                watch_set_buzzer_period_and_duty_cycle(period, eff_duty);
+                watch_set_buzzer_on();
+            }
+
+            _tone_ticks = duration - 1;
+            _seq_position += 1;
+        }
+    } else {
+        _tone_ticks--;
+    }
+}
+
 void watch_buzzer_abort_sequence(void) {
     // ends/aborts the sequence
     if (_em_interval_id) _em_interval_stop();
@@ -253,9 +308,10 @@ void watch_set_buzzer_on(void) {
         }
 
         const freq = 1e6 / $0;
-        const dutyScale = Math.max(0.05, Math.min(1.0, $1 / 25.0));
-        audioContext._oscillator.frequency.value = freq;
-        audioContext._gain.gain.value = volumeGain * dutyScale;
+        const dutyScale = Math.max(0.04, Math.min(1.0, $1 / 25.0));
+        const now = audioContext.currentTime;
+        audioContext._oscillator.frequency.setValueAtTime(freq, now);
+        audioContext._gain.gain.setTargetAtTime(volumeGain * dutyScale, now, 0.004);
         if (window.logBuzzerTone) window.logBuzzerTone(freq, $1, volumeGain * dutyScale);
     }, buzzer_period, buzzer_duty_cycle);
 }
@@ -266,7 +322,7 @@ void watch_set_buzzer_off(void) {
     EM_ASM({
         const audioContext = Module['audioContext'];
         if (audioContext && audioContext._gain) {
-            audioContext._gain.gain.value = 0;
+            audioContext._gain.gain.setTargetAtTime(0, audioContext.currentTime, 0.004);
         }
     });
 }

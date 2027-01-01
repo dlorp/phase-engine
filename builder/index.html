@@ -2305,6 +2305,12 @@
                     <button id="hourlyChimePreviewBtn" class="preview-btn" aria-label="Preview hourly chime tune">PREVIEW</button>
                 </div>
                 <div id="hourlyChimeDesc" style="margin-top: 6px; font-family: var(--font-mono); font-size: 9px; color: var(--color-amber-dim); line-height: 1.4;"></div>
+                <div id="sonnerieAuditionRow" style="display: none; margin-top: 6px; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" class="preview-btn" data-sonnerie-tier="0" style="font-size: 9px; padding: 4px 8px;">REGULAR HR (1)</button>
+                    <button type="button" class="preview-btn" data-sonnerie-tier="1" style="font-size: 9px; padding: 4px 8px;">6 AM DAWN (2)</button>
+                    <button type="button" class="preview-btn" data-sonnerie-tier="2" style="font-size: 9px; padding: 4px 8px;">12 PM NOON</button>
+                    <button type="button" class="preview-btn" data-sonnerie-tier="3" style="font-size: 9px; padding: 4px 8px;">6 PM DUSK (2)</button>
+                </div>
                 <div id="phaseZoneAuditionRow" style="display: none; margin-top: 6px; gap: 6px; flex-wrap: wrap;">
                     <button type="button" class="preview-btn" data-phase-zone="0" style="font-size: 9px; padding: 4px 8px;">EMERGENCE</button>
                     <button type="button" class="preview-btn" data-phase-zone="1" style="font-size: 9px; padding: 4px 8px;">MOMENTUM</button>
@@ -3012,42 +3018,87 @@ const NOTE_FREQUENCIES = {
     'C#D7':2217.46, 'D#E7':2489.02
 };
 
-// 5-Limit Just Intonation Cohesive 4-Mode Phase Trill (synced 1:1 with lib/phase/psg_tones.c)
-// Uniform volume across all 4 modes; one signature 2-tick trill unfolding across the diurnal arc.
+// Exact 16-step TCC0 PWM duty-cycle LUTs synced 1:1 with movement.c & lib/phase/psg_tones.c
+const TCC0_BELL_LUT = [25, 21, 18, 15, 13, 11, 9, 8, 6, 5, 4, 3, 2, 2, 1, 1];
+const TCC0_BOWL_LUT = [2, 5, 9, 14, 20, 25, 23, 20, 17, 14, 11, 8, 6, 4, 2, 1];
+
+// Hour-Aware Sonnerie Tier Tables [0=Regular Hr, 1=6AM Dawn, 2=12PM Noon, 3=6PM Dusk/12AM]
+// Note tuple: [noteOrHz, ticks, envMode?, glide0Us?]
+const SONNERIE_TIERS = {
+    SIGNAL_TUNE_SONNERIE_PATEK: [
+        [[1562.50,26,'bell',-4]],
+        [[1172.33,16,'bell',-5],['REST',3],[1562.50,26,'bell',-4]],
+        [[1172.33,14,'bell',-5],['REST',2],[1562.50,14,'bell',-4],['REST',2],[1953.12,14,'bell',-3],['REST',3],[2341.92,26,'bell',-3]],
+        [[1953.12,15,'bell',-3],['REST',3],[1562.50,28,'bell',-4]]
+    ],
+    SIGNAL_TUNE_SONNERIE_ORIN: [
+        [[1388.89,30,'bell']],
+        [[1388.89,20,'bell'],['REST',5],[2083.33,28,'bell']],
+        [[1388.89,16,'bell'],['REST',4],[2083.33,16,'bell'],['REST',4],[2777.78,28,'bell']],
+        [[2083.33,20,'bell'],['REST',6],[1388.89,32,'bell']]
+    ],
+    SIGNAL_TUNE_SONNERIE_ARMONICA: [
+        [[1388.89,28,'bowl']],
+        [[925.93,18,'bowl'],[1388.89,28,'bowl']],
+        [[925.93,18,'bowl'],[1157.41,18,'bowl'],[1388.89,28,'bowl']],
+        [[1388.89,20,'bowl'],[925.93,32,'bowl']]
+    ],
+    SIGNAL_TUNE_SONNERIE_REGULATOR: [
+        [[2500.00,1,'tick'],['REST',7],[2083.33,1,'tick'],['REST',7],[868.06,24,'bell']],
+        [[2500.00,1,'tick'],['REST',7],[2083.33,1,'tick'],['REST',7],[868.06,13,'bell'],['REST',2],[1302.08,24,'bell']],
+        [[2500.00,1,'tick'],['REST',7],[2083.33,1,'tick'],['REST',7],[868.06,13,'bell'],['REST',2],[1157.41,13,'bell'],['REST',2],[1302.08,24,'bell']],
+        [[2500.00,1,'tick'],['REST',7],[2083.33,1,'tick'],['REST',7],[1302.08,14,'bell'],['REST',3],[868.06,28,'bell']]
+    ]
+};
+
+// Phase-Zone Cathedral Bell Motifs (synced 1:1 with lib/phase/psg_tones.c, uniform peak volume)
 const PHASE_ZONE_MOTIFS = [
-    { name:'Emergence (Dawn Trill)',      gainScale:1.0, notes:[[2083.33,2],[2604.17,2],[2083.33,2],[2604.17,3],['REST',1],[3125.00,7]] },
-    { name:'Momentum (Climbing Trill)',   gainScale:1.0, notes:[[2604.17,2],[3125.00,2],[2604.17,2],[3125.00,3],['REST',1],[3472.22,3],[4166.67,6]] },
-    { name:'Active (Zenith Peak Trill)',  gainScale:1.0, notes:[[3125.00,2],[4166.67,2],[3125.00,2],[4166.67,3],['REST',2],[4166.67,6]] },
-    { name:'Descent (Resolving Trill)',   gainScale:1.0, notes:[[3125.00,2],[2604.17,2],[3125.00,2],[2604.17,3],['REST',1],[2083.33,8]] }
+    { name:'Emergence (Dawn Gongs)',     gainScale:1.0, notes:[[1172.33,16,'bell',-5],['REST',3],[1562.50,15,'bell',-4],['REST',3],[1953.12,25,'bell',-3]] },
+    { name:'Momentum (Ascending Triad)', gainScale:1.0, notes:[[1562.50,15,'bell',-4],['REST',3],[1953.12,15,'bell',-3],['REST',3],[2341.92,25,'bell',-3]] },
+    { name:'Active (Ref. 6301P Hi-L-M)', gainScale:1.0, notes:[[2341.92,13,'bell',-3],['REST',2],[1562.50,12,'bell',-4],['REST',2],[1953.12,14,'bell',-3],['REST',3],[2341.92,23,'bell',-3]] },
+    { name:'Descent (Cathedral V->I)',   gainScale:1.0, notes:[[2341.92,12,'bell',-3],['REST',2],[1953.12,12,'bell',-3],['REST',2],[1172.33,14,'bell',-5],['REST',3],[1562.50,26,'bell',-4]] }
 ];
 
-// Full 4-chapter preview suite for SIGNAL_TUNE_PHASE_ORCHESTRAL
 const PHASE_FULL_SUITE_NOTES = [
-    ...PHASE_ZONE_MOTIFS[0].notes, ['REST', 14],
-    ...PHASE_ZONE_MOTIFS[1].notes, ['REST', 14],
-    ...PHASE_ZONE_MOTIFS[2].notes, ['REST', 14],
+    ...PHASE_ZONE_MOTIFS[0].notes, ['REST', 18],
+    ...PHASE_ZONE_MOTIFS[1].notes, ['REST', 18],
+    ...PHASE_ZONE_MOTIFS[2].notes, ['REST', 18],
     ...PHASE_ZONE_MOTIFS[3].notes
 ];
 
 // Signal tune data synced 1:1 with movement_custom_signal_tunes.h
-// Each entry: { id, name, group, desc, gainScale?, notes: [[NOTE_OR_HZ, ticks], ...] } (1 tick = 15.625 ms)
+// Each entry: { id, name, group, desc, gainScale?, notes: [[NOTE_OR_HZ, ticks, envMode?, glide0Us?], ...] }
 const SIGNAL_TUNES = [
+    // HOUR-AWARE SONNERIE (4)
+    { id:'SIGNAL_TUNE_SONNERIE_PATEK', name:'Patek Cathedral Sonnerie (Hour-Aware G6 JI)', group:'sonnerie',
+      desc:'Real TCC0 64 Hz decaying cathedral gong (25% -> 1%, 3x lower battery). Strikes 1 pure G6 gong on ordinary hours, 2-gong ting-tang at 6 AM / 6 PM / 12 AM, and a full 4-gong cathedral Sonnerie at 12 PM Noon.',
+      notes:SONNERIE_TIERS.SIGNAL_TUNE_SONNERIE_PATEK[2] },
+    { id:'SIGNAL_TUNE_SONNERIE_ORIN', name:'Credor Orin Altar Bell (Hour-Aware F6 0.00c JI)', group:'sonnerie',
+      desc:'Seiko Credor orin bronze bell in exact 0.00c F6 JI with lingering 469-500 ms yoin decay: 1 bell on regular hours, rising/falling fifth at 6 AM / 6 PM, radiant F6-C7-F7 triad at Noon.',
+      notes:SONNERIE_TIERS.SIGNAL_TUNE_SONNERIE_ORIN[2] },
+    { id:'SIGNAL_TUNE_SONNERIE_ARMONICA', name:'Glass Armonica Crystal Bowl (Hour-Aware Slow Swell)', group:'sonnerie',
+      desc:'Inverted slow-swell envelope (2% -> 25% -> 1%, zero attack click): 1 breathing F6 crystal bowl on regular hours, 2-bowl inhale/exhale at 6 AM / 6 PM, full Bb5-D6-F6 bloom at Noon.',
+      notes:SONNERIE_TIERS.SIGNAL_TUNE_SONNERIE_ARMONICA[2] },
+    { id:'SIGNAL_TUNE_SONNERIE_REGULATOR', name:'Alpine Observatory Regulator (Hour-Aware Tick-Tock)', group:'sonnerie',
+      desc:'Delicate 3% escapement tick...tock prelude (28,800 vph beat grid) unlocking 1 pure-fifth Pythagorean-JI bell on regular hours, 2 bells at 6 AM / 6 PM, and 3 observatory bells at Noon.',
+      notes:SONNERIE_TIERS.SIGNAL_TUNE_SONNERIE_REGULATOR[2] },
+
     // HOROLOGICAL & ORCHESTRAL (9)
-    { id:'SIGNAL_TUNE_PHASE_ORCHESTRAL', name:'Phase Trill Suite (4-Mode Cohesive JI)', group:'horological',
-      desc:'One cohesive 5-limit JI horological trill split into 4 chapters (Emergence -> Momentum -> Active -> Descent) at uniform volume. PREVIEW plays all 4 chapters in sequence; use buttons below to solo each mode.',
+    { id:'SIGNAL_TUNE_PHASE_ORCHESTRAL', name:'Phase Cathedral Suite (4-Zone Auto-Shift)', group:'horological',
+      desc:'Shifts across 4 decaying G6 cathedral bell motifs by live circadian Phase zone (Emergence / Momentum / Active / Descent) at uniform volume.',
       notes:PHASE_FULL_SUITE_NOTES },
-    { id:'SIGNAL_TUNE_WESTMINSTER',      name:'Westminster Quarter (Big Ben)', group:'horological',
-      desc:'Grand Sonnerie first-quarter bell cadence (E7-C7-D7-G6) voiced in the F-91W piezo sweet spot.',
-      notes:[['E7',14],['REST',3],['C7',14],['REST',3],['D7',14],['REST',3],['G6',24]] },
-    { id:'SIGNAL_TUNE_CATHEDRAL_GONG',   name:'Cathedral Repeater (Breguet Twin-Gong)', group:'horological',
-      desc:'Alternating 5-limit fifth/octave overtone shimmer settling onto a resonant low gong strike.',
-      notes:[[3125.00,2],[4166.67,2],[3125.00,2],[4166.67,2],[2083.33,7],['REST',4],[3125.00,2],[4166.67,2],[3125.00,2],[4166.67,2],[2083.33,10]] },
+    { id:'SIGNAL_TUNE_WESTMINSTER',      name:'Westminster Quarter (Big Ben, Bell Decay)', group:'horological',
+      desc:'Grand Sonnerie first-quarter bell cadence (E7-C7-D7-G6) with TCC0 exponential bell decay.',
+      notes:[['E7',15,'bell'],['REST',2],['C7',15,'bell'],['REST',2],['D7',15,'bell'],['REST',2],['G6',28,'bell']] },
+    { id:'SIGNAL_TUNE_CATHEDRAL_GONG',   name:'Breguet Repeater Ting-Tang (Wire Glide)', group:'horological',
+      desc:'Paired Swiss repeater ting-tang (Eb6 4:5:6 JI) with Foppl-von Karman wire-tension pitch relaxation and TCC0 bell decay.',
+      notes:[[1562.50,10,'bell',-4],['REST',1],[1250.00,14,'bell',-5],['REST',4],[1876.17,24,'bell',-3]] },
     { id:'SIGNAL_TUNE_KYOTO_YO',         name:'Kyoto Temple (Japanese Yo Pentatonic)', group:'horological',
-      desc:'Ascending 5-limit JI Japanese Yo pentatonic scale (1/1 -> 9/8 -> 4/3 -> 3/2 -> 2/1, zero quantization error).',
-      notes:[[2083.33,6],['REST',2],[2341.92,6],['REST',2],[2777.78,6],['REST',2],[3125.00,7],['REST',2],[4166.67,12]] },
+      desc:'Ascending 5-limit JI Japanese Yo pentatonic bells (F6-G6-Bb6-C7, 0.00c error) with TCC0 bell decay.',
+      notes:[[1388.89,11,'bell'],['REST',2],[1562.50,11,'bell'],['REST',2],[1851.85,11,'bell'],['REST',2],[2083.33,24,'bell']] },
     { id:'SIGNAL_TUNE_SHIPS_BELL',       name:"Ship's Watch Bell (Maritime Double)", group:'horological',
-      desc:'Paired maritime brass bell double-strike (C8-G7) suited for Expedition / Frogman field setups.',
-      notes:[['C8',3],['G7',6],['REST',6],['C8',3],['G7',11]] },
+      desc:'Paired maritime brass bell double-strike (C7-G7) with TCC0 bell decay for Expedition / Frogman setups.',
+      notes:[[2092.05,12,'bell',-3],['REST',2],[3134.80,14,'bell',-2],['REST',5],[2092.05,12,'bell',-3],['REST',2],[3134.80,22,'bell',-2]] },
     { id:'SIGNAL_TUNE_GREENWICH_PIPS',   name:'Greenwich Time Signal (BBC 6 Pips)', group:'horological',
       desc:'Royal Observatory 5 short pips + elongated top-of-the-hour pip at exact 2000 Hz piezo harmonic.',
       notes:[[2000.00,5],['REST',11],[2000.00,5],['REST',11],[2000.00,5],['REST',11],[2000.00,5],['REST',11],[2000.00,5],['REST',11],[2000.00,22]] },
@@ -3239,7 +3290,7 @@ const PRESET_TEMPLATES = [
             clock24h: false,
             ledRed: 0, ledGreen: 15, ledBlue: 0,
             btnSound: true,
-            hourlyChimeTune: 'SIGNAL_TUNE_PHASE_ORCHESTRAL',
+            hourlyChimeTune: 'SIGNAL_TUNE_SONNERIE_PATEK',
             alarmTune: 'SIGNAL_TUNE_DEFAULT',
             smartAlarmTune: 'SIGNAL_TUNE_DEFAULT',
             activeHoursEnabled: true,
@@ -3656,7 +3707,7 @@ let state = {
     buttonVolume: 'SOFT',
     signalVolume: 'LOUD',
     alarmVolume: 'LOUD',
-    hourlyChimeTune: 'SIGNAL_TUNE_PHASE_ORCHESTRAL',
+    hourlyChimeTune: 'SIGNAL_TUNE_SONNERIE_PATEK',
     alarmTune: 'SIGNAL_TUNE_DEFAULT',
     smartAlarmTune: 'SIGNAL_TUNE_DEFAULT',
     timeoutInterval: 0,
@@ -4139,7 +4190,7 @@ function applyBuildConfigV2(cfg) {
     state.alarmVolume = audio.alarm_volume || 'LOUD';
     state.hourlyChimeTune = VALID_SIGNAL_TUNES.includes(audio.hourly_chime_tune)
         ? audio.hourly_chime_tune
-        : (pe.enabled ? 'SIGNAL_TUNE_PHASE_ORCHESTRAL' : 'SIGNAL_TUNE_DEFAULT');
+        : (pe.enabled ? 'SIGNAL_TUNE_SONNERIE_PATEK' : 'SIGNAL_TUNE_DEFAULT');
     state.alarmTune = VALID_SIGNAL_TUNES.includes(audio.alarm_tune) ? audio.alarm_tune : 'SIGNAL_TUNE_DEFAULT';
     state.smartAlarmTune = VALID_SIGNAL_TUNES.includes(audio.smart_alarm_tune) ? audio.smart_alarm_tune : 'SIGNAL_TUNE_DEFAULT';
 
@@ -4335,6 +4386,7 @@ function updateCompanionSyncLink() {
 // ============================================================
 function populateSignalTuneSelects() {
     const groups = [
+        { key: 'sonnerie', label: 'HOUR-AWARE SONNERIE (TCC0 BELL DECAY)' },
         { key: 'horological', label: 'HOROLOGICAL & ORCHESTRAL' },
         { key: 'classic', label: 'CLASSIC & RETRO' }
     ];
@@ -4360,6 +4412,10 @@ function updateHourlyChimeInfo() {
     const tune = SIGNAL_TUNES.find(t => t.id === state.hourlyChimeTune);
     const descEl = document.getElementById('hourlyChimeDesc');
     if (descEl) descEl.textContent = tune && tune.desc ? tune.desc : '';
+    const sonnRow = document.getElementById('sonnerieAuditionRow');
+    if (sonnRow) {
+        sonnRow.style.display = SONNERIE_TIERS[state.hourlyChimeTune] ? 'flex' : 'none';
+    }
     const zoneRow = document.getElementById('phaseZoneAuditionRow');
     if (zoneRow) {
         zoneRow.style.display = (state.hourlyChimeTune === 'SIGNAL_TUNE_PHASE_ORCHESTRAL') ? 'flex' : 'none';
@@ -4428,25 +4484,50 @@ async function playNoteSequence(notes, buttonOrId, gainScale) {
         if (freq > 0) lastSoundIdx = idx;
     });
 
-    notes.forEach(([note, ticks], idx) => {
+    notes.forEach(([note, ticks, envMode, glide0Us], idx) => {
         const freq = (typeof note === 'number') ? note : (NOTE_FREQUENCIES[note] ?? 0);
         const dur = ticks * TICK_SEC;
         if (freq > 0) {
             const osc = audioCtx.createOscillator();
             const env = audioCtx.createGain();
             osc.type = 'triangle';
-            osc.frequency.setValueAtTime(freq, t);
-            const attack = Math.min(0.003, dur * 0.2);
-            const release = (idx === lastSoundIdx) ? 0.022 : Math.min(0.004, dur * 0.2);
-            const stopAt = t + dur + release;
-            env.gain.setValueAtTime(0.0001, t);
-            env.gain.linearRampToValueAtTime(1.0, t + attack);
-            env.gain.setValueAtTime(1.0, Math.max(t + attack, t + dur - 0.001));
-            env.gain.exponentialRampToValueAtTime(0.0001, stopAt);
-            osc.connect(env);
-            env.connect(masterGain);
-            osc.start(t);
-            osc.stop(stopAt + 0.015);
+            if (glide0Us && freq > 0) {
+                const pUs = 1000000 / freq;
+                osc.frequency.setValueAtTime(1000000 / (pUs + glide0Us), t);
+                if (ticks > 1) osc.frequency.setValueAtTime(1000000 / (pUs + glide0Us * 0.5), t + TICK_SEC);
+                if (ticks > 2) osc.frequency.setValueAtTime(freq, t + 2 * TICK_SEC);
+            } else {
+                osc.frequency.setValueAtTime(freq, t);
+            }
+
+            if (envMode === 'bell' || envMode === 'bowl' || envMode === 'tick') {
+                const lut = (envMode === 'bowl') ? TCC0_BOWL_LUT : TCC0_BELL_LUT;
+                env.gain.setValueAtTime(0.0001, t);
+                for (let k = 0; k < ticks; k++) {
+                    const lutIdx = (ticks > 1) ? Math.floor((k * 15) / (ticks - 1)) : 0;
+                    const duty = (envMode === 'tick') ? 3 : lut[lutIdx];
+                    const amp = Math.sin(Math.PI * (duty / 100)) / Math.sin(Math.PI * 0.25);
+                    env.gain.linearRampToValueAtTime(Math.max(0.005, amp), t + k * TICK_SEC + (k === 0 ? 0.003 : 0.006));
+                }
+                const stopAt = t + dur + 0.022;
+                env.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+                osc.connect(env);
+                env.connect(masterGain);
+                osc.start(t);
+                osc.stop(stopAt + 0.015);
+            } else {
+                const attack = Math.min(0.003, dur * 0.2);
+                const release = (idx === lastSoundIdx) ? 0.022 : Math.min(0.004, dur * 0.2);
+                const stopAt = t + dur + release;
+                env.gain.setValueAtTime(0.0001, t);
+                env.gain.linearRampToValueAtTime(1.0, t + attack);
+                env.gain.setValueAtTime(1.0, Math.max(t + attack, t + dur - 0.001));
+                env.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+                osc.connect(env);
+                env.connect(masterGain);
+                osc.start(t);
+                osc.stop(stopAt + 0.015);
+            }
             _activePreviewNodes.push({ osc, gain: env });
         }
         t += dur;
@@ -5230,6 +5311,13 @@ async function init() {
         state.hourlyChimeTune = e.target.value;
         updateHourlyChimeInfo();
         updateHash();
+    });
+    document.querySelectorAll('#sonnerieAuditionRow button[data-sonnerie-tier]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const tiers = SONNERIE_TIERS[state.hourlyChimeTune];
+            const idx = parseInt(btn.getAttribute('data-sonnerie-tier'), 10);
+            if (tiers && tiers[idx]) playNoteSequence(tiers[idx], btn, 1.0);
+        });
     });
     document.querySelectorAll('#phaseZoneAuditionRow button[data-phase-zone]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -6620,7 +6708,7 @@ function parseHash() {
                     alarmVolume: audio.alarm_volume || 'LOUD',
                     hourlyChimeTune: VALID_SIGNAL_TUNES.includes(audio.hourly_chime_tune)
                         ? audio.hourly_chime_tune
-                        : (pe.enabled ? 'SIGNAL_TUNE_PHASE_ORCHESTRAL' : 'SIGNAL_TUNE_DEFAULT'),
+                        : (pe.enabled ? 'SIGNAL_TUNE_SONNERIE_PATEK' : 'SIGNAL_TUNE_DEFAULT'),
                     alarmTune: VALID_SIGNAL_TUNES.includes(audio.alarm_tune) ? audio.alarm_tune : 'SIGNAL_TUNE_DEFAULT',
                     smartAlarmTune: VALID_SIGNAL_TUNES.includes(audio.smart_alarm_tune) ? audio.smart_alarm_tune : 'SIGNAL_TUNE_DEFAULT',
                     timeoutInterval: power.timeout_interval ?? 0,

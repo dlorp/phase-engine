@@ -99,8 +99,8 @@ void psg_tone_play(uint8_t score_index, void (*callback)(void));
 void psg_tone_play_pattern(const int8_t *pattern, void (*callback)(void));
 
 /**
- * Play a Phase-dependent 5-limit Just Intonation cohesive trill chapter
- * (P0 = 480 us, 2083..4167 Hz inside the F-91W piezo resonant sweet spot, 0.00-cent error).
+ * Play a Phase-zone cathedral gong transition chime using the 64 Hz TCC0
+ * decaying-bell envelope (G6 5-limit JI, uniform peak volume <= 25%).
  *
  * @param zone_idx 0=Emergence, 1=Momentum, 2=Active, 3=Descent
  * @param volume   Buzzer volume (uniform across all 4 modes)
@@ -109,10 +109,10 @@ void psg_tone_play_pattern(const int8_t *pattern, void (*callback)(void));
 void psg_phase_ji_play(uint8_t zone_idx, watch_buzzer_volume_t volume, void (*callback)(void));
 
 /**
- * Retrieve the raw buzzer source callback, sequence userdata, and effective volume
+ * Retrieve the enveloped bell source callback, sequence userdata, and effective volume
  * for a Phase zone, enabling deep-sleep-safe dispatch.
  */
-watch_buzzer_raw_source_t psg_phase_ji_get_source(uint8_t zone_idx, void **out_userdata, watch_buzzer_volume_t base_vol, watch_buzzer_volume_t *out_vol);
+watch_buzzer_env_source_t psg_phase_ji_get_env_source(uint8_t zone_idx, void **out_userdata, watch_buzzer_volume_t base_vol, watch_buzzer_volume_t *out_vol);
 
 #endif // PHASE_ENGINE_ENABLED
 
