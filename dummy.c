@@ -51,7 +51,8 @@ int _open(const char *path, int flags) {
 
 #ifdef __EMSCRIPTEN__
 #include <stdlib.h>
-__attribute__((used)) void _emscripten_keep_free(void *p) {
+#include <emscripten.h>
+EMSCRIPTEN_KEEPALIVE void _emscripten_keep_free(void *p) {
     free(p);
 }
 #endif

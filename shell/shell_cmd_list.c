@@ -34,6 +34,9 @@
 #include "movement_defaults.h"
 #include "watch.h"
 #include "delay.h"
+#ifdef PHASE_ENGINE_ENABLED
+#include "psg_tones.h"
+#endif
 
 static int help_cmd(int argc, char *argv[]);
 static int flash_cmd(int argc, char *argv[]);
@@ -41,6 +44,7 @@ static int stress_cmd(int argc, char *argv[]);
 static int cfg_cmd(int argc, char *argv[]);
 static int info_cmd(int argc, char *argv[]);
 static int symp_cmd(int argc, char *argv[]);
+static int tone_cmd(int argc, char *argv[]);
 
 shell_command_t g_shell_commands[] = {
     {
@@ -140,6 +144,13 @@ shell_command_t g_shell_commands[] = {
         .min_args = 0,
         .max_args = 0,
         .cb = symp_cmd,
+    },
+    {
+        .name = "tone",
+        .help = "audition chime/orchestral motif; usage: tone <0|1|2|3|chime>",
+        .min_args = 1,
+        .max_args = 1,
+        .cb = tone_cmd,
     },
 };
 
@@ -344,4 +355,30 @@ static int symp_cmd(int argc, char *argv[]) {
     }
     printf("\r\n");
     return 0;
+}
+
+static int tone_cmd(int argc, char *argv[]) {
+    if (argc < 2) {
+        printf("usage: tone <0|1|2|3|chime>\r\n");
+        return -1;
+    }
+    if (strcmp(argv[1], "chime") == 0) {
+        movement_play_signal();
+        printf("OK chime\r\n");
+        return 0;
+    }
+    int z = atoi(argv[1]);
+    if (z < 0 || z > 3) {
+        printf("ERR zone 0..3\r\n");
+        return -1;
+    }
+#ifdef PHASE_ENGINE_ENABLED
+    psg_phase_ji_play((uint8_t)z, WATCH_BUZZER_VOLUME_LOUD, NULL);
+    printf("OK ji zone=%d\r\n", z);
+    return 0;
+#else
+    movement_play_signal();
+    printf("OK signal (PE off)\r\n");
+    return 0;
+#endif
 }

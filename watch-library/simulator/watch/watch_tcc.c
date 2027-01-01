@@ -30,6 +30,7 @@
 
 static volatile bool buzzer_enabled = false;
 static uint32_t buzzer_period;
+static uint8_t buzzer_duty_cycle = 25;
 
 void cb_watch_buzzer_seq(void *userData);
 void cb_watch_buzzer_raw_source(void *userData);
@@ -219,9 +220,9 @@ void watch_enable_buzzer(void) {
 }
 
 void watch_set_buzzer_period_and_duty_cycle(uint32_t period, uint8_t duty_cycle) {
-    (void) duty_cycle;
     if (!buzzer_enabled) return;
     buzzer_period = period;
+    buzzer_duty_cycle = duty_cycle ? duty_cycle : 25;
 }
 
 void watch_disable_buzzer(void) {
@@ -235,6 +236,9 @@ void watch_set_buzzer_on(void) {
     EM_ASM({
         const audioContext = Module['audioContext'];
         if (!audioContext) return;
+        if (audioContext.state === 'suspended') {
+            audioContext.resume().catch(() => {});
+        }
 
         if (!(audioContext._oscillator && audioContext._gain)) {
             const oscillator = audioContext.createOscillator();
@@ -248,9 +252,12 @@ void watch_set_buzzer_on(void) {
             audioContext._gain = gain;
         }
 
-        audioContext._oscillator.frequency.value = 1e6/$0;
-        audioContext._gain.gain.value = volumeGain;
-    }, buzzer_period);
+        const freq = 1e6 / $0;
+        const dutyScale = Math.max(0.05, Math.min(1.0, $1 / 25.0));
+        audioContext._oscillator.frequency.value = freq;
+        audioContext._gain.gain.value = volumeGain * dutyScale;
+        if (window.logBuzzerTone) window.logBuzzerTone(freq, $1, volumeGain * dutyScale);
+    }, buzzer_period, buzzer_duty_cycle);
 }
 
 void watch_set_buzzer_off(void) {
