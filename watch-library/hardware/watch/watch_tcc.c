@@ -44,7 +44,8 @@ static volatile bool _led_fade_active = false;
 #endif
 
 static uint16_t _seq_position;
-static int8_t _tone_ticks, _repeat_counter;
+static uint16_t _tone_ticks;
+static int8_t _repeat_counter;
 static int8_t *_sequence;
 static watch_buzzer_raw_source_t _raw_source;
 static watch_buzzer_env_source_t _env_source;
@@ -58,6 +59,7 @@ static volatile bool _buzzer_is_active = false;
 static volatile uint8_t _current_led_color[3] = {0, 0, 0};
 
 static void _watch_set_led_duty_cycle(uint32_t period, uint8_t red, uint8_t green, uint8_t blue);
+static void _watch_buzzer_stop_internal(bool invoke_finished);
 
 static void _tcc_write_RUNSTDBY(bool value) {
     // enables or disables RUNSTDBY of the tcc
@@ -101,8 +103,8 @@ static uint8_t _volume_to_duty(watch_buzzer_volume_t volume) {
 }
 
 void watch_buzzer_play_sequence_with_volume(int8_t *note_sequence, void (*callback_on_end)(void), watch_buzzer_volume_t volume) {
-    // Abort any previous sequence
-    watch_buzzer_abort_sequence();
+    // Abort any previous sequence without firing its completion callback (prevents stale re-sleep)
+    _watch_buzzer_stop_internal(false);
 
     if (_cb_start_global) {
         _cb_start_global();
@@ -168,8 +170,8 @@ void watch_buzzer_play_raw_source(watch_buzzer_raw_source_t raw_source, void* us
 }
 
 void watch_buzzer_play_raw_source_with_volume(watch_buzzer_raw_source_t raw_source, void* userdata, watch_cb_t callback_on_end, watch_buzzer_volume_t volume) {
-    // Abort any previous sequence
-    watch_buzzer_abort_sequence();
+    // Abort any previous sequence without firing its completion callback
+    _watch_buzzer_stop_internal(false);
 
     if (_cb_start_global) {
         _cb_start_global();
@@ -223,7 +225,7 @@ void cb_watch_buzzer_raw_source(void) {
 }
 
 void watch_buzzer_play_env_source_with_volume(watch_buzzer_env_source_t env_source, void* userdata, watch_cb_t callback_on_end, watch_buzzer_volume_t volume) {
-    watch_buzzer_abort_sequence();
+    _watch_buzzer_stop_internal(false);
 
     if (_cb_start_global) {
         _cb_start_global();
@@ -273,7 +275,7 @@ void cb_watch_buzzer_env_source(void) {
     }
 }
 
-void watch_buzzer_abort_sequence(void) {
+static void _watch_buzzer_stop_internal(bool invoke_finished) {
     // ends/aborts the sequence
     if (!_buzzer_is_active) {
         return;
@@ -294,13 +296,20 @@ void watch_buzzer_abort_sequence(void) {
     // disable TCC
     watch_disable_buzzer();
 
+    void (*finished_cb)(void) = _cb_finished;
+    _cb_finished = NULL;
+
     if (_cb_stop_global) {
         _cb_stop_global();
     }
 
-    if (_cb_finished) {
-        _cb_finished();
+    if (invoke_finished && finished_cb) {
+        finished_cb();
     }
+}
+
+void watch_buzzer_abort_sequence(void) {
+    _watch_buzzer_stop_internal(true);
 }
 
 void watch_buzzer_register_global_callbacks(watch_cb_t cb_start, watch_cb_t cb_stop) {

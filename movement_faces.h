@@ -86,6 +86,7 @@
 #include "circadian_score_face.h"
 #include "oracle_face.h"
 #include "comms_face.h"
+#include "bench_debug_face.h"
 
 #ifdef PHASE_ENGINE_ENABLED
 #include "emergence_face.h"

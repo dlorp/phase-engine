@@ -163,13 +163,15 @@ movement_volatile_state_t movement_volatile_state;
 
 // The last sequence or raw/enveloped buzzer source requested while the watch was in deep sleep
 static int8_t *_pending_sequence;
-static watch_buzzer_volume_t _pending_sequence_volume;
 static watch_buzzer_raw_source_t _pending_raw_source;
 static void *_pending_raw_userdata;
-static watch_buzzer_volume_t _pending_raw_volume;
 static watch_buzzer_env_source_t _pending_env_source;
 static void *_pending_env_userdata;
+#ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
+static watch_buzzer_volume_t _pending_sequence_volume;
+static watch_buzzer_volume_t _pending_raw_volume;
 static watch_buzzer_volume_t _pending_env_volume;
+#endif
 
 // The note sequence of the default alarm
 int8_t alarm_tune[] = {
@@ -1214,9 +1216,9 @@ static void _movement_play_raw_signal(watch_buzzer_raw_source_t src, void *userd
         return;
     }
 
-    movement_volatile_state.pending_sequence_priority = BUZZER_PRIORITY_SIGNAL;
-
     if (movement_volatile_state.is_sleeping) {
+#ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
+        movement_volatile_state.pending_sequence_priority = BUZZER_PRIORITY_SIGNAL;
         movement_volatile_state.has_pending_sequence = false;
         _pending_sequence = NULL;
         movement_volatile_state.has_pending_env_source = false;
@@ -1227,8 +1229,11 @@ static void _movement_play_raw_signal(watch_buzzer_raw_source_t src, void *userd
         _pending_raw_volume = vol;
         movement_volatile_state.has_pending_raw_source = true;
         movement_volatile_state.exit_sleep_mode = true;
+#endif
     } else {
         watch_buzzer_play_raw_source_with_volume(src, userdata, NULL, vol);
+        // Set priority AFTER play() so preemption abort's cb_buzzer_stop() cannot zero it
+        movement_volatile_state.pending_sequence_priority = BUZZER_PRIORITY_SIGNAL;
     }
 }
 #endif
@@ -1309,9 +1314,9 @@ static void _movement_play_env_with_priority(watch_buzzer_env_source_t src, void
         return;
     }
 
-    movement_volatile_state.pending_sequence_priority = priority;
-
     if (movement_volatile_state.is_sleeping) {
+#ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
+        movement_volatile_state.pending_sequence_priority = priority;
         movement_volatile_state.has_pending_sequence = false;
         _pending_sequence = NULL;
         movement_volatile_state.has_pending_raw_source = false;
@@ -1322,14 +1327,18 @@ static void _movement_play_env_with_priority(watch_buzzer_env_source_t src, void
         _pending_env_volume = vol;
         movement_volatile_state.has_pending_env_source = true;
         movement_volatile_state.exit_sleep_mode = true;
+#endif
     } else {
         watch_buzzer_play_env_source_with_volume(src, userdata, NULL, vol);
+        movement_volatile_state.pending_sequence_priority = priority;
     }
 }
 
+#if defined(SIGNAL_TUNE_USES_ENV_SOURCE) || defined(PHASE_ENGINE_ENABLED)
 static void _movement_play_env_signal(watch_buzzer_env_source_t src, void *userdata, watch_buzzer_volume_t vol) {
     _movement_play_env_with_priority(src, userdata, vol, BUZZER_PRIORITY_SIGNAL);
 }
+#endif
 #endif
 
 static void _movement_play_sequence_with_volume(int8_t *note_sequence, movement_buzzer_priority_t priority, watch_buzzer_volume_t vol) {
@@ -1344,11 +1353,11 @@ static void _movement_play_sequence_with_volume(int8_t *note_sequence, movement_
         return;
     }
 
-    movement_volatile_state.pending_sequence_priority = priority;
-
     // The tcc is off during sleep, we can't play immediately.
     // Ask to wake up the watch.
     if (movement_volatile_state.is_sleeping) {
+#ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
+        movement_volatile_state.pending_sequence_priority = priority;
         movement_volatile_state.has_pending_raw_source = false;
         _pending_raw_source = NULL;
         _pending_raw_userdata = NULL;
@@ -1359,8 +1368,10 @@ static void _movement_play_sequence_with_volume(int8_t *note_sequence, movement_
         _pending_sequence_volume = vol;
         movement_volatile_state.has_pending_sequence = true;
         movement_volatile_state.exit_sleep_mode = true;
+#endif
     } else {
         watch_buzzer_play_sequence_with_volume(note_sequence, NULL, vol);
+        movement_volatile_state.pending_sequence_priority = priority;
     }
 }
 
@@ -1981,13 +1992,72 @@ static void _env_cfg_sync_from_live_state(movement_env_config_t *cfg) {
     if (movement_state.settings.bit.button_should_sound) flags |= MOVEMENT_ENV_FLAG_BUTTON_SOUND;
     if (res.bit.no_sweep) flags |= MOVEMENT_ENV_FLAG_NO_SWEEP;
     cfg->flags = flags;
+
+    uint8_t flags2 = 0;
+    if (res.bit.chime_enabled) flags2 |= MOVEMENT_ENV_FLAG2_CHIME_ENABLED;
+    if (res.bit.quiet_hours_whisper) flags2 |= MOVEMENT_ENV_FLAG2_QUIET_WHISPER;
+    cfg->flags2 = flags2;
+}
+
+typedef struct {
+    uint32_t magic;
+    uint8_t  version;
+    uint8_t  timezone_index;
+    int16_t  latitude;
+    int16_t  longitude;
+    int16_t  mag_declination_deg10;
+    uint16_t lunitidal_min;
+    uint16_t tide_range_dm;
+    char     tide_station[4];
+    uint8_t  active_start_qh;
+    uint8_t  active_end_qh;
+    uint8_t  flags;
+    uint8_t  crc8;
+} _movement_env_config_v1_t;
+
+static bool _env_cfg_load_v1_compat(movement_env_config_t *out) {
+    _movement_env_config_v1_t v1 = {0};
+    if (!filesystem_read_file("env_cfg.bin", (char *)&v1, sizeof(v1))) return false;
+    if (v1.magic != MOVEMENT_ENV_CONFIG_MAGIC || v1.version != 1u) return false;
+    if (v1.timezone_index >= NUM_ZONE_NAMES) return false;
+    if (v1.latitude < -9000 || v1.latitude > 9000) return false;
+    if (v1.longitude < -18000 || v1.longitude > 18000) return false;
+    if (v1.mag_declination_deg10 < -1800 || v1.mag_declination_deg10 > 1800) return false;
+    if (v1.lunitidal_min > 745 || v1.tide_range_dm > 250) return false;
+    if (v1.active_start_qh > 95 || v1.active_end_qh > 95) return false;
+    if (_env_cfg_crc8((const uint8_t *)&v1, sizeof(v1) - 1) != v1.crc8) return false;
+    memset(out, 0, sizeof(*out));
+    out->magic = MOVEMENT_ENV_CONFIG_MAGIC;
+    out->version = MOVEMENT_ENV_CONFIG_VERSION;
+    out->timezone_index = v1.timezone_index;
+    out->latitude = v1.latitude;
+    out->longitude = v1.longitude;
+    out->mag_declination_deg10 = v1.mag_declination_deg10;
+    out->lunitidal_min = v1.lunitidal_min;
+    out->tide_range_dm = v1.tide_range_dm;
+    memcpy(out->tide_station, v1.tide_station, 4);
+    out->active_start_qh = v1.active_start_qh;
+    out->active_end_qh = v1.active_end_qh;
+    out->flags = v1.flags;
+    out->flags2 = (MOVEMENT_DEFAULT_CHIME_ENABLED ? MOVEMENT_ENV_FLAG2_CHIME_ENABLED : 0u) |
+                  (MOVEMENT_DEFAULT_QUIET_HOURS_WHISPER ? MOVEMENT_ENV_FLAG2_QUIET_WHISPER : 0u);
+    return true;
 }
 
 static void _env_cfg_init_or_load(void) {
     movement_env_config_t loaded = {0};
-    if (filesystem_file_exists("env_cfg.bin") &&
-        filesystem_read_file("env_cfg.bin", (char *)&loaded, sizeof(movement_env_config_t)) &&
-        _env_cfg_is_valid(&loaded)) {
+    bool ok = false;
+    bool upgraded_v1 = false;
+    if (filesystem_file_exists("env_cfg.bin")) {
+        if (filesystem_read_file("env_cfg.bin", (char *)&loaded, sizeof(movement_env_config_t)) &&
+            _env_cfg_is_valid(&loaded)) {
+            ok = true;
+        } else if (_env_cfg_load_v1_compat(&loaded)) {
+            ok = true;
+            upgraded_v1 = true;
+        }
+    }
+    if (ok) {
         _env_cfg = loaded;
         _env_cfg_loaded = true;
         // Restore mirrored BKUP[1..3] registers if cleared across cold reset / battery swap
@@ -2006,15 +2076,24 @@ static void _env_cfg_init_or_load(void) {
             movement_set_active_hours(ah);
         }
         uint32_t bkup3 = watch_get_backup_data(3);
-        if ((uint16_t)(bkup3 >> 16) != MOVEMENT_RESERVED_INIT_MAGIC) {
+        uint16_t bkup3_magic = (uint16_t)(bkup3 >> 16);
+        bool bkup3_known = (bkup3_magic == MOVEMENT_RESERVED_INIT_MAGIC ||
+                            bkup3_magic == MOVEMENT_RESERVED_V3_MAGIC ||
+                            bkup3_magic == MOVEMENT_RESERVED_V2_MAGIC ||
+                            bkup3_magic == MOVEMENT_RESERVED_LEGACY_MAGIC);
+        if (!bkup3_known) {
             movement_reserved_t res = {0};
             res.bit.phase_engine_enabled = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_PHASE_ENGINE);
             res.bit.circadian_spectral_led = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_SPECTRAL_LED);
             res.bit.quiet_mute = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_QUIET_MUTE);
             res.bit.no_sweep = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_NO_SWEEP);
-            res.bit.chime_enabled = MOVEMENT_DEFAULT_CHIME_ENABLED;
-            res.bit.quiet_hours_whisper = MOVEMENT_DEFAULT_QUIET_HOURS_WHISPER;
+            res.bit.chime_enabled = (bool)(_env_cfg.flags2 & MOVEMENT_ENV_FLAG2_CHIME_ENABLED);
+            res.bit.quiet_hours_whisper = (bool)(_env_cfg.flags2 & MOVEMENT_ENV_FLAG2_QUIET_WHISPER);
             movement_set_reserved(res);
+        } else if (upgraded_v1) {
+            // Preserve live migrated BKUP[3] bits when upgrading env_cfg.bin v1 -> v2
+            _env_cfg_sync_from_live_state(&_env_cfg);
+            _env_cfg_persist_file();
         }
         return;
     }
@@ -2138,6 +2217,8 @@ bool movement_set_env_config(const movement_env_config_t *cfg) {
     res.bit.circadian_spectral_led = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_SPECTRAL_LED);
     res.bit.quiet_mute = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_QUIET_MUTE);
     res.bit.no_sweep = (bool)(_env_cfg.flags & MOVEMENT_ENV_FLAG_NO_SWEEP);
+    res.bit.chime_enabled = (bool)(_env_cfg.flags2 & MOVEMENT_ENV_FLAG2_CHIME_ENABLED);
+    res.bit.quiet_hours_whisper = (bool)(_env_cfg.flags2 & MOVEMENT_ENV_FLAG2_QUIET_WHISPER);
     movement_set_reserved(res);
 
     movement_location_t loc;
@@ -2145,6 +2226,14 @@ bool movement_set_env_config(const movement_env_config_t *cfg) {
     loc.bit.longitude = _env_cfg.longitude;
     movement_set_location(loc);
     return true;
+}
+
+void movement_sync_env_config(void) {
+    if (!_env_cfg_loaded) {
+        _env_cfg_init_or_load();
+    }
+    _env_cfg_sync_from_live_state(&_env_cfg);
+    _env_cfg_persist_file();
 }
 
 // --- Breguet Pendule Sympathique Auto-Regulation + Harrison H4 Thermal Parabola ---
@@ -2523,11 +2612,16 @@ bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len) {
                 uint8_t mask = val[0];
                 uint8_t bits = val[1] & mask;
                 next_cfg.flags = (uint8_t)((next_cfg.flags & (uint8_t)~mask) | bits);
-                env_dirty = true;
-                if (vlen == 4 && (val[2] & 0x01u)) {
-                    has_pending_chime = true;
-                    pending_chime_enabled = (val[3] & 0x01u) != 0;
+                if (vlen == 4) {
+                    uint8_t mask2 = val[2] & (MOVEMENT_ENV_FLAG2_CHIME_ENABLED | MOVEMENT_ENV_FLAG2_QUIET_WHISPER);
+                    uint8_t bits2 = val[3] & mask2;
+                    next_cfg.flags2 = (uint8_t)((next_cfg.flags2 & (uint8_t)~mask2) | bits2);
+                    if (val[2] & 0x01u) {
+                        has_pending_chime = true;
+                        pending_chime_enabled = (val[3] & 0x01u) != 0;
+                    }
                 }
+                env_dirty = true;
                 applied_any = true;
                 break;
             }

@@ -37,7 +37,8 @@ void cb_watch_buzzer_raw_source(void *userData);
 void cb_watch_buzzer_env_source(void *userData);
 
 static uint16_t _seq_position;
-static int8_t _tone_ticks, _repeat_counter;
+static uint16_t _tone_ticks;
+static int8_t _repeat_counter;
 static volatile long _em_interval_id = 0;
 static int8_t *_sequence;
 static watch_buzzer_raw_source_t _raw_source;
@@ -54,12 +55,14 @@ static inline void _em_interval_stop() {
     _em_interval_id = 0;
 }
 
+static void _watch_buzzer_stop_internal(bool invoke_finished);
+
 void watch_buzzer_play_sequence(int8_t *note_sequence, void (*callback_on_end)(void)) {
     watch_buzzer_play_sequence_with_volume(note_sequence, callback_on_end, WATCH_BUZZER_VOLUME_LOUD);
 }
 
 void watch_buzzer_play_sequence_with_volume(int8_t *note_sequence, void (*callback_on_end)(void), watch_buzzer_volume_t volume) {
-    watch_buzzer_abort_sequence();
+    _watch_buzzer_stop_internal(false);
 
     // prepare buzzer
     watch_enable_buzzer();
@@ -78,7 +81,7 @@ void watch_buzzer_play_sequence_with_volume(int8_t *note_sequence, void (*callba
     _tone_ticks = 0;
     _repeat_counter = -1;
     // initiate 64 hz callback
-    _em_interval_id = emscripten_set_interval(cb_watch_buzzer_seq, (double)(1000/64), (void *)NULL);
+    _em_interval_id = emscripten_set_interval(cb_watch_buzzer_seq, 1000.0 / 64.0, (void *)NULL);
 }
 
 void cb_watch_buzzer_seq(void *userData) {
@@ -127,7 +130,7 @@ void watch_buzzer_play_raw_source(watch_buzzer_raw_source_t raw_source, void* us
 }
 
 void watch_buzzer_play_raw_source_with_volume(watch_buzzer_raw_source_t raw_source, void* userdata, watch_cb_t callback_on_end, watch_buzzer_volume_t volume) {
-    watch_buzzer_abort_sequence();
+    _watch_buzzer_stop_internal(false);
 
     // prepare buzzer
     watch_enable_buzzer();
@@ -147,7 +150,7 @@ void watch_buzzer_play_raw_source_with_volume(watch_buzzer_raw_source_t raw_sour
     _tone_ticks = 0;
 
     // initiate 64 hz callback
-    _em_interval_id = emscripten_set_interval(cb_watch_buzzer_raw_source, (double)(1000/64), (void *)NULL);
+    _em_interval_id = emscripten_set_interval(cb_watch_buzzer_raw_source, 1000.0 / 64.0, (void *)NULL);
 }
 
 void cb_watch_buzzer_raw_source(void *userData) {
@@ -181,7 +184,7 @@ void cb_watch_buzzer_raw_source(void *userData) {
 }
 
 void watch_buzzer_play_env_source_with_volume(watch_buzzer_env_source_t env_source, void* userdata, watch_cb_t callback_on_end, watch_buzzer_volume_t volume) {
-    watch_buzzer_abort_sequence();
+    _watch_buzzer_stop_internal(false);
 
     watch_enable_buzzer();
     watch_set_buzzer_off();
@@ -233,7 +236,7 @@ void cb_watch_buzzer_env_source(void *userData) {
     }
 }
 
-void watch_buzzer_abort_sequence(void) {
+static void _watch_buzzer_stop_internal(bool invoke_finished) {
     // ends/aborts the sequence
     if (_em_interval_id) _em_interval_stop();
 
@@ -245,14 +248,20 @@ void watch_buzzer_abort_sequence(void) {
     }
 
     _buzzer_is_active = false;
+    void (*finished_cb)(void) = _cb_finished;
+    _cb_finished = NULL;
 
     if (_cb_stop_global) {
         _cb_stop_global();
     }
 
-    if (_cb_finished) {
-        _cb_finished();
+    if (invoke_finished && finished_cb) {
+        finished_cb();
     }
+}
+
+void watch_buzzer_abort_sequence(void) {
+    _watch_buzzer_stop_internal(true);
 }
 
 void watch_buzzer_register_global_callbacks(watch_cb_t cb_start, watch_cb_t cb_stop) {
@@ -277,7 +286,7 @@ void watch_enable_buzzer(void) {
 void watch_set_buzzer_period_and_duty_cycle(uint32_t period, uint8_t duty_cycle) {
     if (!buzzer_enabled) return;
     buzzer_period = period;
-    buzzer_duty_cycle = duty_cycle ? duty_cycle : 25;
+    buzzer_duty_cycle = duty_cycle;
 }
 
 void watch_disable_buzzer(void) {

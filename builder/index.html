@@ -2363,12 +2363,12 @@
                 <div id="alarmScheduleList" style="display: flex; flex-direction: column; gap: 6px;"></div>
 
                 <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--color-border);">
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
                         <label style="display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--color-amber-mid); letter-spacing: 0.06em; cursor: pointer;">
                             <input type="checkbox" id="smartWinEnabled" style="accent-color: var(--color-amber-bright);">
                             SMART ALARM WINDOW
                         </label>
-                        <div style="display: flex; align-items: center; gap: 4px;">
+                        <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
                             <select id="smartWinStart" aria-label="Smart alarm window start" style="background: var(--color-bg); border: 1px solid var(--color-border); color: var(--color-amber-bright); font-family: var(--font-mono); font-size: 10px; padding: 2px 4px;"></select>
                             <span style="color: var(--color-amber-dim); font-size: 10px;">to</span>
                             <select id="smartWinEnd" aria-label="Smart alarm window end" style="background: var(--color-bg); border: 1px solid var(--color-border); color: var(--color-amber-bright); font-family: var(--font-mono); font-size: 10px; padding: 2px 4px;"></select>
@@ -3908,7 +3908,8 @@ function saveCurrentAsTemplate(name) {
         id: 'user_' + Date.now(),
         name: name.trim(),
         createdAt: Date.now(),
-        state: JSON.parse(JSON.stringify(state))  // deep copy
+        config: buildConfigV2(),
+        state: JSON.parse(JSON.stringify(state))
     };
     templates.unshift(tmpl);  // newest first
     saveUserTemplates(templates);
@@ -3923,60 +3924,77 @@ function deleteUserTemplate(id) {
 }
 
 function loadTemplate(tmplState) {
-    if (tmplState.board) state.board = tmplState.board;
-    if (tmplState.display) state.display = tmplState.display;
-    if (tmplState.branch) state.branch = tmplState.branch;
+    if (!tmplState) return;
+    // Reset Schema v2 defaults cleanly so prior template/preset state never leaks
+    state.presetId = tmplState.presetId || 'custom';
+    state.board = tmplState.board || 'sensorwatch_pro';
+    state.display = tmplState.display || 'classic';
+    state.branch = tmplState.branch || 'main';
     if (tmplState.activeFaces) state.activeFaces = [...tmplState.activeFaces];
-    if (tmplState.clock24h !== undefined) state.clock24h = tmplState.clock24h;
-    if (tmplState.ledRed !== undefined) state.ledRed = tmplState.ledRed;
-    if (tmplState.ledGreen !== undefined) state.ledGreen = tmplState.ledGreen;
-    if (tmplState.ledBlue !== undefined) state.ledBlue = tmplState.ledBlue;
-    if (tmplState.smoothLEDFade !== undefined) state.smoothLEDFade = tmplState.smoothLEDFade;
-    if (tmplState.btnSound !== undefined) state.btnSound = tmplState.btnSound;
-    if (tmplState.hourlyChimeTune) state.hourlyChimeTune = tmplState.hourlyChimeTune;
-    if (tmplState.alarmTune) state.alarmTune = normalizeAlarmTune(tmplState.alarmTune);
-    if (tmplState.smartAlarmTune) state.smartAlarmTune = normalizeSmartAlarmTune(tmplState.smartAlarmTune);
-    if (tmplState.activeHoursEnabled !== undefined) state.activeHoursEnabled = !!tmplState.activeHoursEnabled;
-    if (tmplState.activeHoursStart !== undefined) {
-        const v = parseInt(tmplState.activeHoursStart, 10);
-        state.activeHoursStart = (Number.isFinite(v) && v >= 0 && v <= 95) ? v : 16;
-    }
-    if (tmplState.activeHoursEnd !== undefined) {
-        const v = parseInt(tmplState.activeHoursEnd, 10);
-        state.activeHoursEnd = (Number.isFinite(v) && v >= 0 && v <= 95) ? v : 92;
-    }
+    if (tmplState.timezoneUtz) state.timezoneUtz = tmplState.timezoneUtz;
+    state.clock24h = !!tmplState.clock24h;
+    state.useImperialUnits = !!tmplState.useImperialUnits;
+    state.ledRed = tmplState.ledRed !== undefined ? tmplState.ledRed : 0;
+    state.ledGreen = tmplState.ledGreen !== undefined ? tmplState.ledGreen : 15;
+    state.ledBlue = tmplState.ledBlue !== undefined ? tmplState.ledBlue : 0;
+    state.ledDuration = tmplState.ledDuration !== undefined ? tmplState.ledDuration : 1;
+    state.smoothLEDFade = tmplState.smoothLEDFade !== undefined ? !!tmplState.smoothLEDFade : true;
+    state.circadianSpectralLed = !!tmplState.circadianSpectralLed;
+    state.btnSound = tmplState.btnSound !== undefined ? !!tmplState.btnSound : true;
+    state.quietMute = !!tmplState.quietMute;
+    state.chimeEnabled = tmplState.chimeEnabled !== undefined ? !!tmplState.chimeEnabled : !!tmplState.phaseEngineEnabled;
+    state.quietHoursWhisper = !!tmplState.quietHoursWhisper;
+    state.noSweep = !!tmplState.noSweep;
+    state.sympMode = tmplState.sympMode !== undefined ? parseIntSafe(tmplState.sympMode, 2) : (state.board === 'sensorwatch_pro' ? 2 : 1);
+    state.buttonVolume = tmplState.buttonVolume || 'SOFT';
+    state.signalVolume = tmplState.signalVolume || 'LOUD';
+    state.alarmVolume = tmplState.alarmVolume || 'LOUD';
+    state.hourlyChimeTune = VALID_SIGNAL_TUNES.includes(tmplState.hourlyChimeTune)
+        ? tmplState.hourlyChimeTune
+        : (tmplState.phaseEngineEnabled ? 'SIGNAL_TUNE_SONNERIE_PATEK' : 'SIGNAL_TUNE_DEFAULT');
+    state.alarmTune = normalizeAlarmTune(tmplState.alarmTune);
+    state.smartAlarmTune = normalizeSmartAlarmTune(tmplState.smartAlarmTune);
+    state.alarmSlots = Array.isArray(tmplState.alarmSlots) && tmplState.alarmSlots.length
+        ? JSON.parse(JSON.stringify(tmplState.alarmSlots))
+        : defaultAlarmSlots();
+    state.smartAlarmWindow = tmplState.smartAlarmWindow
+        ? { enabled: !!tmplState.smartAlarmWindow.enabled, start_qh: parseIntSafe(tmplState.smartAlarmWindow.start_qh, 27), end_qh: parseIntSafe(tmplState.smartAlarmWindow.end_qh, 29) }
+        : { enabled: false, start_qh: 27, end_qh: 29 };
+    state.timeoutInterval = tmplState.timeoutInterval !== undefined ? parseIntSafe(tmplState.timeoutInterval, 0) : 0;
+    state.lowEnergyInterval = tmplState.lowEnergyInterval !== undefined ? parseIntSafe(tmplState.lowEnergyInterval, 2) : 2;
+    state.nosleep = !!tmplState.nosleep;
+    state.debounceTicks = tmplState.debounceTicks !== undefined ? parseIntSafe(tmplState.debounceTicks, 0) : 0;
+    state.activeHoursEnabled = tmplState.activeHoursEnabled !== undefined ? !!tmplState.activeHoursEnabled : true;
+    const ahS = parseInt(tmplState.activeHoursStart, 10);
+    state.activeHoursStart = (Number.isFinite(ahS) && ahS >= 0 && ahS <= 95) ? ahS : 16;
+    const ahE = parseInt(tmplState.activeHoursEnd, 10);
+    state.activeHoursEnd = (Number.isFinite(ahE) && ahE >= 0 && ahE <= 95) ? ahE : 92;
     if (tmplState.homebaseLat !== undefined) {
         const lat = parseFloat(tmplState.homebaseLat);
         state.homebaseLat = (Number.isFinite(lat) && lat >= -90 && lat <= 90) ? lat : null;
+    } else {
+        state.homebaseLat = null;
     }
     if (tmplState.homebaseLon !== undefined) {
         const lon = parseFloat(tmplState.homebaseLon);
         state.homebaseLon = (Number.isFinite(lon) && lon >= -180 && lon <= 180) ? lon : null;
+    } else {
+        state.homebaseLon = null;
     }
-    if (tmplState.homebaseTz !== undefined) {
-        state.homebaseTz = tmplState.homebaseTz ? String(tmplState.homebaseTz).trim() : null;
-    }
-    // Phase 3: Load zone thresholds
-    if (tmplState.zoneEmergenceMax !== undefined) {
-        const v = parseInt(tmplState.zoneEmergenceMax, 10);
-        state.zoneEmergenceMax = (Number.isFinite(v) && v >= 15 && v <= 35) ? v : 25;
-    }
-    if (tmplState.zoneMomentumMax !== undefined) {
-        const v = parseInt(tmplState.zoneMomentumMax, 10);
-        state.zoneMomentumMax = (Number.isFinite(v) && v >= 40 && v <= 60) ? v : 50;
-    }
-    if (tmplState.zoneActiveMax !== undefined) {
-        const v = parseInt(tmplState.zoneActiveMax, 10);
-        state.zoneActiveMax = (Number.isFinite(v) && v >= 65 && v <= 85) ? v : 75;
-    }
-    // Phase 4: Load zone swap toggle
-    if (tmplState.zoneSwapEnabled !== undefined) {
-        state.zoneSwapEnabled = !!tmplState.zoneSwapEnabled;
-    }
-    // Load phase engine toggle state
-    if (tmplState.phaseEngineEnabled !== undefined) {
-        state.phaseEngineEnabled = !!tmplState.phaseEngineEnabled;
-    }
+    state.homebaseTz = tmplState.homebaseTz ? String(tmplState.homebaseTz).trim() : null;
+    state.declinationDeg10 = tmplState.declinationDeg10 || 0;
+    state.tideStation = tmplState.tideStation || '---';
+    state.tideLtiMin = tmplState.tideLtiMin || 0;
+    state.tideRangeDm = tmplState.tideRangeDm || 0;
+    const zEm = parseInt(tmplState.zoneEmergenceMax, 10);
+    state.zoneEmergenceMax = (Number.isFinite(zEm) && zEm >= 15 && zEm <= 35) ? zEm : 25;
+    const zMo = parseInt(tmplState.zoneMomentumMax, 10);
+    state.zoneMomentumMax = (Number.isFinite(zMo) && zMo >= 40 && zMo <= 60) ? zMo : 50;
+    const zAc = parseInt(tmplState.zoneActiveMax, 10);
+    state.zoneActiveMax = (Number.isFinite(zAc) && zAc >= 65 && zAc <= 85) ? zAc : 75;
+    state.zoneSwapEnabled = !!tmplState.zoneSwapEnabled;
+    state.phaseEngineEnabled = !!tmplState.phaseEngineEnabled;
+    state.faceConfig = tmplState.faceConfig ? JSON.parse(JSON.stringify(tmplState.faceConfig)) : {};
     // sync sliders/toggles to loaded state
     document.getElementById('ledRed').value = state.ledRed;
     document.getElementById('ledRedVal').textContent = state.ledRed;
@@ -4047,8 +4065,13 @@ function renderTemplates() {
         loadBtn.textContent = '[load]';
         loadBtn.setAttribute('data-id', tmpl.id);
         loadBtn.addEventListener('click', () => {
-            if (tmpl.config) applyBuildConfigV2(tmpl.config);
-            else loadTemplate(tmpl.state);
+            if (tmpl.config) {
+                const cfgCopy = JSON.parse(JSON.stringify(tmpl.config));
+                if (state.timezoneUtz && cfgCopy.global) cfgCopy.global.timezone_utz = state.timezoneUtz;
+                applyBuildConfigV2(cfgCopy);
+            } else {
+                loadTemplate(tmpl.state);
+            }
         });
         row.appendChild(nameSpan);
         row.appendChild(descSpan);
@@ -4100,7 +4123,7 @@ function renderTemplates() {
 // ============================================================
 async function loadRegistry() {
     try {
-        const resp = await fetch('./face_registry.json');
+        const resp = await fetch('./face_registry.json', { cache: 'no-cache' });
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         registry = await resp.json();
     } catch (e) {
@@ -4110,7 +4133,7 @@ async function loadRegistry() {
 
 async function loadPresets() {
     try {
-        const resp = await fetch('./presets.json');
+        const resp = await fetch('./presets.json', { cache: 'no-cache' });
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const data = await resp.json();
         loadedPresets = Array.isArray(data.presets) ? data.presets : [];
@@ -4552,6 +4575,7 @@ function updateCompanionSyncLink() {
             bs: state.btnSound ? 1 : 0,
             ns: state.noSweep ? 1 : 0,
             ch: state.chimeEnabled ? 1 : 0,
+            qhw: state.quietHoursWhisper ? 1 : 0,
             sm: parseIntSafe(state.sympMode, 2)
         }
     };
@@ -6740,7 +6764,7 @@ function computeBudget() {
     const slibs = registry?.meta?.shared_libs || {};
     const usableFlash = fm.usable_flash_bytes || 245760;
     const ramCap = fm.static_ram_budget_bytes || 24576;
-    const base = (fm.baselines && fm.baselines[state.board]) || { flash_bytes: 112000, ram_bytes: 5600 };
+    const base = (fm.baselines && fm.baselines[state.board]) || { flash_bytes: 124500, ram_bytes: 5600 };
 
     let flashBytes = base.flash_bytes;
     let ramBytes = base.ram_bytes;
@@ -7368,7 +7392,7 @@ async function triggerBuild() {
         state.board = safeBoard;
     }
     if (!VALID_BOARDS.includes(safeBoard)) {
-        logTerminal('ERROR: Invalid board "' + safeBoard + '". Aborting.', 'error');
+        showStatus('[ERR] INVALID BOARD: ' + safeBoard, 'error');
         return;
     }
 

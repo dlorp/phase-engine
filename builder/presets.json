@@ -4,7 +4,7 @@
     {
       "id": "phase_engine",
       "name": "Phase Engine",
-      "tagline": "Circadian tracking, spectral fade LED, sleep tracker, PSG zone chimes, and Unified Comms.",
+      "tagline": "Circadian tracking, spectral fade LED, sleep tracker, hour-aware Sonnerie chimes, and Unified Comms.",
       "config": {
         "schema_version": 2,
         "preset_id": "phase_engine",

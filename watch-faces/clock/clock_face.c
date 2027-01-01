@@ -57,7 +57,7 @@ static void clock_indicate_alarm() {
 
 static void clock_indicate_time_signal(clock_state_t *state) {
     state->time_signal_enabled = movement_is_chime_enabled();
-    clock_indicate(WATCH_INDICATOR_BELL, state->time_signal_enabled && !movement_is_quiet_muted());
+    clock_indicate(WATCH_INDICATOR_BELL, movement_chime_should_sound());
 }
 
 static void clock_indicate_24h() {
@@ -166,6 +166,9 @@ static bool clock_display_some(watch_date_time_t current, watch_date_time_t prev
 }
 
 static void clock_display_clock(clock_state_t *state, watch_date_time_t current) {
+    if ((current.reg >> 6) != (state->date_time.previous.reg >> 6)) {
+        clock_indicate_time_signal(state);
+    }
     if (!clock_display_some(current, state->date_time.previous)) {
         if (movement_clock_mode_24h() == MOVEMENT_CLOCK_MODE_12H) {
             clock_indicate_pm(current);

@@ -215,7 +215,7 @@ def validate_and_normalize(cfg, reg_data, reg_by_id):
     # Compute exact flash estimate against hard ceiling
     fm = reg_data.get("meta", {}).get("flash_model", {})
     slibs = reg_data.get("meta", {}).get("shared_libs", {})
-    base_flash = fm.get("baselines", {}).get(board, {}).get("flash_bytes", 112000)
+    base_flash = fm.get("baselines", {}).get(board, {}).get("flash_bytes", 124500)
     est_flash = base_flash
     if pe_enabled:
         est_flash += fm.get("phase_engine_overhead", {}).get("flash_bytes", 15400)
@@ -689,6 +689,15 @@ def render_movement_face_config_h(norm):
 def render_watchfaces_mk(norm, reg_by_id):
     srcs = []
     seen = set()
+    # movement.c unconditionally references smart_alarm_face_loop and sleep_tracker_*
+    # hooks; always link these sources so -Wl,--gc-sections keeps required symbols cleanly.
+    core_required = [
+        "./watch-faces/complication/smart_alarm_face.c",
+        "./watch-faces/complication/sleep_tracker_face.c",
+    ]
+    for p in core_required:
+        seen.add(p)
+        srcs.append(p)
     for fid in norm["all_faces"]:
         entry = reg_by_id[fid]
         for path in [entry["source"]] + list(entry.get("extra_sources", [])):
