@@ -1767,6 +1767,7 @@
                 <input type="text" id="homebase-lat" placeholder="e.g. 47.6062" style="flex: 1; min-height: 44px; background: var(--color-bg-recessed); border: 1px solid var(--color-border); color: var(--color-amber-bright); padding: 6px 8px; letter-spacing: 0.06em; font-family: var(--font-mono); font-size: 11px;">
             </div>
         </div>
+        <div id="homebase-lat-err" style="display: none; margin: 2px 0 6px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-critical);"></div>
         <div style="margin: 4px 0 12px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-text-dimmer); line-height: 1.4;">
             Your location's north-south position (-90 to +90)<br>
             <span style="color: var(--color-text-dim);">Examples:</span> Anchorage: 61.2181 • Seattle: 47.6062 • NYC: 40.7128
@@ -1778,6 +1779,7 @@
                 <input type="text" id="homebase-lon" placeholder="e.g. -122.3321" style="flex: 1; min-height: 44px; background: var(--color-bg-recessed); border: 1px solid var(--color-border); color: var(--color-amber-bright); padding: 6px 8px; letter-spacing: 0.06em; font-family: var(--font-mono); font-size: 11px;">
             </div>
         </div>
+        <div id="homebase-lon-err" style="display: none; margin: 2px 0 6px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-critical);"></div>
         <div style="margin: 4px 0 12px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-text-dimmer); line-height: 1.4;">
             Your location's east-west position (-180 to +180)<br>
             <span style="color: var(--color-text-dim);">Examples:</span> Anchorage: -149.9003 • Seattle: -122.3321 • NYC: -74.0060
@@ -1789,6 +1791,7 @@
                 <input type="text" id="homebase-tz" placeholder="AKST, PST, UTC-9, -540" style="flex: 1; min-height: 44px; background: var(--color-bg-recessed); border: 1px solid var(--color-border); color: var(--color-amber-bright); padding: 6px 8px; letter-spacing: 0.06em; font-family: var(--font-mono); font-size: 11px;">
             </div>
         </div>
+        <div id="homebase-tz-err" style="display: none; margin: 2px 0 6px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-critical);"></div>
         <div style="margin: 4px 0 12px 0; padding-left: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--color-text-dimmer); line-height: 1.4;">
             Standard timezone code or UTC offset<br>
             <span style="color: var(--color-text-dim);">Formats:</span> AKST, PST, EST, HST, UTC-9, UTC+3, or -540 (minutes from UTC)<br>
@@ -3261,6 +3264,10 @@ let state = {
     activeHoursEnabled: true,
     activeHoursStart: 16,  // 04:00
     activeHoursEnd: 92,    // 23:00
+    // Homebase location (explicitly null by default so hash/inputs never emit "undefined")
+    homebaseLat: null,
+    homebaseLon: null,
+    homebaseTz: null,
     // Phase 3: Zone thresholds
     zoneEmergenceMax: 25,
     zoneMomentumMax: 50,
@@ -3388,9 +3395,9 @@ function loadTemplate(tmplState) {
     document.getElementById('ahStart').innerHTML = buildTimeOptions(state.activeHoursStart);
     document.getElementById('ahEnd').innerHTML = buildTimeOptions(state.activeHoursEnd);
     updateAhTimeVisibility();
-    document.getElementById('homebase-lat').value = state.homebaseLat !== null ? state.homebaseLat : '';
-    document.getElementById('homebase-lon').value = state.homebaseLon !== null ? state.homebaseLon : '';
-    document.getElementById('homebase-tz').value = state.homebaseTz !== null ? state.homebaseTz : '';
+    document.getElementById('homebase-lat').value = (state.homebaseLat != null && state.homebaseLat !== '') ? state.homebaseLat : '';
+    document.getElementById('homebase-lon').value = (state.homebaseLon != null && state.homebaseLon !== '') ? state.homebaseLon : '';
+    document.getElementById('homebase-tz').value = (state.homebaseTz != null && state.homebaseTz !== '') ? state.homebaseTz : '';
     // Restore zone swap toggle state
     setToggle('toggleZoneSwap', 'labelZoneSwap', state.zoneSwapEnabled || false);
     // Restore phase engine toggle state
@@ -4105,13 +4112,13 @@ async function init() {
     updateAhTimeVisibility();
 
     // restore homebase configuration
-    if (state.homebaseLat !== null) {
+    if (state.homebaseLat != null && state.homebaseLat !== '') {
         document.getElementById('homebase-lat').value = state.homebaseLat;
     }
-    if (state.homebaseLon !== null) {
+    if (state.homebaseLon != null && state.homebaseLon !== '') {
         document.getElementById('homebase-lon').value = state.homebaseLon;
     }
-    if (state.homebaseTz !== null) {
+    if (state.homebaseTz != null && state.homebaseTz !== '') {
         document.getElementById('homebase-tz').value = state.homebaseTz;
     }
     
@@ -4274,39 +4281,77 @@ async function init() {
         updateHash();
     });
 
-    // Homebase location inputs
+    // Homebase location inputs with live validation feedback
     document.getElementById('homebase-lat').addEventListener('input', e => {
-        const lat = parseFloat(e.target.value);
-        state.homebaseLat = (Number.isFinite(lat) && lat >= -90 && lat <= 90) ? lat : null;
+        const raw = e.target.value.trim();
+        const errEl = document.getElementById('homebase-lat-err');
+        if (raw === '') {
+            state.homebaseLat = null;
+            e.target.style.borderColor = 'var(--color-border)';
+            if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+        } else {
+            const lat = Number(raw);
+            if (Number.isFinite(lat) && lat >= -90 && lat <= 90) {
+                state.homebaseLat = lat;
+                e.target.style.borderColor = 'var(--color-border)';
+                if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+            } else {
+                state.homebaseLat = null;
+                e.target.style.borderColor = 'var(--color-critical)';
+                if (errEl) { errEl.textContent = 'INVALID LATITUDE: must be a number between -90 and 90'; errEl.style.display = 'block'; }
+            }
+        }
         checkPhaseEngineAutoPopulate();
         updateHash();
     });
     
     document.getElementById('homebase-lon').addEventListener('input', e => {
-        const lon = parseFloat(e.target.value);
-        state.homebaseLon = (Number.isFinite(lon) && lon >= -180 && lon <= 180) ? lon : null;
+        const raw = e.target.value.trim();
+        const errEl = document.getElementById('homebase-lon-err');
+        if (raw === '') {
+            state.homebaseLon = null;
+            e.target.style.borderColor = 'var(--color-border)';
+            if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+        } else {
+            const lon = Number(raw);
+            if (Number.isFinite(lon) && lon >= -180 && lon <= 180) {
+                state.homebaseLon = lon;
+                e.target.style.borderColor = 'var(--color-border)';
+                if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+            } else {
+                state.homebaseLon = null;
+                e.target.style.borderColor = 'var(--color-critical)';
+                if (errEl) { errEl.textContent = 'INVALID LONGITUDE: must be a number between -180 and 180'; errEl.style.display = 'block'; }
+            }
+        }
         checkPhaseEngineAutoPopulate();
         updateHash();
     });
     
-    // Timezone validation with regex
+    // Timezone validation with regex + inline message
     document.getElementById('homebase-tz').addEventListener('input', e => {
         const tz = e.target.value.trim();
+        const errEl = document.getElementById('homebase-tz-err');
         // Validate timezone format: PST, UTC+8, UTC-5, -480, +330, etc.
         const tzRegex = /^([A-Z]{3,4}|UTC[+-]?\d{1,2}|[+-]?\d{1,4})$/i;
         if (tz === '' || tzRegex.test(tz)) {
             state.homebaseTz = tz || null;
             e.target.style.borderColor = 'var(--color-border)';
+            if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
             updateHash();
         } else {
+            state.homebaseTz = null;
             e.target.style.borderColor = 'var(--color-critical)';
+            if (errEl) { errEl.textContent = 'INVALID TIMEZONE: use code (AKST, PST), UTC-9, or offset minutes (-540)'; errEl.style.display = 'block'; }
+            updateHash();
         }
     });
     
-    // Phase Engine toggle
+    // Phase Engine toggle (bind on enclosing label so clicking track or ON/OFF label toggles cleanly)
     const togglePhaseEngine = document.getElementById('togglePhaseEngine');
     if (togglePhaseEngine) {
-        togglePhaseEngine.addEventListener('click', function() {
+        const phaseWrap = togglePhaseEngine.closest('.toggle-wrap') || togglePhaseEngine;
+        phaseWrap.addEventListener('click', function() {
             state.phaseEngineEnabled = !state.phaseEngineEnabled;
             setToggle('togglePhaseEngine', 'labelPhaseEngine', state.phaseEngineEnabled);
             
@@ -4330,7 +4375,8 @@ async function init() {
     // Zone swap toggle (Phase 4)
     const toggleZoneSwap = document.getElementById('toggleZoneSwap');
     if (toggleZoneSwap) {
-        toggleZoneSwap.addEventListener('click', function() {
+        const zoneSwapWrap = toggleZoneSwap.closest('.toggle-wrap') || toggleZoneSwap;
+        zoneSwapWrap.addEventListener('click', function() {
             state.zoneSwapEnabled = !state.zoneSwapEnabled;
             setToggle('toggleZoneSwap', 'labelZoneSwap', state.zoneSwapEnabled);
             // Update zone bar segments and preview
@@ -5231,13 +5277,13 @@ function updateHash() {
     ];
     
     // Add homebase params if set
-    if (state.homebaseLat !== null) {
+    if (state.homebaseLat != null && state.homebaseLat !== '') {
         params.push('hb_lat=' + encodeURIComponent(state.homebaseLat));
     }
-    if (state.homebaseLon !== null) {
+    if (state.homebaseLon != null && state.homebaseLon !== '') {
         params.push('hb_lon=' + encodeURIComponent(state.homebaseLon));
     }
-    if (state.homebaseTz !== null) {
+    if (state.homebaseTz != null && state.homebaseTz !== '') {
         params.push('hb_tz=' + encodeURIComponent(state.homebaseTz));
     }
     
