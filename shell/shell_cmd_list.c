@@ -147,7 +147,7 @@ shell_command_t g_shell_commands[] = {
     },
     {
         .name = "tone",
-        .help = "audition chime/orchestral motif; usage: tone <0|1|2|3|chime>",
+        .help = "audition chime/alarm/motif; usage: tone <hr|dawn|noon|dusk|whisper|alarm|smart|chime|0..3>",
         .min_args = 1,
         .max_args = 1,
         .cb = tone_cmd,
@@ -359,12 +359,27 @@ static int symp_cmd(int argc, char *argv[]) {
 
 static int tone_cmd(int argc, char *argv[]) {
     if (argc < 2) {
-        printf("usage: tone <hr|dawn|noon|dusk|chime|0|1|2|3>\r\n");
+        printf("usage: tone <hr|dawn|noon|dusk|whisper|alarm|smart|chime|0|1|2|3>\r\n");
         return -1;
     }
     if (strcmp(argv[1], "chime") == 0) {
         movement_play_signal();
         printf("OK chime\r\n");
+        return 0;
+    }
+    if (strcmp(argv[1], "whisper") == 0) {
+        movement_play_signal_at_volume(10, WATCH_BUZZER_VOLUME_WHISPER);
+        printf("OK whisper (2%%)\r\n");
+        return 0;
+    }
+    if (strcmp(argv[1], "alarm") == 0) {
+        movement_play_alarm();
+        printf("OK alarm\r\n");
+        return 0;
+    }
+    if (strcmp(argv[1], "smart") == 0) {
+        movement_play_smart_alarm();
+        printf("OK smart alarm\r\n");
         return 0;
     }
     if (strcmp(argv[1], "hr") == 0) {

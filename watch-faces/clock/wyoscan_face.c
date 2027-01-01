@@ -36,18 +36,19 @@ extern volatile movement_state_t movement_state;
 #endif
 
 /*
- * Flagship Wyoscan Face (Burst-Scan Reveal + 1 Hz Static Low-Power Default)
+ * Wyoscan Face (Unbroken Original Pen-Stroke Reveal -> 1 Hz Static Default)
  *
- * Inspired by Dexter Sinister / Halmos Wyoscan, redesigned for CR2016 longevity:
- * - Default Burst-Scan mode runs a crisp 1.5s left-to-right liquid-crystal pen
- *   reveal on face entry, wake, or minute rollover, then settles onto crisp
- *   static HH:MM:SS at 1 Hz (dropping active draw by ~3x).
+ * Inspired by Dexter Sinister / Halmos Wyoscan, tuned for CR2016 longevity:
+ * - Default Burst-Scan mode sweeps the full, unbroken original segment_map
+ *   left-to-right across all 6 digits (HH:MM:SS) from a blank face at 32 Hz
+ *   (48 frames = 1.50 s) on face entry, wake, or minute rollover, then settles
+ *   seamlessly onto static HH:MM:SS at 1 Hz (saving ~12-18 uA vs continuous).
  * - Honors global `movement_is_no_sweep_enabled()` (instant 0 ms snap at 1 Hz).
- * - Safe on both Classic F-91W LCD (pen-stroke pixel map) and Custom LCD
- *   (progressive digit reveal).
+ * - Safe on both Classic F-91W LCD (authentic segment_map) and Custom LCD
+ *   (progressive 6-digit reveal).
  * - Short ALARM toggles Top-Row header between Weekday+Day and Phase Zone+Score.
- * - Long ALARM (LONG_UP) toggles opt-in Continuous Art-Scan mode (indicated by
- *   brief "SCAn", auto-reverting to Burst-Scan on Low-Energy entry).
+ * - Long ALARM (LONG_UP) toggles opt-in Continuous Art-Scan mode at 32 Hz
+ *   (auto-reverting to Burst-Scan on Low-Energy entry).
  */
 static const char *const segment_map[10] = {
     "AXFBDEXC",  // 0
@@ -72,11 +73,13 @@ static const uint8_t clock_mapping[6][7][2] = {
     {{2,4},  {2,5},  {1,6},  {0,6},  {0,5},  {1,4},  {1,5}},  // pos 9 (S2)
 };
 
-// Compressed 4-frame pen-stroke reveal per digit (4 digits * 4 + 4 settle = 20 frames @ 16 Hz = 1.25s)
-static const char *const burst_map[10] = {
-    "AFEC", "BCXX", "ABED", "ABCD", "FGBC",
-    "AFGD", "AFED", "ABCX", "AFBC", "AFBC"
-};
+static uint8_t _format_hour_value(uint8_t hr24) {
+    if (movement_clock_mode_24h()) {
+        return hr24;
+    }
+    uint8_t hr12 = hr24 % 12;
+    return (hr12 == 0) ? 12 : hr12;
+}
 
 static uint8_t _format_hour(uint8_t hr24) {
     if (movement_clock_mode_24h()) {
@@ -87,8 +90,7 @@ static uint8_t _format_hour(uint8_t hr24) {
     watch_clear_indicator(WATCH_INDICATOR_24H);
     if (hr24 >= 12) watch_set_indicator(WATCH_INDICATOR_PM);
     else watch_clear_indicator(WATCH_INDICATOR_PM);
-    uint8_t hr12 = hr24 % 12;
-    return (hr12 == 0) ? 12 : hr12;
+    return _format_hour_value(hr24);
 }
 
 static void _wyoscan_render_indicators(wyoscan_state_t *state, watch_date_time_t dt) {
@@ -164,7 +166,7 @@ static void _wyoscan_start_burst(wyoscan_state_t *state, watch_date_time_t dt) {
         _wyoscan_render_static_full(state, dt, true);
         return;
     }
-    uint8_t hr = _format_hour(dt.unit.hour);
+    uint8_t hr = _format_hour_value(dt.unit.hour);
     state->time_digits[0] = hr / 10;
     state->time_digits[1] = hr % 10;
     state->time_digits[2] = dt.unit.minute / 10;
@@ -173,22 +175,32 @@ static void _wyoscan_start_burst(wyoscan_state_t *state, watch_date_time_t dt) {
     state->time_digits[5] = dt.unit.second % 10;
     state->frame = 0;
     state->burst_active = true;
+    // Start strictly from a blank face, matching the original Dexter Sinister reveal
     watch_clear_display();
-    _wyoscan_render_indicators(state, dt);
-    _wyoscan_render_top(state, dt);
-    watch_set_colon();
-    movement_request_tick_frequency(16);
+    movement_request_tick_frequency(
+        (watch_get_lcd_type() == WATCH_LCD_TYPE_CLASSIC) ? 32 : 16
+    );
 }
 
 static void _wyoscan_step_burst(wyoscan_state_t *state) {
     watch_date_time_t dt = movement_get_local_date_time();
     if (watch_get_lcd_type() == WATCH_LCD_TYPE_CLASSIC) {
-        if (state->frame < 16) {
-            uint8_t pos = state->frame / 4;
-            uint8_t sub = state->frame % 4;
-            // Skip leading zero on 12h/24h (non-024H)
-            if (!(pos == 0 && state->time_digits[0] == 0 && movement_clock_mode_24h() != MOVEMENT_CLOCK_MODE_024H)) {
-                char seg = burst_map[state->time_digits[pos]][sub];
+        if (state->frame < 48) {
+            // Reveal colon naturally as the scan crosses from hours (pos 0..1) into minutes (pos 2..3)
+            if (state->frame == 16) {
+                watch_set_colon();
+            }
+            // Refresh seconds right before drawing S1/S2 (t = 1.0 s) so settle into 1 Hz has zero jump
+            if (state->frame == 32) {
+                state->time_digits[4] = dt.unit.second / 10;
+                state->time_digits[5] = dt.unit.second % 10;
+            }
+            uint8_t pos = state->frame / 8;
+            uint8_t sub = state->frame % 8;
+            bool skip_leading_zero = (pos == 0 && state->time_digits[0] == 0 &&
+                                      movement_clock_mode_24h() != MOVEMENT_CLOCK_MODE_024H);
+            if (!skip_leading_zero) {
+                char seg = segment_map[state->time_digits[pos]][sub];
                 if (seg >= 'A' && seg <= 'G') {
                     watch_set_pixel(clock_mapping[pos][seg - 'A'][0], clock_mapping[pos][seg - 'A'][1]);
                 }
@@ -196,16 +208,35 @@ static void _wyoscan_step_burst(wyoscan_state_t *state) {
             state->frame++;
             return;
         }
+        // All 6 digits are now fully drawn unbroken; reveal top header & indicators and settle at 1 Hz
+        state->burst_active = false;
+        movement_request_tick_frequency(1);
+        uint8_t hr_now = _format_hour(dt.unit.hour);
+        _wyoscan_render_indicators(state, dt);
+        _wyoscan_render_top(state, dt);
+        watch_set_colon();
+        // Only rewrite bottom digits if time rolled past what was drawn during the 1.5 s sweep
+        if (hr_now / 10 != state->time_digits[0] || hr_now % 10 != state->time_digits[1] ||
+            dt.unit.minute / 10 != state->time_digits[2] || dt.unit.minute % 10 != state->time_digits[3] ||
+            dt.unit.second / 10 != state->time_digits[4] || dt.unit.second % 10 != state->time_digits[5]) {
+            _wyoscan_render_static_full(state, dt, true);
+        } else {
+            state->previous_date_time = dt.reg;
+        }
+        return;
     } else {
-        // Custom LCD safe progressive digit reveal (4 frames @ 16 Hz = 250 ms)
-        if (state->frame < 4) {
+        // Custom LCD safe progressive 6-digit reveal from blank face (6 frames @ 16 Hz = 375 ms)
+        if (state->frame < 6) {
             char buf[7] = "      ";
-            uint8_t hr = _format_hour(dt.unit.hour);
+            uint8_t hr = _format_hour_value(dt.unit.hour);
             char full[7];
             snprintf(full, sizeof(full),
-                     (movement_clock_mode_24h() == MOVEMENT_CLOCK_MODE_024H) ? "%02u%02u  " : "%2u%02u  ",
-                     (unsigned)hr, (unsigned)dt.unit.minute);
-            for (uint8_t i = 0; i <= state->frame && i < 4; i++) {
+                     (movement_clock_mode_24h() == MOVEMENT_CLOCK_MODE_024H) ? "%02u%02u%02u" : "%2u%02u%02u",
+                     (unsigned)hr, (unsigned)dt.unit.minute, (unsigned)dt.unit.second);
+            if (state->frame >= 2) {
+                watch_set_colon();
+            }
+            for (uint8_t i = 0; i <= state->frame && i < 6; i++) {
                 buf[i] = full[i];
             }
             watch_display_text(WATCH_POSITION_BOTTOM, buf);
@@ -213,7 +244,7 @@ static void _wyoscan_step_burst(wyoscan_state_t *state) {
             return;
         }
     }
-    // Settle onto full crisp 1 Hz display and drop tick rate back to 1 Hz!
+    // Settle onto full crisp 1 Hz display and drop tick rate back to 1 Hz
     state->burst_active = false;
     movement_request_tick_frequency(1);
     _wyoscan_render_static_full(state, dt, true);
@@ -255,7 +286,9 @@ static void _wyoscan_step_continuous(wyoscan_state_t *state) {
         }
         uint8_t pos = (uint8_t)((state->frame / 8) % 6);
         uint8_t seg_idx = (uint8_t)(state->frame % 8);
-        char ch = segment_map[state->time_digits[pos]][seg_idx];
+        bool skip_leading_zero = (pos == 0 && state->time_digits[0] == 0 &&
+                                  movement_clock_mode_24h() != MOVEMENT_CLOCK_MODE_024H);
+        char ch = skip_leading_zero ? 'X' : segment_map[state->time_digits[pos]][seg_idx];
         if (ch == 'X') {
             state->illuminated_segments[state->end][0] = 99;
             state->illuminated_segments[state->end][1] = 99;
@@ -297,7 +330,7 @@ void wyoscan_face_activate(void *context) {
     watch_date_time_t dt = movement_get_local_date_time();
     if (state->continuous_art_mode && !movement_is_no_sweep_enabled() && watch_get_lcd_type() == WATCH_LCD_TYPE_CLASSIC) {
         watch_clear_display();
-        movement_request_tick_frequency(16);
+        movement_request_tick_frequency(32);
     } else {
         _wyoscan_start_burst(state, dt);
     }
@@ -335,7 +368,9 @@ bool wyoscan_face_loop(movement_event_t event, void *context) {
             break;
         case EVENT_ALARM_BUTTON_UP:
             state->show_phase_header = !state->show_phase_header;
-            _wyoscan_render_top(state, movement_get_local_date_time());
+            if (!state->burst_active) {
+                _wyoscan_render_top(state, movement_get_local_date_time());
+            }
             break;
         case EVENT_ALARM_LONG_UP:
             if (!movement_is_no_sweep_enabled() && watch_get_lcd_type() == WATCH_LCD_TYPE_CLASSIC) {
@@ -344,7 +379,7 @@ bool wyoscan_face_loop(movement_event_t event, void *context) {
                 state->burst_active = false;
                 if (state->continuous_art_mode) {
                     watch_clear_display();
-                    movement_request_tick_frequency(16);
+                    movement_request_tick_frequency(32);
                 } else {
                     movement_request_tick_frequency(1);
                     _wyoscan_render_static_full(state, movement_get_local_date_time(), true);

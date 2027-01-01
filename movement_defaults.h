@@ -66,6 +66,11 @@
 #define MOVEMENT_DEFAULT_CHIME_ENABLED false
 #endif
 
+// BKUP[3] bit 6: allow hourly chime at whisper (2% duty) during quiet/sleep hours
+#ifndef MOVEMENT_DEFAULT_QUIET_HOURS_WHISPER
+#define MOVEMENT_DEFAULT_QUIET_HOURS_WHISPER false
+#endif
+
 // Breguet Pendule Sympathique auto-regulation default mode:
 // 0 = off, 1 = static+aging auto-trim, 2 = auto-trim + Harrison H4 thermal parabola
 #ifndef MOVEMENT_DEFAULT_SYMP_MODE

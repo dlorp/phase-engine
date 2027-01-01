@@ -97,11 +97,15 @@ const watch_face_t watch_faces[] = {
 #define MOVEMENT_TERTIARY_FACE_INDEX 0
 #endif
 
-/* Custom hourly chime tune. Check movement_custom_signal_tunes.h for options. */
+/* Custom hourly chime & wake alarm tunes. Check movement_custom_signal_tunes.h & movement_alarm_tunes.h. */
 #ifdef PHASE_ENGINE_ENABLED
 #define SIGNAL_TUNE_SONNERIE_PATEK
+#define ALARM_TUNE_LYDIAN_LADDER
+#define SMART_ALARM_TUNE_SONNERIE_DAWN
 #else
 #define SIGNAL_TUNE_DEFAULT
+#define ALARM_TUNE_CLASSIC
+#define SMART_ALARM_TUNE_FAIRY_FOUNTAIN
 #endif
 
 /* Determines the intensity of the led colors

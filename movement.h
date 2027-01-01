@@ -165,7 +165,8 @@ typedef union {
         bool no_sweep : 1;                 // bit 3: Disable face-transition & burst animation sweeps
         bool chime_enabled : 1;            // bit 4: Global chime/phase-tone master enable
         bool symp_manual_dirty : 1;        // bit 5: Manual clock edit invalidates Sympathique anchor
-        uint32_t reserved : 10;            // bits 6..15: reserved for future toggles
+        bool quiet_hours_whisper : 1;      // bit 6: Play hourly chime at whisper (2%) during quiet/sleep hours
+        uint32_t reserved : 9;             // bits 7..15: reserved for future toggles
         uint32_t magic : 16;               // bits 16..31: init sentinel
     } bit;
     uint32_t reg;
@@ -608,6 +609,19 @@ void movement_set_no_sweep_enabled(bool disabled);
 bool movement_is_chime_enabled(void);
 void movement_set_chime_enabled(bool enabled);
 bool movement_chime_should_sound(void);
+
+/** @brief Allow hourly chime at whisper (2%) volume during quiet/sleep hours (BKUP[3] bit 6). */
+bool movement_is_quiet_hours_whisper_enabled(void);
+void movement_set_quiet_hours_whisper_enabled(bool enabled);
+
+/** @brief Play hourly chime at an explicit volume (e.g., settings preview / shell audition). */
+void movement_play_signal_at_volume(uint8_t hour, watch_buzzer_volume_t vol);
+
+/** @brief Play compiled Smart / Progressive alarm chime (SMART_ALARM_TUNE_*). */
+void movement_play_smart_alarm(void);
+
+/** @brief True if a custom wake chime (non-classic Casio beep) was compiled into ALARM_TUNE_*. */
+bool movement_has_custom_alarm_tune(void);
 
 /** @brief Breguet Pendule Sympathique auto-regulation telemetry & configuration API. */
 void movement_get_symp_state(movement_symp_state_t *out);

@@ -67,8 +67,23 @@ void alarm_face_setup(uint8_t watch_face_index, void **context_ptr) {
         alarm_face_state_t *state = (alarm_face_state_t *)*context_ptr;
         memset(*context_ptr, 0, sizeof(alarm_face_state_t));
 
-        // default to an 8:00 AM alarm time.
+        // Default alarm time (overridable via movement_face_config.h from Builder schedule)
+#ifdef ALARM_FACE_DEFAULT_HOUR
+        state->hour = (ALARM_FACE_DEFAULT_HOUR) % 24;
+#else
         state->hour = 8;
+#endif
+#ifdef ALARM_FACE_DEFAULT_MINUTE
+        state->minute = (ALARM_FACE_DEFAULT_MINUTE) % 60;
+#else
+        state->minute = 0;
+#endif
+#ifdef ALARM_FACE_DEFAULT_ENABLED
+        state->alarm_is_on = (ALARM_FACE_DEFAULT_ENABLED) ? 1 : 0;
+        if (state->alarm_is_on) {
+            movement_set_alarm_enabled(true);
+        }
+#endif
     }
 }
 

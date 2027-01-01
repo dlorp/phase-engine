@@ -38,6 +38,46 @@ VALID_TUNES = {
     "SIGNAL_TUNE_OLDPHONE", "SIGNAL_TUNE_MGS_ALERT", "SIGNAL_TUNE_SONIC",
     "SIGNAL_TUNE_PACMAN", "SIGNAL_TUNE_WINERROR",
 }
+VALID_ALARM_TUNES = {
+    "ALARM_TUNE_CLASSIC", "ALARM_TUNE_LYDIAN_LADDER", "ALARM_TUNE_SONNERIE_DAWN",
+    "ALARM_TUNE_ORIN_DAWN", "ALARM_TUNE_ARMONICA_SWELL", "ALARM_TUNE_FAIRY_FOUNTAIN",
+    "ALARM_TUNE_WESTMINSTER_WAKE", "ALARM_TUNE_REVEILLE", "ALARM_TUNE_CASIO_MELODY",
+    "ALARM_TUNE_ZELDA_SECRET", "ALARM_TUNE_EVANGELION", "ALARM_TUNE_NOKIA",
+}
+VALID_SMART_ALARM_TUNES = {
+    "SMART_ALARM_TUNE_FAIRY_FOUNTAIN", "SMART_ALARM_TUNE_LYDIAN_LADDER",
+    "SMART_ALARM_TUNE_SONNERIE_DAWN", "SMART_ALARM_TUNE_ORIN_DAWN",
+    "SMART_ALARM_TUNE_ARMONICA_SWELL", "SMART_ALARM_TUNE_WESTMINSTER_WAKE",
+    "SMART_ALARM_TUNE_CLASSIC", "SMART_ALARM_TUNE_REVEILLE",
+    "SMART_ALARM_TUNE_CASIO_MELODY", "SMART_ALARM_TUNE_ZELDA_SECRET",
+    "SMART_ALARM_TUNE_EVANGELION", "SMART_ALARM_TUNE_NOKIA",
+}
+LEGACY_ALARM_TUNE_MAP = {
+    "SIGNAL_TUNE_DEFAULT": "ALARM_TUNE_CLASSIC",
+    "SIGNAL_TUNE_SONNERIE_PATEK": "ALARM_TUNE_SONNERIE_DAWN",
+    "SIGNAL_TUNE_SONNERIE_ORIN": "ALARM_TUNE_ORIN_DAWN",
+    "SIGNAL_TUNE_SONNERIE_ARMONICA": "ALARM_TUNE_ARMONICA_SWELL",
+    "SIGNAL_TUNE_WESTMINSTER": "ALARM_TUNE_WESTMINSTER_WAKE",
+    "SIGNAL_TUNE_CASIO_MELODY": "ALARM_TUNE_CASIO_MELODY",
+    "SIGNAL_TUNE_ZELDA_SECRET": "ALARM_TUNE_ZELDA_SECRET",
+    "SIGNAL_TUNE_EVANGELION": "ALARM_TUNE_EVANGELION",
+    "SIGNAL_TUNE_NOKIA": "ALARM_TUNE_NOKIA",
+}
+LEGACY_SMART_TUNE_MAP = {
+    "SIGNAL_TUNE_DEFAULT": "SMART_ALARM_TUNE_FAIRY_FOUNTAIN",
+    "SIGNAL_TUNE_SONNERIE_PATEK": "SMART_ALARM_TUNE_SONNERIE_DAWN",
+    "SIGNAL_TUNE_SONNERIE_ORIN": "SMART_ALARM_TUNE_ORIN_DAWN",
+    "SIGNAL_TUNE_SONNERIE_ARMONICA": "SMART_ALARM_TUNE_ARMONICA_SWELL",
+    "SIGNAL_TUNE_WESTMINSTER": "SMART_ALARM_TUNE_WESTMINSTER_WAKE",
+    "SIGNAL_TUNE_CASIO_MELODY": "SMART_ALARM_TUNE_CASIO_MELODY",
+    "SIGNAL_TUNE_ZELDA_SECRET": "SMART_ALARM_TUNE_ZELDA_SECRET",
+    "SIGNAL_TUNE_EVANGELION": "SMART_ALARM_TUNE_EVANGELION",
+    "SIGNAL_TUNE_NOKIA": "SMART_ALARM_TUNE_NOKIA",
+}
+ALARM_DAY_NAME_TO_IDX = {
+    "MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6,
+    "ED": 7, "1T": 8, "1t": 8, "MF": 9, "WN": 10,
+}
 VALID_UTZ = {
     "UTZ_PAGO_PAGO", "UTZ_HONOLULU", "UTZ_ANCHORAGE", "UTZ_LOS_ANGELES", "UTZ_DENVER",
     "UTZ_PHOENIX", "UTZ_CHICAGO", "UTZ_REGINA", "UTZ_NEW_YORK", "UTZ_HALIFAX",
@@ -250,6 +290,16 @@ def render_movement_config_h(norm):
     if tune not in VALID_TUNES:
         tune = default_tune
 
+    raw_alarm_tune = str(audio.get("alarm_tune", "ALARM_TUNE_CLASSIC") or "ALARM_TUNE_CLASSIC")
+    alarm_tune = LEGACY_ALARM_TUNE_MAP.get(raw_alarm_tune, raw_alarm_tune)
+    if alarm_tune not in VALID_ALARM_TUNES:
+        alarm_tune = "ALARM_TUNE_CLASSIC"
+
+    raw_smart_tune = str(audio.get("smart_alarm_tune", "SMART_ALARM_TUNE_FAIRY_FOUNTAIN") or "SMART_ALARM_TUNE_FAIRY_FOUNTAIN")
+    smart_alarm_tune = LEGACY_SMART_TUNE_MAP.get(raw_smart_tune, raw_smart_tune)
+    if smart_alarm_tune not in VALID_SMART_ALARM_TUNES:
+        smart_alarm_tune = "SMART_ALARM_TUNE_FAIRY_FOUNTAIN"
+
     btn_vol = VALID_VOLUMES.get(str(audio.get("button_volume", "SOFT")).upper(), "WATCH_BUZZER_VOLUME_SOFT")
     sig_vol = VALID_VOLUMES.get(str(audio.get("signal_volume", "LOUD")).upper(), "WATCH_BUZZER_VOLUME_LOUD")
     alm_vol = VALID_VOLUMES.get(str(audio.get("alarm_volume", "LOUD")).upper(), "WATCH_BUZZER_VOLUME_LOUD")
@@ -314,6 +364,8 @@ def render_movement_config_h(norm):
     lines.extend([
         "",
         f"#define {tune}",
+        f"#define {alarm_tune}",
+        f"#define {smart_alarm_tune}",
         f"#define MOVEMENT_DEFAULT_RED_COLOR 0x{red:X}",
         f"#define MOVEMENT_DEFAULT_GREEN_COLOR 0x{green:X}",
         f"#define MOVEMENT_DEFAULT_BLUE_COLOR 0x{blue:X}",
@@ -365,6 +417,7 @@ def render_movement_defaults_h(norm):
     pe_boot = "true" if pe.get("default_active_on_boot", norm["pe_enabled"]) else "false"
     spectral = "true" if led.get("circadian_spectral", norm["pe_enabled"]) else "false"
     quiet = "true" if audio.get("quiet_mute", False) else "false"
+    quiet_whisper = "true" if audio.get("quiet_hours_whisper", False) else "false"
     no_sweep = "true" if g.get("no_sweep", False) else "false"
     chime_en = "true" if audio.get("chime_enabled", norm["pe_enabled"]) else "false"
     symp_mode = clamp_int(g.get("symp_mode", 2 if norm["board"] == "sensorwatch_pro" else 1), 0, 2, 2)
@@ -425,6 +478,10 @@ def render_movement_defaults_h(norm):
 
 #ifndef MOVEMENT_DEFAULT_CHIME_ENABLED
 #define MOVEMENT_DEFAULT_CHIME_ENABLED {chime_en}
+#endif
+
+#ifndef MOVEMENT_DEFAULT_QUIET_HOURS_WHISPER
+#define MOVEMENT_DEFAULT_QUIET_HOURS_WHISPER {quiet_whisper}
 #endif
 
 #ifndef MOVEMENT_DEFAULT_SYMP_MODE
@@ -593,6 +650,37 @@ def render_movement_face_config_h(norm):
     cf = fc.get("clock_face", {})
     if "low_battery_mv" in cf:
         lines.append(f"#define CLOCK_FACE_LOW_BATTERY_VOLTAGE_THRESHOLD {clamp_int(cf['low_battery_mv'], 2000, 2900, 2500)}")
+
+    # First-boot alarm schedule defaults (alarm_face, advanced_alarm_face, smart_alarm_face, future perfect_alarm_face)
+    alarms = norm["global"].get("alarms", {})
+    if isinstance(alarms, dict):
+        raw_slots = alarms.get("slots", [])
+        if isinstance(raw_slots, list) and raw_slots:
+            slot_entries = []
+            for idx, s in enumerate(raw_slots[:8]):
+                if not isinstance(s, dict):
+                    continue
+                hh = clamp_int(s.get("hour", 7), 0, 23, 7)
+                mm = clamp_int(s.get("minute", 0), 0, 59, 0)
+                day_raw = str(s.get("day", "ED") or "ED").strip()
+                day_idx = ALARM_DAY_NAME_TO_IDX.get(day_raw, ALARM_DAY_NAME_TO_IDX.get(day_raw.upper(), 7))
+                en = 1 if s.get("enabled", False) else 0
+                slot_entries.append(f"{{ {hh}, {mm}, {day_idx}, {en} }}")
+                if idx == 0:
+                    lines.append(f"#define ALARM_FACE_DEFAULT_HOUR {hh}")
+                    lines.append(f"#define ALARM_FACE_DEFAULT_MINUTE {mm}")
+                    lines.append(f"#define ALARM_FACE_DEFAULT_ENABLED {en}")
+            if slot_entries:
+                lines.append("#define ADVANCED_ALARM_CUSTOM_DEFAULTS " + ", ".join(slot_entries))
+
+        sw = alarms.get("smart_window", {})
+        if isinstance(sw, dict):
+            sw_start = clamp_int(sw.get("start_qh", 27), 0, 95, 27)
+            sw_end = clamp_int(sw.get("end_qh", 29), 0, 95, 29)
+            sw_en = 1 if sw.get("enabled", False) else 0
+            lines.append(f"#define SMART_ALARM_DEFAULT_START_QH {sw_start}")
+            lines.append(f"#define SMART_ALARM_DEFAULT_END_QH {sw_end}")
+            lines.append(f"#define SMART_ALARM_DEFAULT_ENABLED {sw_en}")
 
     lines.extend(["", "#endif // MOVEMENT_FACE_CONFIG_H_", ""])
     return "\n".join(lines)

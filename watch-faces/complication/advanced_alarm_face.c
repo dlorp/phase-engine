@@ -247,6 +247,21 @@ void advanced_alarm_face_setup(uint8_t watch_face_index, void **context_ptr) {
             state->alarm[i].beeps = 5;
             state->alarm[i].pitch = 1;
         }
+#ifdef ADVANCED_ALARM_CUSTOM_DEFAULTS
+        {
+            typedef struct { uint8_t hour; uint8_t minute; uint8_t day; uint8_t enabled; } _adv_alm_def_t;
+            static const _adv_alm_def_t _defs[] = { ADVANCED_ALARM_CUSTOM_DEFAULTS };
+            uint8_t _n = (uint8_t)(sizeof(_defs) / sizeof(_defs[0]));
+            if (_n > ALARM_ALARMS) _n = ALARM_ALARMS;
+            for (uint8_t i = 0; i < _n; i++) {
+                state->alarm[i].hour = _defs[i].hour % 24;
+                state->alarm[i].minute = _defs[i].minute % 60;
+                state->alarm[i].day = (_defs[i].day < ALARM_DAY_STATES) ? _defs[i].day : ALARM_DAY_EACH_DAY;
+                state->alarm[i].enabled = (_defs[i].enabled != 0);
+            }
+            _alarm_update_alarm_enabled(state);
+        }
+#endif
         state->alarm_handled_minute = -1;
         _wait_ticks = -1;
 
@@ -445,6 +460,9 @@ bool advanced_alarm_face_loop(movement_event_t event, void *context) {
         if (state->alarm[state->alarm_playing_idx].beeps == 0) {
             // short beep
             _alarm_play_short_beep(state->alarm[state->alarm_playing_idx].pitch);
+        } else if (movement_has_custom_alarm_tune()) {
+            // Builder selected a custom compiled wake alarm chime
+            movement_play_alarm();
         } else {
             // regular alarm beeps
             movement_play_alarm_beeps((state->alarm[state->alarm_playing_idx].beeps == (ALARM_MAX_BEEP_ROUNDS - 1) ? 20 : state->alarm[state->alarm_playing_idx].beeps), 
