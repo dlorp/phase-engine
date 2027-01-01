@@ -1541,6 +1541,16 @@
       <input id="volume" name="volume" type="range" min="0" max="100" step="1" oninput="setVolume(this.value)" />
     </div>
 
+    <h2>Chime / Orchestral Audition</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;">
+      <button type="button" onclick="auditionTone('0')">Emergence</button>
+      <button type="button" onclick="auditionTone('1')">Momentum</button>
+      <button type="button" onclick="auditionTone('2')">Active</button>
+      <button type="button" onclick="auditionTone('3')">Descent (Whisper)</button>
+      <button type="button" onclick="auditionTone('chime')">Hourly Chime</button>
+    </div>
+    <div id="buzzerMonitor" style="margin-top:4px;font-family:monospace;font-size:12px;background:#222;color:#ffb000;padding:4px 6px;min-height:18px;">idle</div>
+
     <h2>Location</h2>
     <div>
       <button onclick="getLocation()">Set register (will prompt for access)</button>
@@ -1616,6 +1626,24 @@
     var inputElement = document.getElementById('input');
     tx = inputElement.value + "\n";
     inputElement.value = "";
+  }
+  window.__buzzerToneLog = [];
+  window.logBuzzerTone = function(freq, duty, gain) {
+    var f = Math.round(freq * 10) / 10;
+    var g = Math.round(gain * 10000) / 10000;
+    window.__buzzerToneLog.push(f + 'Hz(d=' + duty + ',g=' + g + ')');
+    if (window.__buzzerToneLog.length > 16) window.__buzzerToneLog.shift();
+    var mon = document.getElementById('buzzerMonitor');
+    if (mon) mon.textContent = window.__buzzerToneLog.join(' -> ');
+  };
+  function auditionTone(arg) {
+    window.__buzzerToneLog = [];
+    var mon = document.getElementById('buzzerMonitor');
+    if (mon) mon.textContent = 'playing ' + arg + '...';
+    if (Module && Module['audioContext'] && Module['audioContext'].state === 'suspended') {
+      Module['audioContext'].resume().catch(function() {});
+    }
+    tx = "tone " + arg + "\n";
   }
   function showError(error) {
     switch(error.code) {
