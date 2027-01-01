@@ -99,7 +99,7 @@ const watch_face_t watch_faces[] = {
 
 /* Custom hourly chime tune. Check movement_custom_signal_tunes.h for options. */
 #ifdef PHASE_ENGINE_ENABLED
-#define SIGNAL_TUNE_PHASE_ORCHESTRAL
+#define SIGNAL_TUNE_SONNERIE_PATEK
 #else
 #define SIGNAL_TUNE_DEFAULT
 #endif

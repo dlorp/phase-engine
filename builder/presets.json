@@ -35,7 +35,7 @@
           "audio": {
             "button_sound": true, "quiet_mute": false, "chime_enabled": true,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
-            "hourly_chime_tune": "SIGNAL_TUNE_PHASE_ORCHESTRAL", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+            "hourly_chime_tune": "SIGNAL_TUNE_SONNERIE_PATEK", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
           },
           "power": { "timeout_interval": 0, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
           "phase_engine": {

@@ -125,6 +125,7 @@ typedef struct {
     volatile bool turn_led_off;
     volatile bool has_pending_sequence;
     volatile bool has_pending_raw_source;
+    volatile bool has_pending_env_source;
     volatile bool enter_sleep_mode;
     volatile bool exit_sleep_mode;
     volatile bool is_sleeping;
@@ -159,11 +160,14 @@ typedef struct {
 
 movement_volatile_state_t movement_volatile_state;
 
-// The last sequence or raw buzzer source requested while the watch was in deep sleep
+// The last sequence or raw/enveloped buzzer source requested while the watch was in deep sleep
 static int8_t *_pending_sequence;
 static watch_buzzer_raw_source_t _pending_raw_source;
 static void *_pending_raw_userdata;
 static watch_buzzer_volume_t _pending_raw_volume;
+static watch_buzzer_env_source_t _pending_env_source;
+static void *_pending_env_userdata;
+static watch_buzzer_volume_t _pending_env_volume;
 
 // The note sequence of the default alarm
 int8_t alarm_tune[] = {
@@ -1190,9 +1194,7 @@ static bool _signal_raw_source(uint16_t position, void *userdata, uint16_t *peri
     *duration = seq[position].ticks;
     return false;
 }
-#endif
 
-#if defined(SIGNAL_TUNE_USES_RAW_SOURCE) || defined(PHASE_ENGINE_ENABLED)
 static void _movement_play_raw_signal(watch_buzzer_raw_source_t src, void *userdata, watch_buzzer_volume_t vol) {
     if (movement_is_quiet_muted()) {
         return;
@@ -1206,6 +1208,9 @@ static void _movement_play_raw_signal(watch_buzzer_raw_source_t src, void *userd
     if (movement_volatile_state.is_sleeping) {
         movement_volatile_state.has_pending_sequence = false;
         _pending_sequence = NULL;
+        movement_volatile_state.has_pending_env_source = false;
+        _pending_env_source = NULL;
+        _pending_env_userdata = NULL;
         _pending_raw_source = src;
         _pending_raw_userdata = userdata;
         _pending_raw_volume = vol;
@@ -1217,19 +1222,101 @@ static void _movement_play_raw_signal(watch_buzzer_raw_source_t src, void *userd
 }
 #endif
 
-void movement_play_signal(void) {
-#ifdef SIGNAL_TUNE_PHASE_ORCHESTRAL
+#ifdef SIGNAL_TUNE_USES_ENV_SOURCE
+static const uint8_t _signal_bell_lut[16] = {
+    25, 21, 18, 15, 13, 11, 9, 8, 6, 5, 4, 3, 2, 2, 1, 1
+};
+static const uint8_t _signal_bowl_lut[16] = {
+    2, 5, 9, 14, 20, 25, 23, 20, 17, 14, 11, 8, 6, 4, 2, 1
+};
+
+static bool _signal_env_source(uint16_t position, void *userdata, uint16_t *period, uint16_t *duration, uint8_t *duty) {
+    const signal_env_note_t *seq = (const signal_env_note_t *)userdata;
+    if (!seq) {
+        *period = 0; *duration = 0; *duty = 0;
+        return true;
+    }
+    uint16_t acc = 0;
+    for (uint8_t i = 0; seq[i].ticks != 0; i++) {
+        uint16_t next = (uint16_t)(acc + seq[i].ticks);
+        if (position < next) {
+            uint16_t k = (uint16_t)(position - acc);
+            *duration = 1;
+            if (seq[i].period_us == WATCH_BUZZER_PERIOD_REST) {
+                *period = WATCH_BUZZER_PERIOD_REST;
+                *duty = 0;
+            } else {
+                int16_t off = (k == 0) ? seq[i].glide0 : (k == 1 ? (int16_t)(seq[i].glide0 / 2) : 0);
+                *period = (uint16_t)((int32_t)seq[i].period_us + off);
+                if (seq[i].env_mode == SIGNAL_ENV_TICK_3PCT) {
+                    *duty = 3;
+                } else if (seq[i].env_mode == SIGNAL_ENV_FLAT) {
+                    *duty = 25;
+                } else {
+                    uint8_t idx = (seq[i].ticks > 1)
+                        ? (uint8_t)(((uint32_t)k * 15u) / (uint32_t)(seq[i].ticks - 1u))
+                        : 0u;
+                    *duty = (seq[i].env_mode == SIGNAL_ENV_BOWL_SWELL)
+                        ? _signal_bowl_lut[idx]
+                        : _signal_bell_lut[idx];
+                }
+            }
+            return false;
+        }
+        acc = next;
+    }
+    *period = 0; *duration = 0; *duty = 0;
+    return true;
+}
+#endif
+
+#if defined(SIGNAL_TUNE_USES_ENV_SOURCE) || defined(PHASE_ENGINE_ENABLED)
+static void _movement_play_env_signal(watch_buzzer_env_source_t src, void *userdata, watch_buzzer_volume_t vol) {
+    if (movement_is_quiet_muted()) {
+        return;
+    }
+    if (BUZZER_PRIORITY_SIGNAL < movement_volatile_state.pending_sequence_priority) {
+        return;
+    }
+
+    movement_volatile_state.pending_sequence_priority = BUZZER_PRIORITY_SIGNAL;
+
+    if (movement_volatile_state.is_sleeping) {
+        movement_volatile_state.has_pending_sequence = false;
+        _pending_sequence = NULL;
+        movement_volatile_state.has_pending_raw_source = false;
+        _pending_raw_source = NULL;
+        _pending_raw_userdata = NULL;
+        _pending_env_source = src;
+        _pending_env_userdata = userdata;
+        _pending_env_volume = vol;
+        movement_volatile_state.has_pending_env_source = true;
+        movement_volatile_state.exit_sleep_mode = true;
+    } else {
+        watch_buzzer_play_env_source_with_volume(src, userdata, NULL, vol);
+    }
+}
+#endif
+
+void movement_play_signal_for_hour(uint8_t hour) {
+    (void)hour;
+#ifdef SIGNAL_TUNE_HOUR_AWARE
+    uint8_t tier = (hour == 12u) ? 2u : (hour == 6u) ? 1u : (hour == 18u || hour == 0u) ? 3u : 0u;
+    _movement_play_env_signal(_signal_env_source, (void *)signal_sonnerie_tiers[tier], movement_signal_volume());
+#elif defined(SIGNAL_TUNE_PHASE_ORCHESTRAL)
 #ifdef PHASE_ENGINE_ENABLED
     if (movement_get_reserved().bit.phase_engine_enabled) {
         uint8_t zone = (uint8_t)playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
         void *userdata = NULL;
         watch_buzzer_volume_t eff_vol = movement_signal_volume();
-        watch_buzzer_raw_source_t src = psg_phase_ji_get_source(zone, &userdata, eff_vol, &eff_vol);
-        _movement_play_raw_signal(src, userdata, eff_vol);
+        watch_buzzer_env_source_t src = psg_phase_ji_get_env_source(zone, &userdata, eff_vol, &eff_vol);
+        _movement_play_env_signal(src, userdata, eff_vol);
         return;
     }
 #endif
-    _movement_play_raw_signal(_signal_raw_source, (void *)signal_raw_tune, movement_signal_volume());
+    _movement_play_env_signal(_signal_env_source, (void *)signal_env_tune, movement_signal_volume());
+#elif defined(SIGNAL_TUNE_USES_ENV_SOURCE)
+    _movement_play_env_signal(_signal_env_source, (void *)signal_env_tune, movement_signal_volume());
 #elif defined(SIGNAL_TUNE_USES_RAW_SOURCE)
 #ifdef SIGNAL_TUNE_FORCE_VOLUME
     _movement_play_raw_signal(_signal_raw_source, (void *)signal_raw_tune, SIGNAL_TUNE_FORCE_VOLUME);
@@ -1239,6 +1326,10 @@ void movement_play_signal(void) {
 #else
     movement_play_sequence(signal_tune, BUZZER_PRIORITY_SIGNAL);
 #endif
+}
+
+void movement_play_signal(void) {
+    movement_play_signal_for_hour(movement_get_local_date_time().unit.hour);
 }
 
 void movement_play_alarm(void) {
@@ -1295,6 +1386,9 @@ void movement_play_sequence(int8_t *note_sequence, movement_buzzer_priority_t pr
         movement_volatile_state.has_pending_raw_source = false;
         _pending_raw_source = NULL;
         _pending_raw_userdata = NULL;
+        movement_volatile_state.has_pending_env_source = false;
+        _pending_env_source = NULL;
+        _pending_env_userdata = NULL;
         _pending_sequence = note_sequence;
         movement_volatile_state.has_pending_sequence = true;
         movement_volatile_state.exit_sleep_mode = true;
@@ -1731,8 +1825,8 @@ void movement_play_phase_tone(uint8_t zone_idx) {
     }
     void *userdata = NULL;
     watch_buzzer_volume_t eff_vol = movement_signal_volume();
-    watch_buzzer_raw_source_t src = psg_phase_ji_get_source(zone_idx, &userdata, eff_vol, &eff_vol);
-    _movement_play_raw_signal(src, userdata, eff_vol);
+    watch_buzzer_env_source_t src = psg_phase_ji_get_env_source(zone_idx, &userdata, eff_vol, &eff_vol);
+    _movement_play_env_signal(src, userdata, eff_vol);
 }
 #endif
 
@@ -2463,6 +2557,7 @@ void app_init(void) {
     movement_volatile_state.exit_sleep_mode = false;
     movement_volatile_state.has_pending_sequence = false;
     movement_volatile_state.has_pending_raw_source = false;
+    movement_volatile_state.has_pending_env_source = false;
     movement_volatile_state.has_pending_accelerometer = false;
     movement_volatile_state.accelerometer_woke = false;
     movement_volatile_state.is_sleeping = false;
@@ -3026,6 +3121,7 @@ bool app_loop(void) {
             _movement_ps_lcd_blanked = false;
             if (is_sleep_window() && !movement_volatile_state.has_pending_sequence &&
                 !movement_volatile_state.has_pending_raw_source &&
+                !movement_volatile_state.has_pending_env_source &&
                 movement_state.settings.bit.led_duration != 0b111) {
                 movement_illuminate_led();
                 // In instant mode (led_duration == 0), ALARM extwake has no LIGHT_BUTTON_UP;
@@ -3056,6 +3152,11 @@ bool app_loop(void) {
             watch_buzzer_play_raw_source_with_volume(_pending_raw_source, _pending_raw_userdata, movement_request_sleep, _pending_raw_volume);
             _pending_raw_source = NULL;
             _pending_raw_userdata = NULL;
+        } else if (movement_volatile_state.has_pending_env_source) {
+            movement_volatile_state.has_pending_env_source = false;
+            watch_buzzer_play_env_source_with_volume(_pending_env_source, _pending_env_userdata, movement_request_sleep, _pending_env_volume);
+            _pending_env_source = NULL;
+            _pending_env_userdata = NULL;
         }
 
         // don't let the watch sleep when exiting deep sleep mode,

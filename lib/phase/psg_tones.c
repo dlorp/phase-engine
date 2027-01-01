@@ -156,83 +156,108 @@ void psg_tone_play_pattern(const int8_t *pattern, void (*callback)(void)) {
 }
 
 /* ─────────────────────────────────────────────────────────────
- * 5-Limit Just Intonation Phase-Dependent Cohesive Trill Suite
- * Anchored at P0 = 480 us (2^5 * 3 * 5 => 2083.33 Hz; octave 240 us = 4166.67 Hz)
- * Zero quantization error on 1 MHz TCC0; all 4 modes share ONE signature 2-tick
- * trill cadence split into 4 chapters of a single diurnal musical arc at uniform volume.
- *   0: Emergence (Dawn)     - (1/1 <-> 5/4) trill -> rises to 3/2
- *   1: Momentum  (Climbing) - (5/4 <-> 3/2) trill -> climbs through 5/3 -> 2/1
- *   2: Active    (Zenith)   - (3/2 <-> 2/1) trill -> crowns cleanly on 2/1
- *   3: Descent   (Evening)  - (3/2 <-> 5/4) trill -> resolves home to 1/1
+ * 5-Limit Just Intonation Cathedral Sonnerie Zone Transitions (G6 JI, P0 = 640 us)
+ * 64 Hz TCC0 buffered exponential bell decay (25% -> 1%, 14 mH inductor safe,
+ * ~3x lower battery draw than flat beeps, uniform peak loudness across all 4 zones).
+ *   0: Emergence (Dawn)     - D6 -> G6 -> B6 sunrise gongs
+ *   1: Momentum  (Climbing) - G6 -> B6 -> D7 ascending triad
+ *   2: Active    (Zenith)   - Ref. 6301P Hi-L-M (D7 -> G6 -> B6 -> D7)
+ *   3: Descent   (Evening)  - D7 -> B6 -> D6 -> G6 cathedral V->I home
  * ───────────────────────────────────────────────────────────── */
 typedef struct {
     uint16_t period_us;
     uint8_t  ticks;
-} ji_step_t;
+    int8_t   glide0;
+} ji_bell_step_t;
 
-// 0: Emergence (Chapter I: Dawn awakening trill -> 3/2)
-static const ji_step_t _ji_emergence[] = {
-    {480, 2}, {384, 2}, {480, 2}, {384, 3},
-    {WATCH_BUZZER_PERIOD_REST, 1},
-    {320, 7},
-    {0, 0}
+static const uint8_t _psg_bell_lut[16] = {
+    25, 21, 18, 15, 13, 11, 9, 8, 6, 5, 4, 3, 2, 2, 1, 1
 };
 
-// 1: Momentum (Chapter II: Rising drive trill -> 5/3 -> 2/1)
-static const ji_step_t _ji_momentum[] = {
-    {384, 2}, {320, 2}, {384, 2}, {320, 3},
-    {WATCH_BUZZER_PERIOD_REST, 1},
-    {288, 3}, {240, 6},
-    {0, 0}
+// 0: Emergence (Dawn)
+static const ji_bell_step_t _ji_emergence[] = {
+    {853, 16, -5}, {0, 3, 0},
+    {640, 15, -4}, {0, 3, 0},
+    {512, 25, -3},
+    {0, 0, 0}
 };
 
-// 2: Active (Chapter III: Zenith peak trill -> 2/1 crown)
-static const ji_step_t _ji_active[] = {
-    {320, 2}, {240, 2}, {320, 2}, {240, 3},
-    {WATCH_BUZZER_PERIOD_REST, 2},
-    {240, 6},
-    {0, 0}
+// 1: Momentum (Climbing)
+static const ji_bell_step_t _ji_momentum[] = {
+    {640, 15, -4}, {0, 3, 0},
+    {512, 15, -3}, {0, 3, 0},
+    {427, 25, -3},
+    {0, 0, 0}
 };
 
-// 3: Descent (Chapter IV: Evening resolving trill -> 1/1 home, full normal volume)
-static const ji_step_t _ji_descent[] = {
-    {320, 2}, {384, 2}, {320, 2}, {384, 3},
-    {WATCH_BUZZER_PERIOD_REST, 1},
-    {480, 8},
-    {0, 0}
+// 2: Active (Zenith: Ref. 6301P Hi-L-M quarter + crown)
+static const ji_bell_step_t _ji_active[] = {
+    {427, 13, -3}, {0, 2, 0},
+    {640, 12, -4}, {0, 2, 0},
+    {512, 14, -3}, {0, 3, 0},
+    {427, 23, -3},
+    {0, 0, 0}
 };
 
-static const ji_step_t *const _ji_zone_table[4] = {
+// 3: Descent (Evening: V->I home, full uniform volume)
+static const ji_bell_step_t _ji_descent[] = {
+    {427, 12, -3}, {0, 2, 0},
+    {512, 12, -3}, {0, 2, 0},
+    {853, 14, -5}, {0, 3, 0},
+    {640, 26, -4},
+    {0, 0, 0}
+};
+
+static const ji_bell_step_t *const _ji_zone_table[4] = {
     _ji_emergence,
     _ji_momentum,
     _ji_active,
     _ji_descent
 };
 
-static bool _ji_raw_source(uint16_t position, void *userdata, uint16_t *period, uint16_t *duration) {
-    const ji_step_t *seq = (const ji_step_t *)userdata;
-    if (!seq || seq[position].ticks == 0) {
-        *period = 0;
-        *duration = 0;
+static bool _ji_env_source(uint16_t position, void *userdata, uint16_t *period, uint16_t *duration, uint8_t *duty) {
+    const ji_bell_step_t *seq = (const ji_bell_step_t *)userdata;
+    if (!seq) {
+        *period = 0; *duration = 0; *duty = 0;
         return true;
     }
-    *period = seq[position].period_us;
-    *duration = seq[position].ticks;
-    return false;
+    uint16_t acc = 0;
+    for (uint8_t i = 0; seq[i].ticks != 0; i++) {
+        uint16_t next = (uint16_t)(acc + seq[i].ticks);
+        if (position < next) {
+            uint16_t k = (uint16_t)(position - acc);
+            *duration = 1;
+            if (seq[i].period_us == WATCH_BUZZER_PERIOD_REST) {
+                *period = WATCH_BUZZER_PERIOD_REST;
+                *duty = 0;
+            } else {
+                int16_t off = (k == 0) ? seq[i].glide0 : (k == 1 ? (int16_t)(seq[i].glide0 / 2) : 0);
+                *period = (uint16_t)((int32_t)seq[i].period_us + off);
+                uint8_t idx = (seq[i].ticks > 1)
+                    ? (uint8_t)(((uint32_t)k * 15u) / (uint32_t)(seq[i].ticks - 1u))
+                    : 0u;
+                *duty = _psg_bell_lut[idx];
+            }
+            return false;
+        }
+        acc = next;
+    }
+    *period = 0; *duration = 0; *duty = 0;
+    return true;
 }
 
-watch_buzzer_raw_source_t psg_phase_ji_get_source(uint8_t zone_idx, void **out_userdata, watch_buzzer_volume_t base_vol, watch_buzzer_volume_t *out_vol) {
+watch_buzzer_env_source_t psg_phase_ji_get_env_source(uint8_t zone_idx, void **out_userdata, watch_buzzer_volume_t base_vol, watch_buzzer_volume_t *out_vol) {
     uint8_t idx = zone_idx & 0x03u;
     if (out_userdata) *out_userdata = (void *)_ji_zone_table[idx];
     if (out_vol) *out_vol = base_vol;
-    return _ji_raw_source;
+    return _ji_env_source;
 }
 
 void psg_phase_ji_play(uint8_t zone_idx, watch_buzzer_volume_t volume, void (*callback)(void)) {
     void *userdata = NULL;
     watch_buzzer_volume_t eff_vol = volume;
-    watch_buzzer_raw_source_t src = psg_phase_ji_get_source(zone_idx, &userdata, volume, &eff_vol);
-    watch_buzzer_play_raw_source_with_volume(src, userdata, callback, eff_vol);
+    watch_buzzer_env_source_t src = psg_phase_ji_get_env_source(zone_idx, &userdata, volume, &eff_vol);
+    watch_buzzer_play_env_source_with_volume(src, userdata, callback, eff_vol);
 }
 
 #endif /* PHASE_ENGINE_ENABLED */

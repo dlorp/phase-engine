@@ -1541,14 +1541,14 @@
       <input id="volume" name="volume" type="range" min="0" max="100" step="1" oninput="setVolume(this.value)" />
     </div>
 
-    <h2>Chime / Orchestral Audition</h2>
+    <h2>Sonnerie / Chime Audition</h2>
     <div>
       <div style="display:flex;flex-wrap:wrap;gap:4px;">
-        <button type="button" onclick="auditionTone('0')">Emergence</button>
-        <button type="button" onclick="auditionTone('1')">Momentum</button>
-        <button type="button" onclick="auditionTone('2')">Active</button>
-        <button type="button" onclick="auditionTone('3')">Descent</button>
-        <button type="button" onclick="auditionTone('chime')">Hourly Chime</button>
+        <button type="button" onclick="auditionTone('hr')">Regular Hr (1)</button>
+        <button type="button" onclick="auditionTone('dawn')">6 AM Dawn (2)</button>
+        <button type="button" onclick="auditionTone('noon')">12 PM Noon (4)</button>
+        <button type="button" onclick="auditionTone('dusk')">6 PM Dusk (2)</button>
+        <button type="button" onclick="auditionTone('chime')">Current Hr</button>
       </div>
       <div id="buzzerMonitor" style="margin-top:6px;font-family:monospace;font-size:12px;background:#222;color:#ffb000;padding:4px 6px;min-height:18px;word-break:break-word;">idle</div>
     </div>
@@ -1630,16 +1630,27 @@
     inputElement.value = "";
   }
   window.__buzzerToneLog = [];
+  window.__buzzerLastEntry = null;
   window.logBuzzerTone = function(freq, duty, gain) {
     var f = Math.round(freq * 10) / 10;
     var g = Math.round(gain * 10000) / 10000;
-    window.__buzzerToneLog.push(f + 'Hz(d=' + duty + ',g=' + g + ')');
-    if (window.__buzzerToneLog.length > 16) window.__buzzerToneLog.shift();
+    var last = window.__buzzerLastEntry;
+    if (last && Math.abs(last.f - f) < 25 && duty <= last.dEnd) {
+      last.dEnd = duty;
+      last.gEnd = g;
+      window.__buzzerToneLog[window.__buzzerToneLog.length - 1] =
+        last.f + 'Hz(d=' + last.dStart + '->' + last.dEnd + ',g=' + last.gStart + '->' + last.gEnd + ')';
+    } else {
+      window.__buzzerLastEntry = { f: f, dStart: duty, dEnd: duty, gStart: g, gEnd: g };
+      window.__buzzerToneLog.push(f + 'Hz(d=' + duty + ',g=' + g + ')');
+      if (window.__buzzerToneLog.length > 10) window.__buzzerToneLog.shift();
+    }
     var mon = document.getElementById('buzzerMonitor');
     if (mon) mon.textContent = window.__buzzerToneLog.join(' -> ');
   };
   function auditionTone(arg) {
     window.__buzzerToneLog = [];
+    window.__buzzerLastEntry = null;
     var mon = document.getElementById('buzzerMonitor');
     if (mon) mon.textContent = 'playing ' + arg + '...';
     if (Module && Module['audioContext'] && Module['audioContext'].state === 'suspended') {
