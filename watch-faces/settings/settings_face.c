@@ -428,6 +428,23 @@ static void chime_setting_advance(void) {
         movement_play_signal();
     }
 }
+
+static void quiet_whisper_setting_display(uint8_t subsecond) {
+    watch_display_text_with_fallback(WATCH_POSITION_TOP, "QtCh ", "qC");
+    bool en = movement_is_quiet_hours_whisper_enabled();
+    watch_display_text(WATCH_POSITION_BOTTOM, en ? "uHSPr " : "OFF   ");
+    if (subsecond % 2) {
+        watch_display_text(WATCH_POSITION_TOP_RIGHT, en ? " Y" : " N");
+    }
+}
+
+static void quiet_whisper_setting_advance(void) {
+    bool next = !movement_is_quiet_hours_whisper_enabled();
+    movement_set_quiet_hours_whisper_enabled(next);
+    if (next && !movement_is_quiet_muted()) {
+        movement_play_signal_at_volume(10, WATCH_BUZZER_VOLUME_WHISPER);
+    }
+}
 static void  git_hash_setting_display(uint8_t subsecond) {
     (void) subsecond;
     char buf[8];
@@ -451,7 +468,7 @@ void settings_face_setup(uint8_t watch_face_index, void ** context_ptr) {
         settings_state_t *state = (settings_state_t *)*context_ptr;
         int8_t current_setting = 0;
 
-        state->num_settings = 13; // baseline: 6 original + 3 active hours + PE + sweep + quiet + chime
+        state->num_settings = 14; // baseline: 6 original + 3 active hours + PE + sweep + quiet + chime + quiet-whisper
 #ifndef MOVEMENT_LOW_ENERGY_MODE_FORBIDDEN
         state->num_settings++;
 #endif
@@ -538,6 +555,9 @@ void settings_face_setup(uint8_t watch_face_index, void ** context_ptr) {
         current_setting++;
         state->settings_screens[current_setting].display = chime_setting_display;
         state->settings_screens[current_setting].advance = chime_setting_advance;
+        current_setting++;
+        state->settings_screens[current_setting].display = quiet_whisper_setting_display;
+        state->settings_screens[current_setting].advance = quiet_whisper_setting_advance;
         current_setting++;
 #ifdef BUILD_GIT_HASH
         state->settings_screens[current_setting].display = git_hash_setting_display;

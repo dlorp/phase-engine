@@ -33,9 +33,16 @@
           "active_hours": { "enabled": true, "start_qh": 16, "end_qh": 92 },
           "led": { "red": 0, "green": 15, "blue": 0, "duration": 1, "smooth_fade": true, "circadian_spectral": true },
           "audio": {
-            "button_sound": true, "quiet_mute": false, "chime_enabled": true,
+            "button_sound": true, "quiet_mute": false, "chime_enabled": true, "quiet_hours_whisper": false,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
-            "hourly_chime_tune": "SIGNAL_TUNE_SONNERIE_PATEK", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+            "hourly_chime_tune": "SIGNAL_TUNE_SONNERIE_PATEK", "alarm_tune": "ALARM_TUNE_LYDIAN_LADDER", "smart_alarm_tune": "SMART_ALARM_TUNE_SONNERIE_DAWN"
+          },
+          "alarms": {
+            "slots": [
+              { "enabled": false, "hour": 6, "minute": 30, "day": "MF", "trigger": "fixed" },
+              { "enabled": false, "hour": 8, "minute": 0, "day": "WN", "trigger": "fixed" }
+            ],
+            "smart_window": { "enabled": false, "start_qh": 27, "end_qh": 29 }
           },
           "power": { "timeout_interval": 0, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
           "phase_engine": {
@@ -77,9 +84,9 @@
           "active_hours": { "enabled": true, "start_qh": 20, "end_qh": 92 },
           "led": { "red": 15, "green": 0, "blue": 0, "duration": 2, "smooth_fade": true, "circadian_spectral": false },
           "audio": {
-            "button_sound": true, "quiet_mute": false, "chime_enabled": false,
+            "button_sound": true, "quiet_mute": false, "chime_enabled": false, "quiet_hours_whisper": false,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
-            "hourly_chime_tune": "SIGNAL_TUNE_SHIPS_BELL", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+            "hourly_chime_tune": "SIGNAL_TUNE_SHIPS_BELL", "alarm_tune": "ALARM_TUNE_CLASSIC", "smart_alarm_tune": "SMART_ALARM_TUNE_FAIRY_FOUNTAIN"
           },
           "power": { "timeout_interval": 1, "low_energy_interval": 3, "nosleep": false, "debounce_ticks": 0 },
           "phase_engine": {
@@ -120,9 +127,9 @@
           "active_hours": { "enabled": true, "start_qh": 24, "end_qh": 92 },
           "led": { "red": 0, "green": 15, "blue": 0, "duration": 1, "smooth_fade": true, "circadian_spectral": false },
           "audio": {
-            "button_sound": true, "quiet_mute": false, "chime_enabled": false,
+            "button_sound": true, "quiet_mute": false, "chime_enabled": false, "quiet_hours_whisper": false,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
-            "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+            "hourly_chime_tune": "SIGNAL_TUNE_DEFAULT", "alarm_tune": "ALARM_TUNE_CLASSIC", "smart_alarm_tune": "SMART_ALARM_TUNE_FAIRY_FOUNTAIN"
           },
           "power": { "timeout_interval": 0, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
           "phase_engine": {
@@ -161,9 +168,9 @@
           "active_hours": { "enabled": true, "start_qh": 20, "end_qh": 92 },
           "led": { "red": 15, "green": 4, "blue": 0, "duration": 1, "smooth_fade": true, "circadian_spectral": false },
           "audio": {
-            "button_sound": false, "quiet_mute": true, "chime_enabled": false,
+            "button_sound": false, "quiet_mute": true, "chime_enabled": false, "quiet_hours_whisper": false,
             "button_volume": "SOFT", "signal_volume": "SOFT", "alarm_volume": "LOUD",
-            "hourly_chime_tune": "SIGNAL_TUNE_WHISPER_DROP", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+            "hourly_chime_tune": "SIGNAL_TUNE_WHISPER_DROP", "alarm_tune": "ALARM_TUNE_CLASSIC", "smart_alarm_tune": "SMART_ALARM_TUNE_ARMONICA_SWELL"
           },
           "power": { "timeout_interval": 0, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
           "phase_engine": {
@@ -205,9 +212,9 @@
           "active_hours": { "enabled": true, "start_qh": 20, "end_qh": 92 },
           "led": { "red": 15, "green": 6, "blue": 0, "duration": 2, "smooth_fade": true, "circadian_spectral": false },
           "audio": {
-            "button_sound": true, "quiet_mute": false, "chime_enabled": false,
+            "button_sound": true, "quiet_mute": false, "chime_enabled": false, "quiet_hours_whisper": false,
             "button_volume": "SOFT", "signal_volume": "LOUD", "alarm_volume": "LOUD",
-            "hourly_chime_tune": "SIGNAL_TUNE_APOLLO_QUINDAR", "alarm_tune": "SIGNAL_TUNE_DEFAULT", "smart_alarm_tune": "SIGNAL_TUNE_DEFAULT"
+            "hourly_chime_tune": "SIGNAL_TUNE_APOLLO_QUINDAR", "alarm_tune": "ALARM_TUNE_SONNERIE_DAWN", "smart_alarm_tune": "SMART_ALARM_TUNE_ORIN_DAWN"
           },
           "power": { "timeout_interval": 1, "low_energy_interval": 2, "nosleep": false, "debounce_ticks": 0 },
           "phase_engine": {

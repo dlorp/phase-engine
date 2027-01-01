@@ -59,7 +59,7 @@ typedef struct {
     bool battery_low;
     bool show_phase_header;        // false = Weekday+Day, true = Phase Zone+Score
     bool continuous_art_mode;      // opt-in continuous scan (auto-reverts in LE)
-    bool burst_active;             // true while running brief 16 Hz reveal sweep
+    bool burst_active;             // true while running unbroken 32 Hz reveal sweep
     uint8_t frame;                 // current animation frame
     uint8_t start;                 // ring buffer head for continuous mode
     uint8_t end;                   // ring buffer tail for continuous mode

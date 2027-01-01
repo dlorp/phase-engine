@@ -40,92 +40,8 @@ static void _smart_alarm_save(const smart_alarm_state_t *state) {
     watch_store_backup_data(bkup, SMART_ALARM_BKUP_REG);
 }
 
-// Fairy Fountain alarm tune - progressive wake sequence
-// 3-phase acceleration: Dreamy → Building → Urgent
-// B4-E5-A5-B5 warm lower octave, progressing to B5-E6-A6-B6 high cascade
-static const int8_t smart_alarm_tune[] = {
-    // === CYCLE 1 ===
-    // Phase 1: Dreamy harp (B4-E5-A5-B5)
-    BUZZER_NOTE_B4, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_E5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_A5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_B5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_B4, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_E5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_A5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_B5, 10, BUZZER_NOTE_REST, 2,
-    // Phase 2: Building tempo
-    BUZZER_NOTE_B4, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B4, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B5, 6, BUZZER_NOTE_REST, 1,
-    // Phase 3: Urgent octave jump (B5-E6-A6-B6)
-    BUZZER_NOTE_B5, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B5, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B6, 3, BUZZER_NOTE_REST, 10,
-    
-    // === CYCLE 2 ===
-    BUZZER_NOTE_B4, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_E5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_A5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_B5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_B4, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_E5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_A5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_B5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_B4, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B4, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B5, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B5, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B6, 3, BUZZER_NOTE_REST, 10,
-    
-    // === CYCLE 3 ===
-    BUZZER_NOTE_B4, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_E5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_A5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_B5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_B4, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_E5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_A5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_B5, 10, BUZZER_NOTE_REST, 2,
-    BUZZER_NOTE_B4, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B4, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B5, 6, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B5, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B5, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_E6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_A6, 3, BUZZER_NOTE_REST, 1,
-    BUZZER_NOTE_B6, 3, BUZZER_NOTE_REST, 10,
-    0  // End marker
-};
+// Smart Alarm wake chime is compiled via SMART_ALARM_TUNE_* in movement_alarm_tunes.h
+// and played through movement_play_smart_alarm() (defaults to 3-phase Fairy Fountain).
 
 // Convert 15-minute increment index to hour and minute
 // increment: 0-95 (0=00:00, 4=01:00, 95=23:45)
@@ -274,9 +190,24 @@ void smart_alarm_face_setup(uint8_t watch_face_index, void **context_ptr) {
             if (state->window_start >= 96) state->window_start = 27;
             if (state->window_end >= 96)   state->window_end = 29;
         } else {
+#ifdef SMART_ALARM_DEFAULT_START_QH
+            state->window_start = (SMART_ALARM_DEFAULT_START_QH) % 96;
+#else
             state->window_start = 27;  // 06:45
+#endif
+#ifdef SMART_ALARM_DEFAULT_END_QH
+            state->window_end = (SMART_ALARM_DEFAULT_END_QH) % 96;
+#else
             state->window_end = 29;    // 07:15
+#endif
+#ifdef SMART_ALARM_DEFAULT_ENABLED
+            state->alarm_enabled = (SMART_ALARM_DEFAULT_ENABLED) ? 1 : 0;
+            if (state->alarm_enabled) {
+                movement_set_alarm_enabled(true);
+            }
+#else
             state->alarm_enabled = 0;
+#endif
         }
         state->setting_mode = SMART_ALARM_SETTING_NONE;
     } else {
@@ -452,7 +383,7 @@ bool smart_alarm_face_loop(movement_event_t event, void *context) {
             } else {
                 movement_request_tick_frequency(8);  // 8Hz for smooth LED breathing
             }
-            movement_play_sequence((int8_t *)smart_alarm_tune, BUZZER_PRIORITY_ALARM);
+            movement_play_smart_alarm();
             break;
         }
 
