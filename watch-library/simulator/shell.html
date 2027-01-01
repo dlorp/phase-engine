@@ -1542,14 +1542,16 @@
     </div>
 
     <h2>Chime / Orchestral Audition</h2>
-    <div style="display:flex;flex-wrap:wrap;gap:4px;">
-      <button type="button" onclick="auditionTone('0')">Emergence</button>
-      <button type="button" onclick="auditionTone('1')">Momentum</button>
-      <button type="button" onclick="auditionTone('2')">Active</button>
-      <button type="button" onclick="auditionTone('3')">Descent (Whisper)</button>
-      <button type="button" onclick="auditionTone('chime')">Hourly Chime</button>
+    <div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;">
+        <button type="button" onclick="auditionTone('0')">Emergence</button>
+        <button type="button" onclick="auditionTone('1')">Momentum</button>
+        <button type="button" onclick="auditionTone('2')">Active</button>
+        <button type="button" onclick="auditionTone('3')">Descent (Whisper)</button>
+        <button type="button" onclick="auditionTone('chime')">Hourly Chime</button>
+      </div>
+      <div id="buzzerMonitor" style="margin-top:6px;font-family:monospace;font-size:12px;background:#222;color:#ffb000;padding:4px 6px;min-height:18px;word-break:break-word;">idle</div>
     </div>
-    <div id="buzzerMonitor" style="margin-top:4px;font-family:monospace;font-size:12px;background:#222;color:#ffb000;padding:4px 6px;min-height:18px;">idle</div>
 
     <h2>Location</h2>
     <div>

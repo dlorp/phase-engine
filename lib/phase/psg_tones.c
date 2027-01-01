@@ -216,10 +216,18 @@ static bool _ji_raw_source(uint16_t position, void *userdata, uint16_t *period, 
     return false;
 }
 
-void psg_phase_ji_play(uint8_t zone_idx, watch_buzzer_volume_t volume, void (*callback)(void)) {
+watch_buzzer_raw_source_t psg_phase_ji_get_source(uint8_t zone_idx, void **out_userdata, watch_buzzer_volume_t base_vol, watch_buzzer_volume_t *out_vol) {
     uint8_t idx = zone_idx & 0x03u;
-    watch_buzzer_volume_t eff_vol = (idx == 3u) ? WATCH_BUZZER_VOLUME_WHISPER : volume;
-    watch_buzzer_play_raw_source_with_volume(_ji_raw_source, (void *)_ji_zone_table[idx], callback, eff_vol);
+    if (out_userdata) *out_userdata = (void *)_ji_zone_table[idx];
+    if (out_vol) *out_vol = (idx == 3u) ? WATCH_BUZZER_VOLUME_WHISPER : base_vol;
+    return _ji_raw_source;
+}
+
+void psg_phase_ji_play(uint8_t zone_idx, watch_buzzer_volume_t volume, void (*callback)(void)) {
+    void *userdata = NULL;
+    watch_buzzer_volume_t eff_vol = volume;
+    watch_buzzer_raw_source_t src = psg_phase_ji_get_source(zone_idx, &userdata, volume, &eff_vol);
+    watch_buzzer_play_raw_source_with_volume(src, userdata, callback, eff_vol);
 }
 
 #endif /* PHASE_ENGINE_ENABLED */

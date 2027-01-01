@@ -421,23 +421,11 @@ static void chime_setting_display(uint8_t subsecond) {
     }
 }
 
-#ifdef PHASE_ENGINE_ENABLED
-#include "psg_tones.h"
-#endif
-
 static void chime_setting_advance(void) {
     bool next = !movement_is_chime_enabled();
     movement_set_chime_enabled(next);
     if (next && !movement_is_quiet_muted()) {
-#ifdef PHASE_ENGINE_ENABLED
-        if (movement_get_reserved().bit.phase_engine_enabled) {
-            psg_phase_ji_play(0, movement_signal_volume(), NULL);
-        } else {
-            movement_play_signal();
-        }
-#else
         movement_play_signal();
-#endif
     }
 }
 static void  git_hash_setting_display(uint8_t subsecond) {

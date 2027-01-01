@@ -23,6 +23,9 @@ VALID_BOARDS = {"sensorwatch_pro", "sensorwatch_green", "sensorwatch_red", "sens
 VALID_DISPLAYS = {"classic", "custom"}
 VALID_VOLUMES = {"SOFT": "WATCH_BUZZER_VOLUME_SOFT", "LOUD": "WATCH_BUZZER_VOLUME_LOUD"}
 VALID_TUNES = {
+    "SIGNAL_TUNE_PHASE_ORCHESTRAL", "SIGNAL_TUNE_WESTMINSTER", "SIGNAL_TUNE_CATHEDRAL_GONG",
+    "SIGNAL_TUNE_KYOTO_YO", "SIGNAL_TUNE_SHIPS_BELL", "SIGNAL_TUNE_APOLLO_QUINDAR",
+    "SIGNAL_TUNE_WHISPER_DROP",
     "SIGNAL_TUNE_DEFAULT", "SIGNAL_TUNE_ZELDA_SECRET", "SIGNAL_TUNE_MARIO_THEME",
     "SIGNAL_TUNE_MGS_CODEC", "SIGNAL_TUNE_KIM_POSSIBLE", "SIGNAL_TUNE_POWER_RANGERS",
     "SIGNAL_TUNE_LAYLA", "SIGNAL_TUNE_HARRY_POTTER_SHORT", "SIGNAL_TUNE_HARRY_POTTER_LONG",
@@ -239,9 +242,10 @@ def render_movement_config_h(norm):
     z_ac = clamp_int(zb[2] if len(zb) > 2 else 75, z_mo + 1, 99, 75)
     z_swap = 1 if pe.get("zone_swap_enabled", False) else 0
 
-    tune = audio.get("hourly_chime_tune", "SIGNAL_TUNE_DEFAULT")
+    default_tune = "SIGNAL_TUNE_PHASE_ORCHESTRAL" if pe_enabled else "SIGNAL_TUNE_DEFAULT"
+    tune = audio.get("hourly_chime_tune", default_tune)
     if tune not in VALID_TUNES:
-        tune = "SIGNAL_TUNE_DEFAULT"
+        tune = default_tune
 
     btn_vol = VALID_VOLUMES.get(str(audio.get("button_volume", "SOFT")).upper(), "WATCH_BUZZER_VOLUME_SOFT")
     sig_vol = VALID_VOLUMES.get(str(audio.get("signal_volume", "LOUD")).upper(), "WATCH_BUZZER_VOLUME_LOUD")

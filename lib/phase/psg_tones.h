@@ -109,6 +109,12 @@ void psg_tone_play_pattern(const int8_t *pattern, void (*callback)(void));
  */
 void psg_phase_ji_play(uint8_t zone_idx, watch_buzzer_volume_t volume, void (*callback)(void));
 
+/**
+ * Retrieve the raw buzzer source callback, sequence userdata, and effective volume
+ * (Descent capped to WHISPER) for a Phase zone, enabling deep-sleep-safe dispatch.
+ */
+watch_buzzer_raw_source_t psg_phase_ji_get_source(uint8_t zone_idx, void **out_userdata, watch_buzzer_volume_t base_vol, watch_buzzer_volume_t *out_vol);
+
 #endif // PHASE_ENGINE_ENABLED
 
 #endif // PSG_TONES_H_

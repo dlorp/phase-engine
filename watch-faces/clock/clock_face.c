@@ -270,18 +270,10 @@ bool clock_face_loop(movement_event_t event, void *context) {
             // reaches movement_default_loop_handler() for Tertiary/Playlist without flipping chime.
             break;
         case EVENT_BACKGROUND_TASK:
-            // Respect unified global chime gate & quiet_mute
+            // Respect unified global chime gate & quiet_mute; play the Builder-selected
+            // hourly chime (SIGNAL_TUNE_PHASE_ORCHESTRAL shifts across the 4 Phase zones).
             if (movement_chime_should_sound()) {
-#ifdef PHASE_ENGINE_ENABLED
-                extern volatile movement_state_t movement_state;
-                if (movement_get_reserved().bit.phase_engine_enabled) {
-                    movement_play_phase_tone((uint8_t)playlist_get_zone((const playlist_state_t *)&movement_state.playlist));
-                } else {
-                    movement_play_signal();
-                }
-#else
                 movement_play_signal();
-#endif
             }
             break;
         default:

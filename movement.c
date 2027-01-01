@@ -124,6 +124,7 @@ typedef struct {
     volatile uint32_t pending_events;
     volatile bool turn_led_off;
     volatile bool has_pending_sequence;
+    volatile bool has_pending_raw_source;
     volatile bool enter_sleep_mode;
     volatile bool exit_sleep_mode;
     volatile bool is_sleeping;
@@ -158,8 +159,11 @@ typedef struct {
 
 movement_volatile_state_t movement_volatile_state;
 
-// The last sequence that we have been asked to play while the watch was in deep sleep
+// The last sequence or raw buzzer source requested while the watch was in deep sleep
 static int8_t *_pending_sequence;
+static watch_buzzer_raw_source_t _pending_raw_source;
+static void *_pending_raw_userdata;
+static watch_buzzer_volume_t _pending_raw_volume;
 
 // The note sequence of the default alarm
 int8_t alarm_tune[] = {
@@ -1174,8 +1178,67 @@ void movement_play_note(watch_buzzer_note_t note, uint16_t duration_ms) {
     movement_play_sequence(single_note_sequence, BUZZER_PRIORITY_BUTTON);
 }
 
+#ifdef SIGNAL_TUNE_USES_RAW_SOURCE
+static bool _signal_raw_source(uint16_t position, void *userdata, uint16_t *period, uint16_t *duration) {
+    const signal_raw_step_t *seq = (const signal_raw_step_t *)userdata;
+    if (!seq || seq[position].ticks == 0) {
+        *period = 0;
+        *duration = 0;
+        return true;
+    }
+    *period = seq[position].period_us;
+    *duration = seq[position].ticks;
+    return false;
+}
+#endif
+
+#if defined(SIGNAL_TUNE_USES_RAW_SOURCE) || defined(PHASE_ENGINE_ENABLED)
+static void _movement_play_raw_signal(watch_buzzer_raw_source_t src, void *userdata, watch_buzzer_volume_t vol) {
+    if (movement_is_quiet_muted()) {
+        return;
+    }
+    if (BUZZER_PRIORITY_SIGNAL < movement_volatile_state.pending_sequence_priority) {
+        return;
+    }
+
+    movement_volatile_state.pending_sequence_priority = BUZZER_PRIORITY_SIGNAL;
+
+    if (movement_volatile_state.is_sleeping) {
+        movement_volatile_state.has_pending_sequence = false;
+        _pending_sequence = NULL;
+        _pending_raw_source = src;
+        _pending_raw_userdata = userdata;
+        _pending_raw_volume = vol;
+        movement_volatile_state.has_pending_raw_source = true;
+        movement_volatile_state.exit_sleep_mode = true;
+    } else {
+        watch_buzzer_play_raw_source_with_volume(src, userdata, NULL, vol);
+    }
+}
+#endif
+
 void movement_play_signal(void) {
+#ifdef SIGNAL_TUNE_PHASE_ORCHESTRAL
+#ifdef PHASE_ENGINE_ENABLED
+    if (movement_get_reserved().bit.phase_engine_enabled) {
+        uint8_t zone = (uint8_t)playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
+        void *userdata = NULL;
+        watch_buzzer_volume_t eff_vol = movement_signal_volume();
+        watch_buzzer_raw_source_t src = psg_phase_ji_get_source(zone, &userdata, eff_vol, &eff_vol);
+        _movement_play_raw_signal(src, userdata, eff_vol);
+        return;
+    }
+#endif
+    _movement_play_raw_signal(_signal_raw_source, (void *)signal_raw_tune, movement_signal_volume());
+#elif defined(SIGNAL_TUNE_USES_RAW_SOURCE)
+#ifdef SIGNAL_TUNE_FORCE_VOLUME
+    _movement_play_raw_signal(_signal_raw_source, (void *)signal_raw_tune, SIGNAL_TUNE_FORCE_VOLUME);
+#else
+    _movement_play_raw_signal(_signal_raw_source, (void *)signal_raw_tune, movement_signal_volume());
+#endif
+#else
     movement_play_sequence(signal_tune, BUZZER_PRIORITY_SIGNAL);
+#endif
 }
 
 void movement_play_alarm(void) {
@@ -1229,6 +1292,9 @@ void movement_play_sequence(int8_t *note_sequence, movement_buzzer_priority_t pr
     // The tcc is off during sleep, we can't play immediately.
     // Ask to wake up the watch.
     if (movement_volatile_state.is_sleeping) {
+        movement_volatile_state.has_pending_raw_source = false;
+        _pending_raw_source = NULL;
+        _pending_raw_userdata = NULL;
         _pending_sequence = note_sequence;
         movement_volatile_state.has_pending_sequence = true;
         movement_volatile_state.exit_sleep_mode = true;
@@ -1663,7 +1729,10 @@ void movement_play_phase_tone(uint8_t zone_idx) {
     if (movement_volatile_state.is_buzzing) {
         return;
     }
-    psg_phase_ji_play(zone_idx, movement_signal_volume(), NULL);
+    void *userdata = NULL;
+    watch_buzzer_volume_t eff_vol = movement_signal_volume();
+    watch_buzzer_raw_source_t src = psg_phase_ji_get_source(zone_idx, &userdata, eff_vol, &eff_vol);
+    _movement_play_raw_signal(src, userdata, eff_vol);
 }
 #endif
 
@@ -2393,6 +2462,7 @@ void app_init(void) {
     movement_volatile_state.enter_sleep_mode = false;
     movement_volatile_state.exit_sleep_mode = false;
     movement_volatile_state.has_pending_sequence = false;
+    movement_volatile_state.has_pending_raw_source = false;
     movement_volatile_state.has_pending_accelerometer = false;
     movement_volatile_state.accelerometer_woke = false;
     movement_volatile_state.is_sleeping = false;
@@ -2955,6 +3025,7 @@ bool app_loop(void) {
         if (_movement_ps_lcd_blanked) {
             _movement_ps_lcd_blanked = false;
             if (is_sleep_window() && !movement_volatile_state.has_pending_sequence &&
+                !movement_volatile_state.has_pending_raw_source &&
                 movement_state.settings.bit.led_duration != 0b111) {
                 movement_illuminate_led();
                 // In instant mode (led_duration == 0), ALARM extwake has no LIGHT_BUTTON_UP;
@@ -2973,13 +3044,18 @@ bool app_loop(void) {
         }
 #endif
 
-        // If we woke up to play a note sequence, actually play the note sequence we were asked to play while in deep sleep.
+        // If we woke up to play a note sequence or raw chime, play it now and return to sleep on end.
         if (movement_volatile_state.has_pending_sequence) {
             movement_volatile_state.has_pending_sequence = false;
             watch_buzzer_play_sequence_with_volume(_pending_sequence, movement_request_sleep, _movement_get_buzzer_volume(movement_volatile_state.pending_sequence_priority));
             // When this sequence is done playing, movement_request_sleep is invoked and the watch will go,
             // back to sleep (unless the user interacts with it in the meantime)
             _pending_sequence = NULL;
+        } else if (movement_volatile_state.has_pending_raw_source) {
+            movement_volatile_state.has_pending_raw_source = false;
+            watch_buzzer_play_raw_source_with_volume(_pending_raw_source, _pending_raw_userdata, movement_request_sleep, _pending_raw_volume);
+            _pending_raw_source = NULL;
+            _pending_raw_userdata = NULL;
         }
 
         // don't let the watch sleep when exiting deep sleep mode,
