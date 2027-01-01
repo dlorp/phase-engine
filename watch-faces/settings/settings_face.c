@@ -126,7 +126,8 @@ static void signal_setting_advance(void) {
     }
 
     signal_setting_display(1);
-    movement_play_signal();
+    // Always audition at configured active volume (H/L), even during quiet hours
+    movement_play_signal_at_volume(movement_get_local_date_time().unit.hour, movement_signal_volume());
 }
 
 
@@ -631,4 +632,5 @@ void settings_face_resign(void *context) {
         state->led_preview_active = false;
     }
     movement_store_settings();
+    movement_sync_env_config();
 }

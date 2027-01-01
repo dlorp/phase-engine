@@ -12,7 +12,7 @@ Options:
     --output PATH      Output file path (default: builder/face_registry.json)
     --check            CI mode: fail with exit code 1 if generated output differs from existing file
 
-AXIOM-037: No Unicode or emoji in this file. Plain ASCII only.
+Plain ASCII only.
 """
 
 import argparse
@@ -168,7 +168,7 @@ def description_from_header(header_path):
 
         if desc_lines:
             desc = " ".join(desc_lines)
-            # Strip any non-ASCII characters (AXIOM-037)
+            # Strip any non-ASCII characters
             desc = desc.encode("ascii", errors="ignore").decode("ascii")
             # Collapse whitespace
             desc = re.sub(r"\s+", " ", desc).strip()

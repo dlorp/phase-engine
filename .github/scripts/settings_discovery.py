@@ -17,7 +17,7 @@ Options:
     --output PATH      Output file path (default: builder/settings_registry.json)
     --check            CI mode: fail with exit code 1 if generated output differs from existing file
 
-AXIOM-037: No Unicode or emoji in this file. Plain ASCII only.
+Plain ASCII only.
 """
 
 import argparse
@@ -251,7 +251,7 @@ def collect_context_comment(lines, define_line_index):
         parts.append(inline)
 
     result = " ".join(parts)
-    # Strip non-ASCII (AXIOM-037)
+    # Strip non-ASCII characters
     result = result.encode("ascii", errors="ignore").decode("ascii")
     result = re.sub(r"\s+", " ", result).strip()
     return result

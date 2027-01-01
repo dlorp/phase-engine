@@ -40,14 +40,14 @@ Phase Engine turns your Sensor Watch into a **circadian awareness tool**: it tra
 - Optional smooth quadratic LED afterglow fade (`SMOOTH_LED_FADE=1`, MR-G inspired 312 ms fade-in / 500 ms fade-out)
 
 **Shipped Watch Faces:**
-- **Primary**: Wyoscan, Clock, Timer, Fast Stopwatch, Advanced Alarm, Sleep Tracker, Circadian Score, Oracle (2-word daily reading), World Clock, Moon Phase, Sunrise/Sunset
+- **Primary**: Wyoscan (unbroken 32 Hz pen-stroke reveal -> 1 Hz static), Clock, Timer, Fast Stopwatch, Advanced Alarm, Sleep Tracker, Circadian Score, Oracle (2-word daily reading), World Clock, Moon Phase, Sunrise/Sunset
 - **Tertiary (long-press ALARM from face 0)**: Four dedicated Phase Zone faces (Emergence, Momentum, Active, Descent) with 7-segment-safe zone words and live metrics
-- **Secondary (long-press MODE from face 0)**: Comms (FESK acoustic TX + optical RX), LIS2DW Monitor, Light Sensor (Pro), Battery Voltage, Settings
-- **Optional (selectable in Web Builder)**: Temperature Forecast (7-day / homebase seasonal fallback with daylight hours toggle), Smart Alarm, Sleep Score, Zone Display, Minimal Phase
+- **Secondary (long-press MODE from face 0)**: Comms (FESK acoustic TX + optical RX + WebSerial), LIS2DW Monitor, Light Sensor (Pro), Battery Voltage, Settings, Bench Debug
+- **Optional (selectable in Web Builder)**: Temperature Forecast (7-day / homebase seasonal fallback with daylight hours toggle), Smart Alarm, Sleep Score, Zone Display, Minimal Phase, plus 40+ classic Sensor Watch faces
 
-**Web Firmware Builder & Companion App:**
-- Browser-based custom firmware builder with board/display selector, 10 persona templates, three-tier face ordering, Phase Engine zone thresholds, smooth LED fade toggle, 23 custom buzzer tunes, and live Homebase coordinate/timezone validation
-- Unified Comms companion PWA for optical time-sync (16 bps) and 4-FSK acoustic telemetry decoding
+**Web Firmware Builder & Unified Comms:**
+- Browser-based custom firmware builder (`Schema v2`) with board/display selector, 5 curated presets, three-tier face ordering, Phase Engine zone thresholds, smooth LED fade toggle, 39 hourly chimes (including 4 hour-aware 64 Hz TCC0 bell-decay Sonnerie chimes), 12 compiled wake/smart-alarm chimes, 4-slot first-boot alarm schedules, quiet-hours whisper (2%) chime toggle, and live Homebase coordinate/timezone validation
+- Unified Comms 5-band offline PWA (`companion-app/index.html`) supporting WebSerial USB handshake & delta diff, TLV config sync (`0x01..0x07`), Breguet Sympathique quartz auto-regulation (`time.is`), 16 bps optical time/config TX, and multi-format 4-FSK acoustic telemetry decoding
 
 ### How It Works
 
@@ -64,7 +64,8 @@ This fork adds:
 - Phase Engine core, metrics engine, zone playlist, and DSP library (`lib/phase/`, `lib/metrics/`)
 - Three-tier navigation (Primary, Secondary, and Tertiary zone faces)
 - Zone faces, Oracle, Circadian Score, Sleep Tracker, Smart Alarm, Temperature Forecast, and Unified Comms (FESK TX + optical RX)
-- Optional `SMOOTH_LED_FADE=1` backlight fade and 23 custom signal/alarm tunes
+- Optional `SMOOTH_LED_FADE=1` backlight fade, 64 Hz TCC0 bell-decay synthesis, 39 hourly chimes, 12 compiled wake/smart-alarm chimes, and quiet-hours whisper (2%) chime mode
+- On-wrist Bench Debug diagnostic face (`bench_debug_face`) for hardware audio, LED, load-sag, Sympathique, and LCD testing
 - Web Firmware Builder (`builder/`), Unified Comms PWA (`companion-app/`), and Bangle.js 2 calibration logger (`tools/`)
 - Homebase generation CLI (`utils/generate_homebase.py`) with city presets
 
@@ -86,7 +87,7 @@ python3 utils/generate_homebase.py --lat 61.2181 --lon -149.9003
 
 **Web Builder:** https://dlorp.github.io/phase-engine/builder/
 
-**Unified Comms** (companion app for the Comms Face: optical time-sync and audio/FSK telemetry): https://dlorp.github.io/phase-engine/companion-app/
+**Unified Comms** (offline 5-band companion PWA for Comms Face: WebSerial USB handshake, TLV config sync, Sympathique crystal trim, optical time-sync, and 4-FSK telemetry): https://dlorp.github.io/phase-engine/companion-app/
 
 Or build locally with ARM GCC (use `sensorwatch_pro` for accel + light sensor + RGB LED, or `sensorwatch_green` for thermistor):
 ```bash
@@ -124,9 +125,11 @@ python3 -m http.server 8765 --directory build-sim
 ### Host Unit Tests
 
 ```bash
+bash tests/test_sympathique.sh
 bash tests/test_pid_tuner.sh
 bash tests/test_rls_filter.sh
 bash tests/test_integer_fft.sh
+python3 .github/scripts/generate_face_registry.py --check
 ```
 
 ## Documentation

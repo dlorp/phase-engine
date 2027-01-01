@@ -202,12 +202,14 @@ void smart_alarm_face_setup(uint8_t watch_face_index, void **context_ptr) {
 #endif
 #ifdef SMART_ALARM_DEFAULT_ENABLED
             state->alarm_enabled = (SMART_ALARM_DEFAULT_ENABLED) ? 1 : 0;
-            if (state->alarm_enabled) {
-                movement_set_alarm_enabled(true);
-            }
 #else
             state->alarm_enabled = 0;
 #endif
+            // Persist cold-boot defaults to BKUP[4] so movement.c pre-wake checks see them immediately
+            _smart_alarm_save(state);
+        }
+        if (state->alarm_enabled) {
+            movement_set_alarm_enabled(true);
         }
         state->setting_mode = SMART_ALARM_SETTING_NONE;
     } else {

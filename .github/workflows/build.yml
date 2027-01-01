@@ -105,16 +105,59 @@ jobs:
       - name: Ensure workspace directory is defined as safe
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Compile Phase Engine firmware
-        run: make PHASE_ENGINE_ENABLED=1
+        run: make PHASE_ENGINE_ENABLED=1 SMOOTH_LED_FADE=1
         working-directory: '.'
+
+  test-preset-builds:
+    container:
+      image: ghcr.io/armmbed/mbed-os-env:latest@sha256:302695f5fd9aeb3912f5ed1b9b2e3d6266d9ed8e9c6bfe29f70b77fe20ffced4
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: recursive
+      - name: Ensure workspace directory is defined as safe
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Verify Builder presets apply and link cleanly
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, tempfile, os
+          with open("builder/presets.json") as f:
+              presets = json.load(f)["presets"]
+          for pr in presets:
+              with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as tf:
+                  json.dump(pr["config"], tf)
+                  cfg_path = tf.name
+              with tempfile.NamedTemporaryFile("w", suffix=".env", delete=False) as ef:
+                  env_path = ef.name
+              try:
+                  subprocess.run(["python3", ".github/scripts/apply_build_config.py",
+                                  "--config", cfg_path, "--emit-env", env_path], check=True)
+                  kv = {}
+                  with open(env_path) as f:
+                      for ln in f:
+                          if "=" in ln:
+                              k, v = ln.strip().split("=", 1)
+                              kv[k] = v
+                  cmd = f"make clean && make BOARD={kv['BOARD']} DISPLAY={kv['DISPLAY']} {kv.get('MAKE_FLAGS', '')}"
+                  print(f"=== LINK TEST: {pr['id']} ({cmd}) ===", flush=True)
+                  subprocess.run(cmd, shell=True, check=True)
+                  subprocess.run(["arm-none-eabi-size", "build/firmware.elf"], check=True)
+              finally:
+                  os.unlink(cfg_path)
+                  os.unlink(env_path)
+          PY
 
   test-phase-engine:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Run DSP and Phase Engine unit tests
+      - name: Run DSP, Sympathique, and registry unit tests
         run: |
+          python3 .github/scripts/generate_face_registry.py --check
+          bash tests/test_sympathique.sh
           bash tests/test_pid_tuner.sh
           bash tests/test_rls_filter.sh
           bash tests/test_integer_fft.sh

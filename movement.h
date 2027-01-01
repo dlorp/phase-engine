@@ -175,7 +175,7 @@ typedef union {
 // Unified runtime environment configuration persisted in LittleFS ("env_cfg.bin")
 // and mirrored into BKUP[0..3] for zero-flash-read wakeups.
 #define MOVEMENT_ENV_CONFIG_MAGIC   0x454E5631u  // "ENV1"
-#define MOVEMENT_ENV_CONFIG_VERSION 1u
+#define MOVEMENT_ENV_CONFIG_VERSION 2u
 
 #define MOVEMENT_ENV_FLAG_ACTIVE_ENABLED (1u << 0)
 #define MOVEMENT_ENV_FLAG_CLOCK_24H      (1u << 1)
@@ -185,6 +185,9 @@ typedef union {
 #define MOVEMENT_ENV_FLAG_QUIET_MUTE     (1u << 5)
 #define MOVEMENT_ENV_FLAG_BUTTON_SOUND   (1u << 6)
 #define MOVEMENT_ENV_FLAG_NO_SWEEP       (1u << 7)
+
+#define MOVEMENT_ENV_FLAG2_CHIME_ENABLED (1u << 0)
+#define MOVEMENT_ENV_FLAG2_QUIET_WHISPER (1u << 1)
 
 // Unified Comms TLV tags for PACKET_TYPE_CONFIG (0x02) and shell `cfg <hex>`
 #define MOVEMENT_CFG_TLV_TIME_UTC        0x01u  // 5B or 7B: uint32 utc + uint8 utz_index [+ uint8 subsec_128 + uint8 sync_flags]
@@ -242,6 +245,7 @@ typedef struct {
     uint8_t  active_start_qh;       // 0..95
     uint8_t  active_end_qh;         // 0..95
     uint8_t  flags;                 // MOVEMENT_ENV_FLAG_*
+    uint8_t  flags2;                // MOVEMENT_ENV_FLAG2_* (version >= 2)
     uint8_t  crc8;                  // CRC-8/MAXIM over bytes before crc8
 } movement_env_config_t;
 
@@ -588,6 +592,8 @@ void movement_set_location(movement_location_t location);
 void movement_get_env_config(movement_env_config_t *out);
 /** @brief Validate, apply, and persist a unified runtime environment config snapshot. */
 bool movement_set_env_config(const movement_env_config_t *cfg);
+/** @brief Sync live BKUP[0..3] settings into env_cfg.bin (dirty-checked write). */
+void movement_sync_env_config(void);
 /** @brief Parse and apply a Unified Comms TLV payload (Optical RX TYPE=0x02 or WebSerial `cfg`). */
 bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len);
 /** @brief Map a signed UTC offset in minutes to the closest UTZ_* timezone index. */

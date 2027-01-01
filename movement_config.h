@@ -69,6 +69,7 @@ const watch_face_t watch_faces[] = {
 #endif
     voltage_face,               // 14 (or 13): Battery voltage
     settings_face,              // 15 (or 14): Configuration
+    bench_debug_face,           // 16 (or 15): On-wrist hardware & audio diagnostic bench
 
 #ifdef PHASE_ENGINE_ENABLED
     // TERTIARY FACES (Long-press ALARM from face 0; also Phase Engine zone faces)

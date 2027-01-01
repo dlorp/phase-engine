@@ -13,7 +13,7 @@
       "ram_bytes": 0
     },
     "advanced_alarm_face": {
-      "flash_bytes": 2392,
+      "flash_bytes": 2460,
       "ram_bytes": 14
     },
     "alarm_face": {
@@ -30,6 +30,10 @@
     },
     "beats_face": {
       "flash_bytes": 329,
+      "ram_bytes": 0
+    },
+    "bench_debug_face": {
+      "flash_bytes": 1599,
       "ram_bytes": 0
     },
     "blackjack_face": {
@@ -49,11 +53,11 @@
       "ram_bytes": 318
     },
     "circadian_score_face": {
-      "flash_bytes": 590,
-      "ram_bytes": 148
+      "flash_bytes": 578,
+      "ram_bytes": 0
     },
     "clock_face": {
-      "flash_bytes": 909,
+      "flash_bytes": 981,
       "ram_bytes": 0
     },
     "close_enough_face": {
@@ -61,7 +65,7 @@
       "ram_bytes": 0
     },
     "comms_face": {
-      "flash_bytes": 2562,
+      "flash_bytes": 2598,
       "ram_bytes": 1537
     },
     "countdown_face": {
@@ -133,11 +137,11 @@
       "ram_bytes": 105
     },
     "light_sensor_face": {
-      "flash_bytes": 537,
+      "flash_bytes": 603,
       "ram_bytes": 0
     },
     "lis2dw_monitor_face": {
-      "flash_bytes": 2509,
+      "flash_bytes": 2513,
       "ram_bytes": 0
     },
     "mars_time_face": {
@@ -161,7 +165,7 @@
       "ram_bytes": 26
     },
     "oracle_face": {
-      "flash_bytes": 1877,
+      "flash_bytes": 1869,
       "ram_bytes": 0
     },
     "peek_memory_face": {
@@ -193,7 +197,7 @@
       "ram_bytes": 5
     },
     "settings_face": {
-      "flash_bytes": 2646,
+      "flash_bytes": 3267,
       "ram_bytes": 10
     },
     "simon_face": {
@@ -213,7 +217,7 @@
       "ram_bytes": 0
     },
     "smart_alarm_face": {
-      "flash_bytes": 1905,
+      "flash_bytes": 1632,
       "ram_bytes": 0
     },
     "squash_face": {
@@ -261,7 +265,7 @@
       "ram_bytes": 493
     },
     "voltage_face": {
-      "flash_bytes": 613,
+      "flash_bytes": 629,
       "ram_bytes": 0
     },
     "wareki_face": {
@@ -277,7 +281,7 @@
       "ram_bytes": 4
     },
     "wyoscan_face": {
-      "flash_bytes": 1132,
+      "flash_bytes": 2173,
       "ram_bytes": 0
     },
     "zone_display_face": {
@@ -288,26 +292,26 @@
   "flash_model": {
     "baselines": {
       "sensorwatch_blue": {
-        "flash_bytes": 108500,
+        "flash_bytes": 121000,
         "ram_bytes": 5400
       },
       "sensorwatch_green": {
-        "flash_bytes": 109500,
+        "flash_bytes": 122000,
         "ram_bytes": 5500
       },
       "sensorwatch_pro": {
-        "flash_bytes": 112000,
+        "flash_bytes": 124500,
         "ram_bytes": 5600
       },
       "sensorwatch_red": {
-        "flash_bytes": 108500,
+        "flash_bytes": 121000,
         "ram_bytes": 5400
       }
     },
     "hard_block_flash_pct": 96,
     "phase_engine_overhead": {
-      "flash_bytes": 15114,
-      "ram_bytes": 1959
+      "flash_bytes": 15628,
+      "ram_bytes": 1979
     },
     "smooth_fade_overhead": {
       "flash_bytes": 260,

@@ -219,6 +219,9 @@ static void _alarm_indicate_beep(alarm_state_t *state) {
     if (state->alarm[state->alarm_idx].beeps == 0) {
         // short double beep
         _alarm_play_short_beep(state->alarm[state->alarm_idx].pitch);
+    } else if (movement_has_custom_alarm_tune()) {
+        // custom compiled wake alarm chime
+        movement_play_alarm();
     } else {
         // regular alarm beep
         movement_play_alarm_beeps(1, _buzzer_notes[state->alarm[state->alarm_idx].pitch]);
@@ -253,13 +256,18 @@ void advanced_alarm_face_setup(uint8_t watch_face_index, void **context_ptr) {
             static const _adv_alm_def_t _defs[] = { ADVANCED_ALARM_CUSTOM_DEFAULTS };
             uint8_t _n = (uint8_t)(sizeof(_defs) / sizeof(_defs[0]));
             if (_n > ALARM_ALARMS) _n = ALARM_ALARMS;
+            bool any_active = false;
             for (uint8_t i = 0; i < _n; i++) {
                 state->alarm[i].hour = _defs[i].hour % 24;
                 state->alarm[i].minute = _defs[i].minute % 60;
                 state->alarm[i].day = (_defs[i].day < ALARM_DAY_STATES) ? _defs[i].day : ALARM_DAY_EACH_DAY;
                 state->alarm[i].enabled = (_defs[i].enabled != 0);
+                if (state->alarm[i].enabled) any_active = true;
             }
-            _alarm_update_alarm_enabled(state);
+            // Only assert alarm_enabled=true on boot so we never clobber an earlier alarm face
+            if (any_active) {
+                movement_set_alarm_enabled(true);
+            }
         }
 #endif
         state->alarm_handled_minute = -1;

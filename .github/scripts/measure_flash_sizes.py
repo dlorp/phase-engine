@@ -18,10 +18,10 @@ USABLE_FLASH_BYTES = 245760  # saml22n18.ld: 0x40000 - 0x2000 (bootloader) - 0x2
 STATIC_RAM_BUDGET = 24576    # 24 KB static (.data + .bss), leaving >= 8 KB of 32 KB SRAM for stack/heap
 
 DEFAULT_BASELINES = {
-    "sensorwatch_pro":   {"flash_bytes": 112000, "ram_bytes": 5600},
-    "sensorwatch_green": {"flash_bytes": 109500, "ram_bytes": 5500},
-    "sensorwatch_red":   {"flash_bytes": 108500, "ram_bytes": 5400},
-    "sensorwatch_blue":  {"flash_bytes": 108500, "ram_bytes": 5400},
+    "sensorwatch_pro":   {"flash_bytes": 124500, "ram_bytes": 5600},
+    "sensorwatch_green": {"flash_bytes": 122000, "ram_bytes": 5500},
+    "sensorwatch_red":   {"flash_bytes": 121000, "ram_bytes": 5400},
+    "sensorwatch_blue":  {"flash_bytes": 121000, "ram_bytes": 5400},
 }
 
 

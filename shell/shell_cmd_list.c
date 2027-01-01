@@ -295,7 +295,7 @@ static int info_cmd(int argc, char *argv[]) {
     int16_t hw_fc = movement_symp_get_hw_corr();
 
     printf("v=1 preset=%s board=%s lcd=%s caps=%08lx faces=%u vcc=%u fc=%d base=%ld scnt=%u "
-           "utc=%lu utz=%u lat=%d lon=%d decl=%d lti=%u rng=%u stn=%s ah=%u-%u flags=0x%02x chime=%u\r\n",
+           "utc=%lu utz=%u lat=%d lon=%d decl=%d lti=%u rng=%u stn=%s ah=%u-%u flags=0x%02x chime=%u qhw=%u\r\n",
            MOVEMENT_BUILD_PRESET,
            MOVEMENT_BUILD_BOARD,
            custom_lcd ? "custom" : "classic",
@@ -316,7 +316,8 @@ static int info_cmd(int argc, char *argv[]) {
            (unsigned)cfg.active_start_qh,
            (unsigned)cfg.active_end_qh,
            (unsigned)cfg.flags,
-           movement_is_chime_enabled() ? 1u : 0u);
+           movement_is_chime_enabled() ? 1u : 0u,
+           movement_is_quiet_hours_whisper_enabled() ? 1u : 0u);
     return 0;
 }
 

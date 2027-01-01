@@ -39,6 +39,9 @@
       "extra_sources": ["./watch-faces/io/comms_rx.c"],
       "lib_deps": ["fesk_tx"]
     },
+    "finetune_face": {
+      "extra_sources": ["./watch-faces/settings/nanosec_face.c"]
+    },
     "fesk_demo_lite_face": {
       "lib_deps": ["fesk_tx"]
     },
