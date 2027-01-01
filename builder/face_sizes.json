@@ -1,0 +1,321 @@
+{
+  "faces": {
+    "accelerometer_status_face": {
+      "flash_bytes": 436,
+      "ram_bytes": 0
+    },
+    "active_face": {
+      "flash_bytes": 473,
+      "ram_bytes": 0
+    },
+    "activity_logging_face": {
+      "flash_bytes": 504,
+      "ram_bytes": 0
+    },
+    "advanced_alarm_face": {
+      "flash_bytes": 2392,
+      "ram_bytes": 14
+    },
+    "alarm_face": {
+      "flash_bytes": 630,
+      "ram_bytes": 7
+    },
+    "all_segments_face": {
+      "flash_bytes": 62,
+      "ram_bytes": 0
+    },
+    "baby_kicks_face": {
+      "flash_bytes": 888,
+      "ram_bytes": 0
+    },
+    "beats_face": {
+      "flash_bytes": 329,
+      "ram_bytes": 0
+    },
+    "blackjack_face": {
+      "flash_bytes": 1778,
+      "ram_bytes": 87
+    },
+    "breathing_face": {
+      "flash_bytes": 719,
+      "ram_bytes": 0
+    },
+    "character_set_face": {
+      "flash_bytes": 165,
+      "ram_bytes": 0
+    },
+    "chirpy_demo_face": {
+      "flash_bytes": 1018,
+      "ram_bytes": 318
+    },
+    "circadian_score_face": {
+      "flash_bytes": 590,
+      "ram_bytes": 148
+    },
+    "clock_face": {
+      "flash_bytes": 909,
+      "ram_bytes": 0
+    },
+    "close_enough_face": {
+      "flash_bytes": 662,
+      "ram_bytes": 0
+    },
+    "comms_face": {
+      "flash_bytes": 2562,
+      "ram_bytes": 1537
+    },
+    "countdown_face": {
+      "flash_bytes": 1266,
+      "ram_bytes": 1
+    },
+    "counter_face": {
+      "flash_bytes": 360,
+      "ram_bytes": 15
+    },
+    "days_since_face": {
+      "flash_bytes": 1213,
+      "ram_bytes": 4
+    },
+    "deadline_face": {
+      "flash_bytes": 2095,
+      "ram_bytes": 15
+    },
+    "descent_face": {
+      "flash_bytes": 473,
+      "ram_bytes": 0
+    },
+    "emergence_face": {
+      "flash_bytes": 473,
+      "ram_bytes": 0
+    },
+    "endless_runner_face": {
+      "flash_bytes": 2789,
+      "ram_bytes": 128
+    },
+    "fast_stopwatch_face": {
+      "flash_bytes": 737,
+      "ram_bytes": 0
+    },
+    "fesk_demo_lite_face": {
+      "flash_bytes": 113,
+      "ram_bytes": 0
+    },
+    "finetune_face": {
+      "flash_bytes": 990,
+      "ram_bytes": 5
+    },
+    "higher_lower_game_face": {
+      "flash_bytes": 1328,
+      "ram_bytes": 61
+    },
+    "interval_face": {
+      "flash_bytes": 3177,
+      "ram_bytes": 18
+    },
+    "irda_upload_face": {
+      "flash_bytes": 747,
+      "ram_bytes": 0
+    },
+    "ish_face": {
+      "flash_bytes": 520,
+      "ram_bytes": 0
+    },
+    "ke_decimal_time_face": {
+      "flash_bytes": 401,
+      "ram_bytes": 0
+    },
+    "kitchen_conversions_face": {
+      "flash_bytes": 2104,
+      "ram_bytes": 52
+    },
+    "lander_face": {
+      "flash_bytes": 2870,
+      "ram_bytes": 105
+    },
+    "light_sensor_face": {
+      "flash_bytes": 537,
+      "ram_bytes": 0
+    },
+    "lis2dw_monitor_face": {
+      "flash_bytes": 2509,
+      "ram_bytes": 0
+    },
+    "mars_time_face": {
+      "flash_bytes": 757,
+      "ram_bytes": 21
+    },
+    "minimal_phase_face": {
+      "flash_bytes": 926,
+      "ram_bytes": 0
+    },
+    "momentum_face": {
+      "flash_bytes": 473,
+      "ram_bytes": 0
+    },
+    "moon_phase_face": {
+      "flash_bytes": 1170,
+      "ram_bytes": 0
+    },
+    "nanosec_face": {
+      "flash_bytes": 1655,
+      "ram_bytes": 26
+    },
+    "oracle_face": {
+      "flash_bytes": 1877,
+      "ram_bytes": 0
+    },
+    "peek_memory_face": {
+      "flash_bytes": 339,
+      "ram_bytes": 0
+    },
+    "periodic_table_face": {
+      "flash_bytes": 4799,
+      "ram_bytes": 8
+    },
+    "ping_face": {
+      "flash_bytes": 1646,
+      "ram_bytes": 30
+    },
+    "probability_face": {
+      "flash_bytes": 699,
+      "ram_bytes": 0
+    },
+    "pulsometer_face": {
+      "flash_bytes": 479,
+      "ram_bytes": 0
+    },
+    "rtccount_face": {
+      "flash_bytes": 406,
+      "ram_bytes": 0
+    },
+    "set_time_face": {
+      "flash_bytes": 987,
+      "ram_bytes": 5
+    },
+    "settings_face": {
+      "flash_bytes": 2646,
+      "ram_bytes": 10
+    },
+    "simon_face": {
+      "flash_bytes": 1288,
+      "ram_bytes": 18
+    },
+    "simple_coin_flip_face": {
+      "flash_bytes": 516,
+      "ram_bytes": 0
+    },
+    "sleep_score_face": {
+      "flash_bytes": 366,
+      "ram_bytes": 149
+    },
+    "sleep_tracker_face": {
+      "flash_bytes": 1408,
+      "ram_bytes": 0
+    },
+    "smart_alarm_face": {
+      "flash_bytes": 1905,
+      "ram_bytes": 0
+    },
+    "squash_face": {
+      "flash_bytes": 376,
+      "ram_bytes": 0
+    },
+    "stopwatch_face": {
+      "flash_bytes": 570,
+      "ram_bytes": 0
+    },
+    "sunrise_sunset_face": {
+      "flash_bytes": 2927,
+      "ram_bytes": 0
+    },
+    "tally_face": {
+      "flash_bytes": 568,
+      "ram_bytes": 9
+    },
+    "tarot_face": {
+      "flash_bytes": 1338,
+      "ram_bytes": 336
+    },
+    "temperature_display_face": {
+      "flash_bytes": 326,
+      "ram_bytes": 1
+    },
+    "temperature_forecast_face": {
+      "flash_bytes": 2834,
+      "ram_bytes": 0
+    },
+    "temperature_logging_face": {
+      "flash_bytes": 649,
+      "ram_bytes": 1
+    },
+    "timer_face": {
+      "flash_bytes": 1778,
+      "ram_bytes": 1
+    },
+    "totp_face": {
+      "flash_bytes": 475,
+      "ram_bytes": 32
+    },
+    "totp_lfs_face": {
+      "flash_bytes": 1795,
+      "ram_bytes": 493
+    },
+    "voltage_face": {
+      "flash_bytes": 613,
+      "ram_bytes": 0
+    },
+    "wareki_face": {
+      "flash_bytes": 681,
+      "ram_bytes": 2
+    },
+    "wordle_face": {
+      "flash_bytes": 16461,
+      "ram_bytes": 0
+    },
+    "world_clock_face": {
+      "flash_bytes": 1191,
+      "ram_bytes": 4
+    },
+    "wyoscan_face": {
+      "flash_bytes": 1132,
+      "ram_bytes": 0
+    },
+    "zone_display_face": {
+      "flash_bytes": 311,
+      "ram_bytes": 0
+    }
+  },
+  "flash_model": {
+    "baselines": {
+      "sensorwatch_blue": {
+        "flash_bytes": 108500,
+        "ram_bytes": 5400
+      },
+      "sensorwatch_green": {
+        "flash_bytes": 109500,
+        "ram_bytes": 5500
+      },
+      "sensorwatch_pro": {
+        "flash_bytes": 112000,
+        "ram_bytes": 5600
+      },
+      "sensorwatch_red": {
+        "flash_bytes": 108500,
+        "ram_bytes": 5400
+      }
+    },
+    "hard_block_flash_pct": 96,
+    "phase_engine_overhead": {
+      "flash_bytes": 15114,
+      "ram_bytes": 1959
+    },
+    "smooth_fade_overhead": {
+      "flash_bytes": 260,
+      "ram_bytes": 8
+    },
+    "static_ram_budget_bytes": 24576,
+    "usable_flash_bytes": 245760,
+    "warn_flash_pct": 85
+  },
+  "version": "2.0"
+}
