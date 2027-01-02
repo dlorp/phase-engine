@@ -1,7 +1,7 @@
 /*
  * MIT License
  *
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  *
  * Minimal newlib syscall stubs for the integer FFT target harness (Unicorn
  * Cortex-M0 emulation). Semihosting only for _write and _exit; the rest

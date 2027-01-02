@@ -1,7 +1,7 @@
 /*
  * MIT License
  *
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  *
  * Phase Engine: Context-aware circadian rhythm tracking
  * 

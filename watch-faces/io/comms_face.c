@@ -1,7 +1,7 @@
 /*
  * MIT License
  *
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  *
  * Unified Communications Face - Phase 2a Implementation (TX + RX Foundation)
  * TX: Uses FESK library by Eirik S. Morland (PR #139 to second-movement)

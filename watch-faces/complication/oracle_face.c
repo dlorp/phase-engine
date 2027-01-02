@@ -1,6 +1,6 @@
 /*
  * MIT License
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  *
  * Oracle Face — daily 2-word phrase
  * Word A: moon phase (what the cosmos is doing)

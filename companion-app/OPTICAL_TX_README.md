@@ -206,4 +206,4 @@ python3 -m http.server 8000
 
 **Version:** Phase 2 (TX + RX complete)  
 **Last Updated:** 2026-02-16  
-**Author:** Diego Perez (dlorp)
+**Author:** dlorp

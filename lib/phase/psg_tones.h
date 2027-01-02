@@ -1,6 +1,6 @@
 /* MIT License
  *
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  * Phase Engine: YM-2149 PSG Tone Patterns
  *
  * Distinctive arpeggio sequences for each score notification.

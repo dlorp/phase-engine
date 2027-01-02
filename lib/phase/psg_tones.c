@@ -1,6 +1,6 @@
 /* MIT License
  *
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  * Phase Engine: YM-2149 PSG Tone Patterns
  *
  * Each pattern is a static const int8_t[] using the watch_buzzer_play_sequence()

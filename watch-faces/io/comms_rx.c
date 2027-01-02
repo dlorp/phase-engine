@@ -1,7 +1,7 @@
 /*
  * MIT License
  *
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  *
  * Optical RX Decoder - Manchester Decoding Implementation
  * Receives time sync and config updates via phone screen flashing
