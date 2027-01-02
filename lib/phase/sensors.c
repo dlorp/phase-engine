@@ -145,10 +145,18 @@ void sensors_configure_accel(struct sensor_state_t *state) {
     lis2dw_set_data_rate(LIS2DW_DATA_RATE_LOWEST);        // CTRL1[7:4] = 0001 (1.6Hz)
     lis2dw_set_low_noise_mode(false);                      // CTRL6[2] = 0 (power save)
     lis2dw_set_range(LIS2DW_RANGE_2_G);                    // CTRL6[5:4] = 00 (±2g)
-    lis2dw_configure_wakeup_threshold(7);                  // WU_THS[5:0] = 7 (~218.75 mg, rejects breathing/typing noise)
+    // Honor configured motion threshold instead of silently clobbering user setting
+    uint8_t wu_ths = movement_get_accelerometer_motion_threshold();
+    if (wu_ths == 0 || wu_ths > 63) wu_ths = 7;
+    lis2dw_configure_wakeup_threshold(wu_ths);             // WU_THS[5:0] (default 7 = ~218.75 mg)
     lis2dw_enable_sleep();                                 // WU_DUR[4] = 1 (stationary detect)
     lis2dw_enable_stationary_motion_detection();           // WU_DUR[4] + WU_THS config
     lis2dw_configure_int1(LIS2DW_CTRL4_INT1_WU);          // CTRL4[5] = 1 (INT1 wakeup)
+    // ST AN5038 3.0V standby hygiene: disconnect internal CS pull-up in I2C mode (CTRL2 bit 4)
+    {
+        uint8_t ctrl2 = watch_i2c_read8(LIS2DW_ADDRESS, LIS2DW_REG_CTRL2);
+        watch_i2c_write8(LIS2DW_ADDRESS, LIS2DW_REG_CTRL2, (uint8_t)(ctrl2 | 0x10u));
+    }
 }
 
 void sensors_update(struct sensor_state_t *state) {

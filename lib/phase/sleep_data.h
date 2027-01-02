@@ -24,11 +24,16 @@
 // 1. Movement Frequency Scoring (4-Level Sleep States)
 // ============================================================================
 
+// Honest actigraphy rest-activity states (wrist accelerometer cannot stage REM/Deep PSG).
+// Legacy aliases DEEP_SLEEP/LIGHT_SLEEP/WAKE kept only for host test compatibility.
 typedef enum {
-    DEEP_SLEEP = 0,    // 0-1 interrupts/epoch
-    LIGHT_SLEEP = 1,   // 2-5 interrupts/epoch
-    RESTLESS = 2,      // 6-15 interrupts/epoch
-    WAKE = 3           // 16+ interrupts/epoch
+    REST_STILL = 0,    // 0-1 interrupts/epoch (sustained stillness)
+    REST_LIGHT = 1,    // 2-5 interrupts/epoch (minor postural shift)
+    RESTLESS = 2,      // 6-15 interrupts/epoch (frequent movement)
+    ACTIVE_WAKE = 3,   // 16+ interrupts/epoch (active wakefulness)
+    DEEP_SLEEP = REST_STILL,
+    LIGHT_SLEEP = REST_LIGHT,
+    WAKE = ACTIVE_WAKE
 } sleep_state_t;
 
 // Per 30-second epoch, 2 bits for sleep state
@@ -129,6 +134,18 @@ typedef struct {
  * Call once at startup.
  */
 void sleep_data_init(sleep_telemetry_state_t *state);
+
+/**
+ * Reset per-night epoch buffer at the start of a new sleep session
+ * without clearing 7-day restlessness history or daily telemetry.
+ */
+void sleep_data_reset_night(sleep_telemetry_state_t *state);
+
+/**
+ * Finalize a completed rest session: detect wake events, compute state
+ * percentages, calculate restlessness index, and append to 7-day history.
+ */
+void sleep_data_finalize_night(sleep_telemetry_state_t *state);
 
 /**
  * Record a 30-second epoch of sleep data.

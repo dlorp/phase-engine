@@ -54,29 +54,31 @@ const watch_face_t watch_faces[] = {
     timer_face,                 // 2: Countdown
     fast_stopwatch_face,        // 3: Quick timing
     advanced_alarm_face,        // 4: 16 alarms with day modes
-    sleep_tracker_face,         // 5: Sleep review
-    circadian_score_face,       // 6: Circadian alignment
-    oracle_face,                // 7: Daily 2-word reading
-    world_clock_face,           // 8: Timezone
-    moon_phase_face,            // 9: Lunar phase
-    sunrise_sunset_face,        // 10: Solar timing
+    steps_face,                 // 5: Walking/active bouts & bounded steps (standalone)
+    sleep_tracker_face,         // 6: Sleep review
+    circadian_score_face,       // 7: Circadian alignment
+    oracle_face,                // 8: Daily 2-word reading
+    world_clock_face,           // 9: Timezone
+    moon_phase_face,            // 10: Lunar phase
+    sunrise_sunset_face,        // 11: Solar timing
 
     // SECONDARY FACES (Long-press MODE from face 0)
-    comms_face,                 // 11: Phase telemetry export & optical/serial config RX
-    lis2dw_monitor_face,        // 12: Accelerometer data
+    comms_face,                 // 12: Phase telemetry export & optical/serial config RX
+    lis2dw_monitor_face,        // 13: Accelerometer data
 #ifdef HAS_IR_SENSOR
-    light_sensor_face,          // 13: Light sensor data
+    light_sensor_face,          // 14: Light sensor data
 #endif
-    voltage_face,               // 14 (or 13): Battery voltage
-    settings_face,              // 15 (or 14): Configuration
-    bench_debug_face,           // 16 (or 15): On-wrist hardware & audio diagnostic bench
+    voltage_face,               // 15 (or 14): Battery voltage
+    settings_face,              // 16 (or 15): Configuration
+    bench_debug_face,           // 17 (or 16): On-wrist hardware & audio diagnostic bench
 
 #ifdef PHASE_ENGINE_ENABLED
-    // TERTIARY FACES (Long-press ALARM from face 0; also Phase Engine zone faces)
-    emergence_face,             // Emergence (0-25)
-    momentum_face,              // Momentum (26-50)
-    active_face,                // Active (51-75)
-    descent_face,               // Descent (76-100)
+    // TERTIARY FACES (Long-press ALARM from face 0: centralized Routine + rolling Phase zones)
+    routine_face,               // Centralized Phase Horizon Ribbon, Anchors, Drift, Baseline & SC editor
+    emergence_face,             // Emergence (morning zone)
+    momentum_face,              // Momentum (mid-morning zone)
+    active_face,                // Active (peak day zone)
+    descent_face,               // Descent (evening wind-down zone)
 #endif
 };
 
@@ -85,15 +87,16 @@ const watch_face_t watch_faces[] = {
 /* Contiguous tier boundaries: [Primary | Secondary | Tertiary].
  * Set an index to 0 to disable that tier.
  */
-#define MOVEMENT_SECONDARY_FACE_INDEX 11
+#define MOVEMENT_SECONDARY_FACE_INDEX 12
 #define MOVEMENT_CLOCK_FACE_INDEX 1
 
 #ifdef PHASE_ENGINE_ENABLED
-#define MOVEMENT_TERTIARY_FACE_INDEX (MOVEMENT_NUM_FACES - 4)
-#define PHASE_ZONE_FACE_EMERGENCE_INDEX (MOVEMENT_TERTIARY_FACE_INDEX + 0)
-#define PHASE_ZONE_FACE_MOMENTUM_INDEX  (MOVEMENT_TERTIARY_FACE_INDEX + 1)
-#define PHASE_ZONE_FACE_ACTIVE_INDEX    (MOVEMENT_TERTIARY_FACE_INDEX + 2)
-#define PHASE_ZONE_FACE_DESCENT_INDEX   (MOVEMENT_TERTIARY_FACE_INDEX + 3)
+#define MOVEMENT_TERTIARY_FACE_INDEX (MOVEMENT_NUM_FACES - 5)
+#define PHASE_ROUTINE_FACE_INDEX        (MOVEMENT_TERTIARY_FACE_INDEX + 0)
+#define PHASE_ZONE_FACE_EMERGENCE_INDEX (MOVEMENT_TERTIARY_FACE_INDEX + 1)
+#define PHASE_ZONE_FACE_MOMENTUM_INDEX  (MOVEMENT_TERTIARY_FACE_INDEX + 2)
+#define PHASE_ZONE_FACE_ACTIVE_INDEX    (MOVEMENT_TERTIARY_FACE_INDEX + 3)
+#define PHASE_ZONE_FACE_DESCENT_INDEX   (MOVEMENT_TERTIARY_FACE_INDEX + 4)
 #else
 #define MOVEMENT_TERTIARY_FACE_INDEX 0
 #endif

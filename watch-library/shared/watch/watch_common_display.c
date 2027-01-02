@@ -123,6 +123,28 @@ void watch_display_character(uint8_t character, uint8_t position) {
     else if (position == 1 && (character == 'B' || character == 'D' || character == '@')) watch_set_pixel(0, 12); // add funky ninth segment
 }
 
+void watch_display_raw_segments(uint8_t position, uint8_t seg_mask) {
+    if (position > 9) return;
+    digit_mapping_t segmap = (watch_get_lcd_type() == WATCH_LCD_TYPE_CUSTOM)
+        ? Custom_LCD_Display_Mapping[position]
+        : Classic_LCD_Display_Mapping[position];
+
+    for (int i = 0; i < 8; i++) {
+        if (segmap.segment[i].value == segment_does_not_exist) {
+            seg_mask >>= 1;
+            continue;
+        }
+        uint8_t com = segmap.segment[i].address.com;
+        uint8_t seg = segmap.segment[i].address.seg;
+        if (seg_mask & 1u) {
+            watch_set_pixel(com, seg);
+        } else {
+            watch_clear_pixel(com, seg);
+        }
+        seg_mask >>= 1;
+    }
+}
+
 void watch_display_character_lp_seconds(uint8_t character, uint8_t position) {
     // Will only work for digits and for positions  8 and 9 - but less code & checks to reduce power consumption
 

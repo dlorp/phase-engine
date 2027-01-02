@@ -134,14 +134,18 @@ uint8_t circadian_score_calculate_sri(const circadian_data_t *data) {
     uint8_t valid_pairs = 0;
     
     int32_t tz_offset_sec = movement_get_current_timezone_offset();
+    // Walk pairs chronologically starting from oldest slot (write_index) so wrap seam
+    // never compares the newest night against a 6-day-old night.
     for (uint8_t i = 0; i < 6; i++) {
-        if (!data->nights[i].valid || !data->nights[i+1].valid) continue;
+        uint8_t idx1 = (data->write_index + i) % 7;
+        uint8_t idx2 = (data->write_index + i + 1) % 7;
+        if (!data->nights[idx1].valid || !data->nights[idx2].valid) continue;
         
         // Calculate local time-of-day for onset/offset
-        watch_date_time_t onset1 = watch_utility_date_time_from_unix_time(data->nights[i].onset_timestamp, tz_offset_sec);
-        watch_date_time_t onset2 = watch_utility_date_time_from_unix_time(data->nights[i+1].onset_timestamp, tz_offset_sec);
-        watch_date_time_t offset1 = watch_utility_date_time_from_unix_time(data->nights[i].offset_timestamp, tz_offset_sec);
-        watch_date_time_t offset2 = watch_utility_date_time_from_unix_time(data->nights[i+1].offset_timestamp, tz_offset_sec);
+        watch_date_time_t onset1 = watch_utility_date_time_from_unix_time(data->nights[idx1].onset_timestamp, tz_offset_sec);
+        watch_date_time_t onset2 = watch_utility_date_time_from_unix_time(data->nights[idx2].onset_timestamp, tz_offset_sec);
+        watch_date_time_t offset1 = watch_utility_date_time_from_unix_time(data->nights[idx1].offset_timestamp, tz_offset_sec);
+        watch_date_time_t offset2 = watch_utility_date_time_from_unix_time(data->nights[idx2].offset_timestamp, tz_offset_sec);
         
         uint16_t onset1_min = onset1.unit.hour * 60 + onset1.unit.minute;
         uint16_t onset2_min = onset2.unit.hour * 60 + onset2.unit.minute;
@@ -261,9 +265,12 @@ bool circadian_data_load_from_flash(circadian_data_t *data) {
             continue;
         }
         
-        // Validate duration consistency: should match timestamp delta within tolerance
-        uint16_t calculated_duration = (night->offset_timestamp - night->onset_timestamp) / 60;
-        if (abs(calculated_duration - night->duration_min) > 5) {  // 5-min tolerance
+        // Validate duration consistency: duration_min excludes WASO, so compare
+        // duration_min + waso_min against the onset->offset span (and disallow duration > span + 5).
+        uint32_t span_min = (night->offset_timestamp - night->onset_timestamp) / 60UL;
+        uint32_t recorded_span = (uint32_t)night->duration_min + (uint32_t)night->waso_min;
+        if (span_min > MINUTES_PER_DAY || night->duration_min > span_min + 5UL ||
+            (recorded_span > span_min + 15UL) || (span_min > recorded_span + 60UL)) {
             night->valid = false;
             continue;
         }

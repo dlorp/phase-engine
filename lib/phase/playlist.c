@@ -32,11 +32,11 @@ static const uint8_t zone_weights[4][5] = {
     {10, 35,  0, 10, 45},  // DESCENT: EM + Comfort for wind-down
 };
 
-// Default auto-advance interval (30 seconds = 30 ticks in 1Hz tick mode)
-#define DEFAULT_DWELL_LIMIT 30
+// Default auto-advance interval: 4 x 15-min Phase ticks = 60 minutes
+#define DEFAULT_DWELL_LIMIT 4
 
-// Hysteresis requirement: 3 consecutive readings in new zone
-#define ZONE_HYSTERESIS_COUNT 3
+// Hysteresis requirement: 2 consecutive 15-min readings (30 min) or instant on schedule boundary
+#define ZONE_HYSTERESIS_COUNT 2
 
 // Minimum relevance threshold to include metric in rotation
 #define MIN_RELEVANCE 10
@@ -154,37 +154,95 @@ void playlist_init(playlist_state_t *state) {
     state->consecutive_count = 0;
 }
 
-void playlist_update(playlist_state_t *state, uint16_t phase_score,
-                     const metrics_snapshot_t *metrics) {
-    phase_zone_t new_zone = determine_zone(phase_score);
-    
-    // Hysteresis: require 3 consecutive readings in new zone
+phase_zone_t playlist_zone_from_schedule(uint8_t hour, uint8_t minute,
+                                         bool active_enabled,
+                                         uint8_t start_qh, uint8_t end_qh) {
+    uint16_t now_min = (uint16_t)hour * 60u + (uint16_t)minute;
+    if (!active_enabled) {
+        start_qh = 24u; // 06:00 default
+        end_qh = 88u;   // 22:00 default
+    }
+    if (start_qh > 95u) start_qh = 95u;
+    if (end_qh > 95u) end_qh = 95u;
+    uint16_t start_min = (uint16_t)start_qh * 15u;
+    uint16_t end_min = (uint16_t)end_qh * 15u;
+    if (start_min == end_min) {
+        start_min = 360u;
+        end_min = 1320u;
+    }
+
+    bool in_active;
+    uint16_t active_dur;
+    uint16_t elapsed;
+    if (start_min < end_min) {
+        in_active = (now_min >= start_min && now_min < end_min);
+        active_dur = (uint16_t)(end_min - start_min);
+        elapsed = in_active ? (uint16_t)(now_min - start_min) : 0u;
+    } else {
+        in_active = (now_min >= start_min || now_min < end_min);
+        active_dur = (uint16_t)((1440u - start_min) + end_min);
+        elapsed = (now_min >= start_min)
+            ? (uint16_t)(now_min - start_min)
+            : (uint16_t)((1440u - start_min) + now_min);
+    }
+
+    if (!in_active) {
+        return ZONE_DESCENT;
+    }
+
+    // Map position within active day truthfully to the 4 Horarium zones:
+    //   0..20%  -> EMERGENCE (rising, waking)
+    //  20..45%  -> MOMENTUM  (building velocity)
+    //  45..80%  -> ACTIVE    (peak operational block)
+    //  80..100% -> DESCENT   (evening cut-off & wind-down)
+    uint16_t pct = (uint16_t)(((uint32_t)elapsed * 100u) / active_dur);
+    if (pct < 20u) return ZONE_EMERGENCE;
+    if (pct < 45u) return PHASE_ZONE_SWAP_ENABLED ? ZONE_ACTIVE : ZONE_MOMENTUM;
+    if (pct < 80u) return PHASE_ZONE_SWAP_ENABLED ? ZONE_MOMENTUM : ZONE_ACTIVE;
+    return ZONE_DESCENT;
+}
+
+void playlist_update_scheduled(playlist_state_t *state, phase_zone_t new_zone,
+                               const metrics_snapshot_t *metrics) {
+    if (!state || !metrics) return;
+
+    // Build initial rotation on first update so face_count is never stuck at 0
+    if (state->face_count == 0) {
+        state->zone = (uint8_t)new_zone;
+        state->pending_zone = (uint8_t)new_zone;
+        state->consecutive_count = 0;
+        rebuild_rotation(state, metrics);
+        return;
+    }
+
+    // Hysteresis: require consecutive readings in new zone
     if (new_zone != state->zone) {
         if (new_zone == state->pending_zone) {
             state->consecutive_count++;
             if (state->consecutive_count >= ZONE_HYSTERESIS_COUNT) {
-                // Zone change confirmed - rebuild rotation with new weights
-                state->zone = new_zone;
+                state->zone = (uint8_t)new_zone;
                 state->consecutive_count = 0;
                 rebuild_rotation(state, metrics);
             }
         } else {
-            // Different zone detected - start counting
-            state->pending_zone = new_zone;
+            state->pending_zone = (uint8_t)new_zone;
             state->consecutive_count = 1;
         }
-        return;  // Don't update dwell during zone transition
+        return;
     }
-    
-    // Same zone: reset hysteresis state
+
     state->pending_zone = state->zone;
     state->consecutive_count = 0;
-    
-    // Update dwell time and auto-advance if needed
+
     state->dwell_ticks++;
     if (state->dwell_ticks >= state->dwell_limit) {
         playlist_advance(state);
     }
+}
+
+void playlist_update(playlist_state_t *state, uint16_t phase_score,
+                     const metrics_snapshot_t *metrics) {
+    playlist_update_scheduled(state, determine_zone(phase_score), metrics);
 }
 
 uint8_t playlist_get_current_face(const playlist_state_t *state) {

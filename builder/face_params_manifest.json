@@ -27,13 +27,16 @@
       "requires_board": ["sensorwatch_pro"],
       "hardware_badge": "PRO ONLY"
     },
+    "steps_face": {
+      "requires_board": ["sensorwatch_pro"],
+      "hardware_badge": "PRO ONLY"
+    },
+    "routine_face": { "requires_phase_engine": true },
     "emergence_face": { "requires_phase_engine": true },
     "momentum_face": { "requires_phase_engine": true },
     "active_face": { "requires_phase_engine": true },
     "descent_face": { "requires_phase_engine": true },
-    "zone_display_face": { "requires_phase_engine": true },
     "minimal_phase_face": { "requires_phase_engine": true },
-    "sleep_score_face": { "requires_phase_engine": true },
     "smart_alarm_face": { "requires_phase_engine": true },
     "comms_face": {
       "extra_sources": ["./watch-faces/io/comms_rx.c"],

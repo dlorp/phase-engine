@@ -62,14 +62,14 @@ SRCS += \
   ./watch-faces/complication/circadian_score_face.c \
   ./watch-faces/complication/oracle_face.c \
   ./watch-faces/io/comms_face.c \
-  ./watch-faces/complication/sleep_score_face.c \
   ./watch-faces/io/comms_rx.c \
   ./watch-faces/io/fesk_demo_lite_face.c \
+  ./watch-faces/complication/steps_face.c \
+  ./watch-faces/complication/routine_face.c \
   ./watch-faces/complication/emergence_face.c \
   ./watch-faces/complication/momentum_face.c \
   ./watch-faces/complication/active_face.c \
   ./watch-faces/complication/descent_face.c \
-  ./watch-faces/complication/zone_display_face.c \
   ./watch-faces/complication/minimal_phase_face.c \
   ./watch-faces/demo/bench_debug_face.c \
 # New watch faces go above this line.

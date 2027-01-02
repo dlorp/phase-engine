@@ -345,6 +345,8 @@ bool lis2dw_get_low_noise_mode(void);
 
 void lis2dw_enable_fifo(void);
 
+void lis2dw_enable_fifo_continuous(uint8_t watermark);
+
 void lis2dw_disable_fifo(void);
 
 bool lis2dw_read_fifo(lis2dw_fifo_t *fifo_data, uint32_t timeout);

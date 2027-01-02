@@ -84,18 +84,18 @@
 #include "wyoscan_face.h"
 #include "sleep_tracker_face.h"
 #include "circadian_score_face.h"
+#include "steps_face.h"
 #include "oracle_face.h"
 #include "comms_face.h"
 #include "bench_debug_face.h"
 
 #ifdef PHASE_ENGINE_ENABLED
+#include "routine_face.h"
 #include "emergence_face.h"
 #include "momentum_face.h"
 #include "active_face.h"
 #include "descent_face.h"
-#include "zone_display_face.h"
 #include "minimal_phase_face.h"
-#include "sleep_score_face.h"
 #include "smart_alarm_face.h"
 #endif
 

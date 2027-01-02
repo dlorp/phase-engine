@@ -98,6 +98,8 @@ INCLUDES += \
   -I./lib/fesk_tx \
   -I./lib \
   -I./lib/phase \
+  -I./lib/routine \
+  -I./lib/motion \
   -I./lib/metrics \
   -I./watch-library/shared/watch \
   -I./watch-library/shared/driver \
@@ -137,8 +139,9 @@ SRCS += \
   ./lib/phase/zone_words.c \
   ./lib/phase/psg_tones.c \
   ./lib/phase/rls_filter.c \
-  ./lib/phase/pid_tuner.c \
   ./lib/phase/int_fft.c \
+  ./lib/routine/routine_engine.c \
+  ./lib/motion/motion_gait.c \
   ./lib/metrics/metrics.c \
   ./lib/metrics/metric_sd.c \
   ./lib/metrics/metric_em.c \
