@@ -4,16 +4,23 @@
     {
       "id": "MOVEMENT_SECONDARY_FACE_INDEX",
       "name": "Secondary Face Index",
-      "type": "choice",
-      "default": "(MOVEMENT_NUM_FACES - 5)",
-      "description": "Last 5 faces: comms, lis2dw, light_sensor, voltage, settings"
+      "type": "int",
+      "default": 11,
+      "description": "Contiguous tier boundaries: [Primary | Secondary | Tertiary]. Set an index to 0 to disable that tier."
+    },
+    {
+      "id": "SIGNAL_TUNE_SONNERIE_PATEK",
+      "name": "Signal Tune Sonnerie Patek",
+      "type": "bool",
+      "default": true,
+      "description": ""
     },
     {
       "id": "SIGNAL_TUNE_DEFAULT",
       "name": "Signal Tune",
       "type": "bool",
       "default": true,
-      "description": "Custom hourly chime tune. Check movement_custom_signal_tunes.h for options."
+      "description": ""
     },
     {
       "id": "MOVEMENT_DEFAULT_RED_COLOR",

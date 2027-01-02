@@ -849,6 +849,7 @@
                     <label class="cfg-check"><input type="checkbox" id="cfgBtnSound" checked onchange="updateCfgPreview()"> BTN SOUND</label>
                     <label class="cfg-check"><input type="checkbox" id="cfgNoSweep" onchange="updateCfgPreview()"> NO SWEEP (SNAP)</label>
                     <label class="cfg-check"><input type="checkbox" id="cfgChimeEn" checked onchange="updateCfgPreview()"> GLOBAL CHIME</label>
+                    <label class="cfg-check"><input type="checkbox" id="cfgQuietWhisper" onchange="updateCfgPreview()"> QUIET WHISPER (2%)</label>
                 </div>
 
                 <div style="margin-top:10px;border-top:1px solid var(--color-amber-trace);padding-top:8px;">
@@ -1420,6 +1421,11 @@ function importBuildConfigManifest(event) {
 
 function applyConfigObjectToForm(g) {
     if (!g) return;
+    if (g.timezone_utz) {
+        const key = String(g.timezone_utz).replace(/^UTZ_/, '').replace(/_/g, ' ').toUpperCase();
+        const z = UTZ_ZONES.find(row => row[1].toUpperCase().startsWith(key + ' ') || row[1].toUpperCase() === key);
+        if (z) document.getElementById('cfgUtz').value = String(z[0]);
+    }
     if (g.location) {
         if (g.location.lat != null) document.getElementById('cfgLat').value = g.location.lat;
         if (g.location.lon != null) document.getElementById('cfgLon').value = g.location.lon;
@@ -1427,8 +1433,20 @@ function applyConfigObjectToForm(g) {
     }
     if (g.tide) {
         if (g.tide.station_code) document.getElementById('cfgTideStn').value = g.tide.station_code;
-        if (g.tide.lunitidal_min != null) document.getElementById('cfgTideLti').value = g.tide.lunitidal_min;
+        if (g.tide.lunitidal_min != null) {
+            document.getElementById('cfgTideLti').value = g.tide.lunitidal_min;
+            document.getElementById('cfgIncTide').checked = Number(g.tide.lunitidal_min) > 0;
+        }
         if (g.tide.range_dm != null) document.getElementById('cfgTideRng').value = g.tide.range_dm;
+    }
+    if (g.active_hours) {
+        const qhToHm = qh => {
+            const c = Math.max(0, Math.min(95, parseInt(qh, 10) || 0));
+            return String(Math.floor(c / 4)).padStart(2, '0') + ':' + String((c % 4) * 15).padStart(2, '0');
+        };
+        if (g.active_hours.start_qh != null) document.getElementById('cfgAhStart').value = qhToHm(g.active_hours.start_qh);
+        if (g.active_hours.end_qh != null) document.getElementById('cfgAhEnd').value = qhToHm(g.active_hours.end_qh);
+        if (g.active_hours.enabled !== undefined) document.getElementById('cfgAhEn').checked = !!g.active_hours.enabled;
     }
     if (g.clock_24h !== undefined) document.getElementById('cfg24h').checked = !!g.clock_24h;
     if (g.use_imperial_units !== undefined) document.getElementById('cfgImperial').checked = !!g.use_imperial_units;
@@ -1440,6 +1458,7 @@ function applyConfigObjectToForm(g) {
         if (g.audio.quiet_mute !== undefined) document.getElementById('cfgQuietMute').checked = !!g.audio.quiet_mute;
         if (g.audio.button_sound !== undefined) document.getElementById('cfgBtnSound').checked = !!g.audio.button_sound;
         if (g.audio.chime_enabled !== undefined) document.getElementById('cfgChimeEn').checked = !!g.audio.chime_enabled;
+        if (g.audio.quiet_hours_whisper !== undefined) document.getElementById('cfgQuietWhisper').checked = !!g.audio.quiet_hours_whisper;
     }
     recomputeSolarForecast(true);
 }
@@ -1519,12 +1538,13 @@ function computeAndApplyWatchDelta() {
     const desiredStn = (document.getElementById('cfgTideStn').value || '---').toUpperCase().padEnd(3, '-').slice(0, 3);
     const desiredFlags = getDesiredPrefsFlags();
     const desiredChime = document.getElementById('cfgChimeEn').checked ? 1 : 0;
+    const desiredQhw = document.getElementById('cfgQuietWhisper').checked ? 1 : 0;
 
     const timeChanged = Math.abs(driftSec) >= 1 || desiredUtz !== watchLiveState.utz;
     const locChanged = desiredLat !== watchLiveState.lat || desiredLon !== watchLiveState.lon || desiredDecl !== watchLiveState.decl;
     const ahChanged = desiredAhS !== watchLiveState.ahStart || desiredAhE !== watchLiveState.ahEnd || desiredAhEn !== ((watchLiveState.flags & 1) ? 1 : 0);
     const tideChanged = desiredLti !== watchLiveState.lti || desiredRng !== watchLiveState.rng || desiredStn !== watchLiveState.stn;
-    const prefsChanged = ((desiredFlags & 0xFE) !== (watchLiveState.flags & 0xFE)) || (desiredChime !== watchLiveState.chime);
+    const prefsChanged = ((desiredFlags & 0xFE) !== (watchLiveState.flags & 0xFE)) || (desiredChime !== watchLiveState.chime) || (desiredQhw !== watchLiveState.qhw);
     const sympChanged = watchSympState && (parseInt(document.getElementById('cfgSympMode').value, 10) !== watchSympState.mode);
 
     const setBadge = (id, changed, text) => {
@@ -1603,7 +1623,8 @@ async function runUsbHandshake() {
             ahStart: parseInt(ahParts[0] || '16', 10),
             ahEnd: parseInt(ahParts[1] || '92', 10),
             flags: parseInt(kv.flags || '0', 16),
-            chime: kv.chime === '1' ? 1 : 0
+            chime: kv.chime === '1' ? 1 : 0,
+            qhw: kv.qhw === '1' ? 1 : 0
         };
 
         activeManifest = {
@@ -1764,8 +1785,9 @@ function buildConfigTlvBlocks(targetEpochMsOverride = null) {
     if (document.getElementById('cfgIncPrefs').checked) {
         const mask = 0xFE; // bits 1..7 (24h, imperial, spectral, PE, quiet_mute, btn_sound, no_sweep)
         const bits = getDesiredPrefsFlags() & 0xFE;
-        const mask2 = 0x01; // bit 0 = global chime gate
-        const bits2 = document.getElementById('cfgChimeEn').checked ? 0x01 : 0x00;
+        const mask2 = 0x03; // bit 0 = global chime gate, bit 1 = quiet-hours whisper (2%)
+        const bits2 = (document.getElementById('cfgChimeEn').checked ? 0x01 : 0x00)
+                    | (document.getElementById('cfgQuietWhisper').checked ? 0x02 : 0x00);
         blocks.push({ tag: 0x05, bytes: [0x05, 4, mask, bits, mask2, bits2] });
     }
     if (document.getElementById('cfgIncSymp').checked) {
@@ -2680,6 +2702,7 @@ function applyHashManifest(hashStr) {
                 if (g.bs !== undefined) document.getElementById('cfgBtnSound').checked = g.bs === 1;
                 if (g.ns !== undefined) document.getElementById('cfgNoSweep').checked = g.ns === 1;
                 if (g.ch !== undefined) document.getElementById('cfgChimeEn').checked = g.ch === 1;
+                if (g.qhw !== undefined) document.getElementById('cfgQuietWhisper').checked = g.qhw === 1;
                 if (g.sm !== undefined) document.getElementById('cfgSympMode').value = String(g.sm);
                 applyManifestProjection();
                 recomputeSolarForecast(true);
