@@ -1,7 +1,7 @@
 /*
  * MIT License
  *
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -62,13 +62,13 @@ uint8_t metric_sd_compute(const circadian_data_t *sleep_data, uint8_t deficits[3
             if (deficit[i] < 0) deficit[i] = 0;  // No credit for oversleeping, just zero deficit
         }
         
-        // Store packed deficit (divide by 4 to fit in 0-100 range, max deficit = 480/4 = 120)
-        // Clamp to 100 for storage
-        deficits[i] = (deficit[i] > 100) ? 100 : (uint8_t)deficit[i];
+        // Store packed deficit (divide by 4 with rounding to fit 0-100 range: 400 min deficit = 100)
+        int16_t scaled = (deficit[i] + 2) / 4;
+        deficits[i] = (scaled > 100) ? 100 : (uint8_t)scaled;
     }
     
-    // Weighted sum: night 0 (50%), night 1 (30%), night 2 (20%)
-    int32_t weighted = (deficit[0] * 50 + deficit[1] * 30 + deficit[2] * 20) / 100;
+    // Weighted sum over packed 0-100 deficits: night 0 (50%), night 1 (30%), night 2 (20%)
+    int32_t weighted = ((int32_t)deficits[0] * 50 + (int32_t)deficits[1] * 30 + (int32_t)deficits[2] * 20) / 100;
     
     // Clamp to 0-100
     if (weighted > 100) weighted = 100;

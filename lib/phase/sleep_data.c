@@ -1,7 +1,7 @@
 /*
  * MIT License
  *
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  *
  * Phase 4E: Sleep Tracking Improvements + Telemetry Expansion
  * Implementation
@@ -33,6 +33,41 @@ void sleep_data_init(sleep_telemetry_state_t *state) {
     state->initialized = true;
 }
 
+void sleep_data_reset_night(sleep_telemetry_state_t *state) {
+    if (!state || !state->initialized) return;
+    memset(&state->sleep_states, 0, sizeof(sleep_state_data_t));
+    memset(&state->wake_events, 0, sizeof(wake_event_data_t));
+}
+
+void sleep_data_finalize_night(sleep_telemetry_state_t *state) {
+    if (!state || !state->initialized || state->sleep_states.total_epochs == 0) return;
+
+    sleep_data_detect_wake_events(state);
+
+    uint16_t still_count = 0;
+    uint16_t light_count = 0;
+    uint16_t restless_count = 0;
+    uint16_t wake_count = 0;
+    for (uint16_t i = 0; i < state->sleep_states.total_epochs; i++) {
+        switch (sleep_data_get_state_at_epoch(state, i)) {
+            case REST_STILL: still_count++; break;
+            case REST_LIGHT: light_count++; break;
+            case RESTLESS:   restless_count++; break;
+            case ACTIVE_WAKE: wake_count++; break;
+        }
+    }
+    uint16_t n = state->sleep_states.total_epochs;
+    state->sleep_states.deep_pct = (uint8_t)(((uint32_t)still_count * 100u) / n);
+    state->sleep_states.light_pct = (uint8_t)(((uint32_t)light_count * 100u) / n);
+    state->sleep_states.restless_pct = (uint8_t)(((uint32_t)restless_count * 100u) / n);
+    state->sleep_states.wake_pct = (uint8_t)(((uint32_t)wake_count * 100u) / n);
+
+    uint8_t ri = sleep_data_calc_restlessness(state);
+    state->restlessness.today = ri;
+    state->restlessness.history[state->restlessness.history_idx] = ri;
+    state->restlessness.history_idx = (uint8_t)((state->restlessness.history_idx + 1u) % 7u);
+}
+
 sleep_state_t sleep_data_get_state_at_epoch(const sleep_telemetry_state_t *state, uint16_t epoch_idx) {
     if (epoch_idx >= 960) return WAKE;  // Out of bounds, default to wake
     
@@ -58,16 +93,16 @@ void sleep_data_set_state_at_epoch(sleep_telemetry_state_t *state, uint16_t epoc
 void sleep_data_record_epoch(sleep_telemetry_state_t *state, uint8_t movement_count) {
     if (!state || !state->initialized) return;
     
-    // Determine sleep state based on movement count and thresholds
+    // Determine honest actigraphy rest-activity state based on movement count
     sleep_state_t sleep_state;
     if (movement_count < state->thresholds.light_threshold) {
-        sleep_state = DEEP_SLEEP;
+        sleep_state = REST_STILL;
     } else if (movement_count < state->thresholds.restless_threshold) {
-        sleep_state = LIGHT_SLEEP;
+        sleep_state = REST_LIGHT;
     } else if (movement_count < state->thresholds.wake_threshold) {
         sleep_state = RESTLESS;
     } else {
-        sleep_state = WAKE;
+        sleep_state = ACTIVE_WAKE;
     }
     
     // Record state at current epoch
@@ -170,16 +205,16 @@ uint8_t sleep_data_calc_restlessness(const sleep_telemetry_state_t *state) {
     for (uint16_t i = 0; i < state->sleep_states.total_epochs; i++) {
         sleep_state_t s = sleep_data_get_state_at_epoch(state, i);
         switch (s) {
-            case DEEP_SLEEP:
+            case REST_STILL:
                 deep_count++;
                 break;
-            case LIGHT_SLEEP:
+            case REST_LIGHT:
                 light_count++;
                 break;
             case RESTLESS:
                 restless_count++;
                 break;
-            case WAKE:
+            case ACTIVE_WAKE:
                 wake_count++;
                 break;
         }

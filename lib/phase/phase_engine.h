@@ -1,7 +1,7 @@
 /*
  * MIT License
  *
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  *
  * Phase Engine: Context-aware circadian rhythm tracking
  * 
@@ -45,6 +45,9 @@ typedef struct {
     uint8_t history_index;          // Current position in circular buffer
     uint8_t anomaly_flags;          // Active anomalies (bitmask)
     bool initialized;               // Has engine been initialized?
+    int16_t wrist_temp_ema_c10;     // Learned on-wrist thermal baseline (0.1 C)
+    bool wrist_temp_initialized;    // True once thermal baseline seeded
+    bool off_wrist;                 // True when sharp cooling + zero motion detected
     uint16_t zone_check_streak;     // Consecutive days any zone face viewed
     uint16_t zone_last_check_day;   // Last day-of-year any zone viewed (1-365)
 } phase_state_t;
@@ -110,35 +113,6 @@ uint8_t phase_get_recommendation(uint16_t phase_score,
                                  bool active_hours_enabled,
                                  uint8_t active_start,
                                  uint8_t active_end);
-
-/**
- * Detect anomalies in metrics (values deviating ±20 from midpoint).
- * Updates state->anomaly_flags bitmask and triggers soft chime during active hours.
- * 
- * Algorithm:
- * - Threshold: |metric - 50| ≥ 20 (integer math)
- * - Active hours gating: only chimes during configured active hours (6-22 default)
- * - Soft chime: C7 @ 80ms
- * 
- * @param state Engine state (updated in-place with anomaly_flags)
- * @param sd Sleep Debt (-60 to +120, midpoint 30)
- * @param em Emotional (0-100, midpoint 50)
- * @param energy Energy (0-100, midpoint 50)
- * @param comfort Comfort (0-100, midpoint 50)
- * @param hour Current hour (0-23) for active hours gating
- * @param active_hours_enabled True if active hours feature is enabled
- * @param active_start Active hours start (hour, 0-23)
- * @param active_end Active hours end (hour, 0-23)
- */
-void phase_detect_anomalies(phase_state_t *state,
-                            int16_t sd,
-                            uint8_t em,
-                            uint8_t energy,
-                            uint8_t comfort,
-                            uint8_t hour,
-                            bool active_hours_enabled,
-                            uint8_t active_start,
-                            uint8_t active_end);
 
 /**
  * Detect anomalies in metrics (values deviating ±20 from midpoint).

@@ -1,7 +1,7 @@
 /*
  * MIT License
  *
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  *
  * Phase Engine implementation
  * 
@@ -154,10 +154,27 @@ uint16_t phase_compute(phase_state_t *state,
     homebase_get_effective_entry(day_of_year, &effective_baseline);
     const homebase_entry_t* baseline = &effective_baseline;
     
-    // Calculate circadian curve (expected activity level at this hour)
-    // Peak at 14:00 (afternoon), trough at 02:00 (night)
-    // Chronotype offset shifts peak: negative = lark (earlier), positive = owl (later)
-    uint8_t chrono_hour = (hour + 24 - PHASE_CHRONOTYPE_OFFSET) % 24;
+    // Calculate circadian curve (expected activity level at this hour).
+    // Derive runtime chronotype offset dynamically from Active Hours midpoint
+    // (centered on default 14:00 peak) unless explicitly overridden at build time.
+    int8_t chrono_offset = (int8_t)PHASE_CHRONOTYPE_OFFSET;
+    if (chrono_offset == 0) {
+        movement_active_hours_t ah = movement_get_active_hours();
+        if (ah.bit.enabled) {
+            uint8_t start_h = (uint8_t)(ah.bit.start_quarter_hours / 4u);
+            uint8_t end_h = (uint8_t)(ah.bit.end_quarter_hours / 4u);
+            uint8_t dur = (start_h < end_h) ? (uint8_t)(end_h - start_h)
+                                            : (uint8_t)((24u - start_h) + end_h);
+            uint8_t midpoint = (uint8_t)((start_h + dur / 2u) % 24u);
+            int16_t off = (int16_t)midpoint - 14;
+            if (off > 12) off -= 24;
+            if (off < -12) off += 24;
+            if (off > 6) off = 6;
+            if (off < -6) off = -6;
+            chrono_offset = (int8_t)off;
+        }
+    }
+    uint8_t chrono_hour = (uint8_t)((hour + 24 - chrono_offset) % 24);
     int16_t circadian_curve = circadian_lut_24[chrono_hour];
     
     // Expected activity: baseline * circadian_curve
@@ -168,19 +185,42 @@ uint16_t phase_compute(phase_state_t *state,
                                  (1000 + circadian_curve)) / 2000;
     
     // Activity deviation (scaled to 0-100 range)
-    // activity_level is 0-1000, scale to 0-100
+    // activity_level is 0-1000 (hourly density normalized to personal baseline), scale to 0-100
     int16_t actual_activity = activity_level / 10;
     int16_t activity_dev = (actual_activity > expected_activity) 
                           ? (actual_activity - expected_activity)
                           : (expected_activity - actual_activity);
     
-    // Temperature deviation (scaled to 0-30 range)
-    // Both are in celsius * 10
-    int16_t temp_dev = (temp_c10 > baseline->avg_temp_c10)
-                      ? (temp_c10 - baseline->avg_temp_c10)
-                      : (baseline->avg_temp_c10 - temp_c10);
-    // Scale to penalty (max penalty ~30 for 30°C deviation)
-    temp_dev = (temp_dev > 300) ? 30 : (temp_dev / 10);
+    // On-wrist thermal stability deviation (0-15 penalty, never compared against outdoor weather!).
+    // Inside a resin F-91W case, thermistor/die temp is an ambient-blended wrist proxy (~26-34 C).
+    // Comparing against outdoor winter temp (-30 C) previously caused a permanent -30 pt penalty.
+    // Instead, track a slow personal wrist-temp EMA (alpha = 1/16) and detect off-wrist removal.
+    int16_t temp_dev = 0;
+    if (temp_c10 > -200 && temp_c10 < 500) {
+        if (!state->wrist_temp_initialized) {
+            state->wrist_temp_ema_c10 = (temp_c10 >= 240 && temp_c10 <= 370) ? temp_c10 : 300;
+            state->wrist_temp_initialized = true;
+            state->off_wrist = false;
+        } else {
+            int16_t diff = temp_c10 - state->wrist_temp_ema_c10;
+            // Off-wrist guard: >4.0 C cooler than personal wrist EMA with zero recent activity
+            if (diff <= -40 && activity_level == 0) {
+                state->off_wrist = true;
+            } else {
+                state->off_wrist = false;
+                // Update slow personal wrist baseline only while on-wrist and plausible
+                if (temp_c10 >= 240 && temp_c10 <= 370) {
+                    state->wrist_temp_ema_c10 = (int16_t)(state->wrist_temp_ema_c10 + ((temp_c10 - state->wrist_temp_ema_c10) >> 4));
+                }
+            }
+            int16_t abs_diff = (diff < 0) ? (int16_t)(-diff) : diff;
+            // Small thermal stability penalty: 0 for <=1.5 C, up to 15 pts for >=6.0 C
+            if (!state->off_wrist && abs_diff > 15) {
+                temp_dev = (abs_diff - 15) / 3;
+                if (temp_dev > 15) temp_dev = 15;
+            }
+        }
+    }
     
     // Light deviation (simplified scoring)
     // Use homebase daylight data to determine day/night
@@ -419,12 +459,10 @@ void phase_detect_anomalies(phase_state_t *state,
     uint8_t prev_flags = state->anomaly_flags;
     uint8_t new_flags = ANOMALY_NONE;
     
-    // Detect Sleep Debt anomalies (midpoint 30, threshold ±20)
-    // SD range: -60 to +120, midpoint = 30
-    if (sd >= 50) {  // 30 + 20
+    // Detect Sleep Debt anomalies: SD is 0 (well-rested) to 100 (severe deficit).
+    // Being well-rested (sd == 0) is healthy, never an anomaly!
+    if (sd >= 40) {
         new_flags |= ANOMALY_SD_HIGH;
-    } else if (sd <= 10) {  // 30 - 20
-        new_flags |= ANOMALY_SD_LOW;
     }
     
     // Detect Emotional anomalies (midpoint 50, threshold ±20)

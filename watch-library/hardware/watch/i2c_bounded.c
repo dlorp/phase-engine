@@ -20,7 +20,8 @@
 #if defined(I2C_SERCOM)
 
 void i2c_init(void) {
-    i2c_init_instance(I2C_SERCOM, 100000);
+    // 400 kHz Fast Mode: cuts LIS2DW12 30-sample FIFO burst time and MCU energy by ~3x.
+    i2c_init_instance(I2C_SERCOM, 400000);
 }
 
 void i2c_enable(void) {
@@ -79,8 +80,11 @@ void i2c_init_instance(uint8_t sercom, uint32_t baud) {
     */
     uint32_t clock_speed = get_cpu_frequency(); // Hz
     uint32_t rise_time = 300;                   // ns
-    SERCOM->I2CM.BAUD.bit.BAUD =
-        clock_speed / (2 * baud) - 5 - (((clock_speed / 1000000) * rise_time) / (2 * 1000));
+    int32_t baud_val = (int32_t)(clock_speed / (2 * baud)) - 5 -
+                       (int32_t)(((clock_speed / 1000000) * rise_time) / (2 * 1000));
+    if (baud_val < 0) baud_val = 0;
+    if (baud_val > 255) baud_val = 255;
+    SERCOM->I2CM.BAUD.bit.BAUD = (uint8_t)baud_val;
     while (SERCOM->I2CM.SYNCBUSY.bit.SYSOP) {};
 }
 

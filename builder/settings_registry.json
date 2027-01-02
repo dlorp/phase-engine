@@ -5,7 +5,7 @@
       "id": "MOVEMENT_SECONDARY_FACE_INDEX",
       "name": "Secondary Face Index",
       "type": "int",
-      "default": 11,
+      "default": 12,
       "description": "Contiguous tier boundaries: [Primary | Secondary | Tertiary]. Set an index to 0 to disable that tier."
     },
     {

@@ -508,5 +508,6 @@ static const digit_mapping_t Classic_LCD_Display_Mapping[] = {
 
 void watch_display_character(uint8_t character, uint8_t position);
 void watch_display_character_lp_seconds(uint8_t character, uint8_t position);
+void watch_display_raw_segments(uint8_t position, uint8_t seg_mask);
 
 void _watch_update_indicator_segments(void);

@@ -271,6 +271,16 @@ inline void lis2dw_enable_fifo(void) {
 #endif
 }
 
+void lis2dw_enable_fifo_continuous(uint8_t watermark) {
+#ifdef I2C_SERCOM
+    if (watermark > 31u) watermark = 31u;
+    watch_i2c_write8(LIS2DW_ADDRESS, LIS2DW_REG_FIFO_CTRL,
+                     (uint8_t)(LIS2DW_FIFO_CTRL_MODE_COLLECT_CONTINUOUS | (watermark & LIS2DW_FIFO_CTRL_FTH)));
+#else
+    (void)watermark;
+#endif
+}
+
 inline void lis2dw_disable_fifo(void) {
 #ifdef I2C_SERCOM
     watch_i2c_write8(LIS2DW_ADDRESS, LIS2DW_REG_FIFO_CTRL, LIS2DW_FIFO_CTRL_MODE_OFF);
@@ -284,6 +294,7 @@ bool lis2dw_read_fifo(lis2dw_fifo_t *fifo_data, uint32_t timeout) {
     bool overrun = !!(temp & LIS2DW_FIFO_SAMPLE_OVERRUN);
 
     fifo_data->count = temp & LIS2DW_FIFO_SAMPLE_COUNT;
+    if (fifo_data->count > 32) fifo_data->count = 32;
 
     rtc_counter_t timeout_counter = watch_rtc_get_counter() + timeout;
     for(int i = 0; i < fifo_data->count; i++) {

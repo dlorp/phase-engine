@@ -12,14 +12,14 @@
         "faces": {
           "primary": [
             "wyoscan_face", "clock_face", "timer_face", "fast_stopwatch_face",
-            "advanced_alarm_face", "sleep_tracker_face", "circadian_score_face",
+            "advanced_alarm_face", "steps_face", "sleep_tracker_face", "circadian_score_face",
             "oracle_face", "world_clock_face", "moon_phase_face", "sunrise_sunset_face"
           ],
           "secondary": [
-            "comms_face", "lis2dw_monitor_face", "light_sensor_face", "voltage_face", "settings_face"
+            "comms_face", "lis2dw_monitor_face", "light_sensor_face", "voltage_face", "settings_face", "bench_debug_face"
           ],
           "tertiary": [
-            "emergence_face", "momentum_face", "active_face", "descent_face"
+            "routine_face", "emergence_face", "momentum_face", "active_face", "descent_face"
           ]
         },
         "global": {
@@ -63,7 +63,7 @@
         "hardware": { "board": "sensorwatch_pro", "display": "classic" },
         "faces": {
           "primary": [
-            "clock_face", "sunrise_sunset_face", "moon_phase_face", "temperature_display_face",
+            "clock_face", "sunrise_sunset_face", "moon_phase_face", "steps_face", "temperature_display_face",
             "fast_stopwatch_face", "timer_face", "world_clock_face", "advanced_alarm_face"
           ],
           "secondary": [

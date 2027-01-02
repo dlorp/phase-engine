@@ -75,17 +75,20 @@
 #endif
 
 #ifdef PHASE_ENGINE_ENABLED
+#ifndef PHASE_ROUTINE_FACE_INDEX
+#define PHASE_ROUTINE_FACE_INDEX        ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 0) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 0) : 0xFF)
+#endif
 #ifndef PHASE_ZONE_FACE_EMERGENCE_INDEX
-#define PHASE_ZONE_FACE_EMERGENCE_INDEX ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 0) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 0) : 0xFF)
+#define PHASE_ZONE_FACE_EMERGENCE_INDEX ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 1) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 1) : 0xFF)
 #endif
 #ifndef PHASE_ZONE_FACE_MOMENTUM_INDEX
-#define PHASE_ZONE_FACE_MOMENTUM_INDEX ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 1) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 1) : 0xFF)
+#define PHASE_ZONE_FACE_MOMENTUM_INDEX  ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 2) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 2) : 0xFF)
 #endif
 #ifndef PHASE_ZONE_FACE_ACTIVE_INDEX
-#define PHASE_ZONE_FACE_ACTIVE_INDEX ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 2) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 2) : 0xFF)
+#define PHASE_ZONE_FACE_ACTIVE_INDEX    ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 3) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 3) : 0xFF)
 #endif
 #ifndef PHASE_ZONE_FACE_DESCENT_INDEX
-#define PHASE_ZONE_FACE_DESCENT_INDEX ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 3) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 3) : 0xFF)
+#define PHASE_ZONE_FACE_DESCENT_INDEX   ((MOVEMENT_TERTIARY_FACE_INDEX > 0 && (MOVEMENT_TERTIARY_FACE_INDEX + 4) < MOVEMENT_NUM_FACES) ? (MOVEMENT_TERTIARY_FACE_INDEX + 4) : 0xFF)
 #endif
 #endif
 
@@ -502,6 +505,143 @@ static void _movement_handle_button_presses(uint32_t pending_events) {
     }
 }
 
+static void _movement_service_motion_fifo(bool allow_upshift);
+
+static void _movement_steps_load_from_flash(void) {
+    motion_gait_hist_t tmp;
+    if (filesystem_file_exists("steps.bin") &&
+        filesystem_read_file("steps.bin", (char *)&tmp, sizeof(tmp)) &&
+        motion_gait_hist_validate(&tmp)) {
+        movement_state.motion_gait_hist = tmp;
+    } else {
+        motion_gait_hist_init((motion_gait_hist_t *)&movement_state.motion_gait_hist);
+    }
+}
+
+static void _movement_steps_save_to_flash(void) {
+    motion_gait_hist_seal((motion_gait_hist_t *)&movement_state.motion_gait_hist);
+    filesystem_write_file("steps.bin", (char *)&movement_state.motion_gait_hist, sizeof(motion_gait_hist_t));
+}
+
+bool movement_has_lis2dw(void) {
+    return movement_state.has_lis2dw;
+}
+
+const motion_gait_state_t *movement_get_motion_gait(void) {
+    return (const motion_gait_state_t *)&movement_state.motion_gait;
+}
+
+const motion_gait_hist_t *movement_get_motion_gait_hist(void) {
+    return (const motion_gait_hist_t *)&movement_state.motion_gait_hist;
+}
+
+#ifdef PHASE_ENGINE_ENABLED
+static uint8_t _movement_local_weekday_mon0(watch_date_time_t dt) {
+    uint8_t wd = watch_utility_get_iso8601_weekday_number(
+        dt.unit.year + WATCH_RTC_REFERENCE_YEAR, dt.unit.month, dt.unit.day);
+    return (wd >= 1u && wd <= 7u) ? (uint8_t)(wd - 1u) : 0u;
+}
+
+static void _movement_routine_load_from_flash(void) {
+    routine_schedule_t tmp_sched;
+    if (filesystem_file_exists("routine.bin") &&
+        filesystem_read_file("routine.bin", (char *)&tmp_sched, sizeof(tmp_sched)) &&
+        routine_schedule_validate(&tmp_sched)) {
+        movement_state.routine_sched = tmp_sched;
+    } else {
+        movement_active_hours_t ah = movement_get_active_hours();
+        routine_schedule_init_default((routine_schedule_t *)&movement_state.routine_sched,
+                                      ah.bit.start_quarter_hours, ah.bit.end_quarter_hours);
+    }
+    routine_live_init((routine_live_t *)&movement_state.routine_live,
+                      (const routine_schedule_t *)&movement_state.routine_sched);
+
+    routine_hist_t hist;
+    if (filesystem_file_exists("rout_log.bin") &&
+        filesystem_read_file("rout_log.bin", (char *)&hist, sizeof(hist)) &&
+        routine_hist_validate(&hist)) {
+        movement_state.routine_live.valid_days = hist.count;
+        if (hist.count >= 14u) movement_state.routine_live.phase = ROUTINE_PHASE_LOCKED;
+        else if (hist.count >= 4u) movement_state.routine_live.phase = ROUTINE_PHASE_CALIBRATING;
+    }
+}
+
+static void _movement_routine_save_schedule(void) {
+    routine_schedule_seal((routine_schedule_t *)&movement_state.routine_sched);
+    filesystem_write_file("routine.bin", (char *)&movement_state.routine_sched, sizeof(routine_schedule_t));
+}
+
+const routine_schedule_t *movement_get_routine_schedule(void) {
+    return (const routine_schedule_t *)&movement_state.routine_sched;
+}
+
+const routine_live_t *movement_get_routine_live(void) {
+    return (const routine_live_t *)&movement_state.routine_live;
+}
+
+void movement_set_routine_schedule(const routine_schedule_t *sched) {
+    if (!sched) return;
+    routine_schedule_t copy = *sched;
+    routine_schedule_seal(&copy);
+    if (!routine_schedule_validate(&copy)) return;
+    movement_state.routine_sched = copy;
+    _movement_routine_save_schedule();
+
+    // Mirror ER (Wake) and SL (Sleep Curfew) into Active Hours (BKUP[2] + env_cfg.bin)
+    movement_active_hours_t ah = movement_get_active_hours();
+    ah.bit.start_quarter_hours = copy.wk_qh[ROUTINE_ANCHOR_ER];
+    ah.bit.end_quarter_hours = copy.wk_qh[ROUTINE_ANCHOR_SL];
+    ah.bit.enabled = true;
+    movement_set_active_hours(ah);
+    movement_sync_env_config();
+}
+
+void movement_routine_ack_drift(void) {
+    routine_ack_drift((routine_live_t *)&movement_state.routine_live);
+}
+
+void movement_routine_adopt_baseline(void) {
+    routine_schedule_t copy = movement_state.routine_sched;
+    routine_adopt_baseline((routine_live_t *)&movement_state.routine_live, &copy);
+    movement_set_routine_schedule(&copy);
+}
+#endif
+
+// Dual-Rate Adaptive LIS2DW12 FIFO drain (1.6 Hz idle -> 25 Hz active gait/bouts -> auto-downshift).
+static void _movement_service_motion_fifo(bool allow_upshift) {
+    if (!movement_state.has_lis2dw || !movement_state.motion_gait.initialized) return;
+#ifdef I2C_SERCOM
+    lis2dw_fifo_t fifo;
+    memset(&fifo, 0, sizeof(fifo));
+    lis2dw_read_fifo(&fifo, LIS2DW_FIFO_TIMEOUT);
+    if (fifo.count > 0) {
+        motion_sample_t samples[32];
+        uint8_t n = (fifo.count > 32) ? 32u : (uint8_t)fifo.count;
+        for (uint8_t i = 0; i < n; i++) {
+            samples[i].x = fifo.readings[i].x;
+            samples[i].y = fifo.readings[i].y;
+            samples[i].z = fifo.readings[i].z;
+        }
+        motion_gait_process_batch((motion_gait_state_t *)&movement_state.motion_gait,
+                                  samples, n,
+                                  (motion_odr_mode_t)movement_state.motion_gait.odr_mode);
+    }
+
+    // Apply adaptive ODR transitions
+    if (allow_upshift && movement_state.motion_gait.want_high_rate &&
+        movement_state.motion_gait.odr_mode != MOTION_ODR_ACTIVE_25HZ) {
+        lis2dw_set_data_rate(LIS2DW_DATA_RATE_25_HZ);
+        movement_state.motion_gait.odr_mode = MOTION_ODR_ACTIVE_25HZ;
+    } else if (!movement_state.motion_gait.want_high_rate &&
+               movement_state.motion_gait.odr_mode != MOTION_ODR_IDLE_1_6HZ) {
+        lis2dw_set_data_rate(LIS2DW_DATA_RATE_LOWEST);
+        movement_state.motion_gait.odr_mode = MOTION_ODR_IDLE_1_6HZ;
+    }
+#else
+    (void)allow_upshift;
+#endif
+}
+
 static void _symp_apply_dither_step(bool sample_temp);
 
 static void _movement_handle_top_of_minute(void) {
@@ -550,12 +690,34 @@ static void _movement_handle_top_of_minute(void) {
         }
     }
     
+    // Dual-Rate Adaptive LIS2DW12 FIFO top-of-minute drain (1.6 Hz idle -> 5s HDCZA + ENMO)
+    // and midnight steps/bouts rollup (runs independently of PHASE_ENGINE_ENABLED).
+    if (movement_state.has_lis2dw) {
+#ifdef I2C_SERCOM
+        bool reenable_i2c_fifo = movement_volatile_state.is_sleeping;
+        if (reenable_i2c_fifo) watch_enable_i2c();
+#endif
+        _movement_service_motion_fifo(!is_sleep_window());
+#ifdef I2C_SERCOM
+        if (reenable_i2c_fifo) watch_disable_i2c();
+#endif
+    }
+    {
+        static uint8_t last_steps_day = 0xFFu;
+        if (last_steps_day != 0xFFu && last_steps_day != local_dt.unit.day) {
+            motion_gait_midnight_rollup((motion_gait_state_t *)&movement_state.motion_gait,
+                                        (motion_gait_hist_t *)&movement_state.motion_gait_hist);
+            _movement_steps_save_to_flash();
+        }
+        last_steps_day = local_dt.unit.day;
+    }
+
     // Sleep Tracking Session Management
     // Track state transitions to start/end sleep sessions
     static bool was_in_sleep_window = false;
     bool now_in_sleep_window = is_sleep_window();
     
-    // 1-minute Cole-Kripke epoch classification while sleep tracking session is active
+    // 1-minute Cole-Kripke + Phase 4E actigraphy epoch classification while sleep session is active
     if (global_sleep_tracker.tracking_active) {
         uint16_t epoch_activity = 0;
         uint8_t epoch_light = 0;
@@ -564,6 +726,11 @@ static void _movement_handle_top_of_minute(void) {
         movement_state.sensors.epoch_movement_count = 0;
         uint16_t lux = sensors_get_lux((const struct sensor_state_t *)&movement_state.sensors);
         epoch_light = (lux > 255) ? 255u : (uint8_t)lux;
+        // Record two 30-second actigraphy epochs per minute (works in both Active and LE sleep)
+        sleep_data_record_epoch((sleep_telemetry_state_t *)&movement_state.sleep_telemetry,
+                                (uint8_t)((epoch_activity + 1u) / 2u));
+        sleep_data_record_epoch((sleep_telemetry_state_t *)&movement_state.sleep_telemetry,
+                                (uint8_t)(epoch_activity / 2u));
 #endif
         bool epoch_asleep = sleep_tracker_classify_epoch(&global_sleep_tracker, epoch_activity, epoch_light);
         sleep_tracker_update_metrics(&global_sleep_tracker, epoch_asleep);
@@ -572,12 +739,17 @@ static void _movement_handle_top_of_minute(void) {
     if (now_in_sleep_window && !was_in_sleep_window) {
         // Entering sleep window (e.g., 23:00) - start new session
         sleep_tracker_start_session(&global_sleep_tracker);
+#ifdef PHASE_ENGINE_ENABLED
+        sleep_data_reset_night((sleep_telemetry_state_t *)&movement_state.sleep_telemetry);
+        movement_state.sensors.epoch_movement_count = 0;
+#endif
         last_sleep_tick = watch_rtc_get_counter();
         sleep_minute_counter = 0;
     } else if (!now_in_sleep_window && was_in_sleep_window) {
         // Leaving sleep window (e.g., 04:00) - end session
         sleep_tracker_end_session(&global_sleep_tracker);
 #ifdef PHASE_ENGINE_ENABLED
+        sleep_data_finalize_night((sleep_telemetry_state_t *)&movement_state.sleep_telemetry);
         // Wire wake onset into metrics engine (fixes metric_wk and powers ultradian tracking)
         if (global_sleep_tracker.sleep_offset_time != 0) {
             watch_date_time_t wake_dt = watch_utility_date_time_from_unix_time(
@@ -627,6 +799,33 @@ static void _movement_handle_top_of_minute(void) {
 #ifdef PHASE_ENGINE_ENABLED
     // Honor runtime Phase Engine ON/OFF toggle from Settings face (BKUP[3])
     if (movement_get_reserved().bit.phase_engine_enabled) {
+        // Horarium transition cues (fires once per anchor boundary, never nags)
+        if (movement_state.routine_sched.flags & ROUTINE_FLAG_CUES_ENABLED) {
+            uint16_t cur_min = (uint16_t)local_dt.unit.hour * 60u + (uint16_t)local_dt.unit.minute;
+            bool is_free_now = routine_is_free_day(
+                (const routine_schedule_t *)&movement_state.routine_sched,
+                _movement_local_weekday_mon0(local_dt));
+            for (uint8_t a = 0; a < ROUTINE_NUM_ANCHORS; a++) {
+                if (a == ROUTINE_ANCHOR_AC && !(movement_state.routine_sched.flags & ROUTINE_FLAG_A3_CHIME)) {
+                    continue; // A3 (AC) silent by default unless wearer opts in
+                }
+                uint16_t target_min = (uint16_t)routine_schedule_effective_qh(
+                    (const routine_schedule_t *)&movement_state.routine_sched, a, is_free_now) * 15u;
+                if (cur_min == target_min) {
+                    if (a == ROUTINE_ANCHOR_SL) {
+                        // Curfew: gentle whisper descent cue
+                        movement_play_phase_tone(3);
+                    } else if (movement_chime_should_sound()) {
+                        uint8_t z = (a == ROUTINE_ANCHOR_ER) ? 0u :
+                                    (a == ROUTINE_ANCHOR_SO) ? 1u :
+                                    (a == ROUTINE_ANCHOR_AC) ? 2u : 3u;
+                        movement_play_phase_tone(z);
+                    }
+                    break;
+                }
+            }
+        }
+
         // Phase 3: Update metrics engine every 15 minutes
         movement_state.metric_tick_count++;
 
@@ -683,10 +882,14 @@ static void _movement_handle_top_of_minute(void) {
             if (day_of_year < 1) day_of_year = 1;
             if (day_of_year > 366) day_of_year = 366;
 
-            // phase_compute expects activity_level in [0..1000]; metrics_update takes full [0..65535]
-            uint16_t activity_level = (movement_state.cumulative_activity > 1000)
-                                    ? 1000
-                                    : movement_state.cumulative_activity;
+            // phase_compute expects current hourly activity density in [0..1000] normalized to personal baseline
+            // (instead of monotonically growing cumulative_activity, which mismatched the diurnal bell curve).
+            uint8_t wk_base = wk_baseline_get_per_hour((const wk_baseline_t *)&movement_state.wk_baseline);
+            if (wk_base < 8u) wk_base = 8u;
+            uint32_t hourly_cnt = (uint32_t)sensors_get_hourly_movement_count((const struct sensor_state_t *)&movement_state.sensors);
+            uint32_t density = (hourly_cnt * 500UL) / (uint32_t)wk_base;
+            if (density < motion_delta) density = motion_delta;
+            uint16_t activity_level = (density > 1000UL) ? 1000u : (uint16_t)density;
             int16_t temp_c10 = (int16_t)sensors_get_temperature_c10((const struct sensor_state_t *)&movement_state.sensors);
             uint16_t light_lux = sensors_get_lux((const struct sensor_state_t *)&movement_state.sensors);
             homebase_entry_t effective_homebase;
@@ -731,8 +934,11 @@ static void _movement_handle_top_of_minute(void) {
             uint8_t active_start = start_qh / 4;  // Convert to hours
             uint8_t active_end = end_qh / 4;      // Convert to hours
 
-            // Update playlist
-            playlist_update((playlist_state_t *)&movement_state.playlist, phase_score, &snapshot);
+            // Update playlist truthfully from time-of-day position within Active Hours
+            // (decoupled from the 0-100 alignment score so high alignment at 2 PM stays Active, not Descent).
+            phase_zone_t target_zone = playlist_zone_from_schedule(
+                hour, minute, active_hours.bit.enabled, start_qh, end_qh);
+            playlist_update_scheduled((playlist_state_t *)&movement_state.playlist, target_zone, &snapshot);
 
             // Zone transition handling: switch playlist face and play 5-limit JI Phase tone (gated by global chime)
             phase_zone_t new_zone = playlist_get_zone((const playlist_state_t *)&movement_state.playlist);
@@ -742,6 +948,25 @@ static void _movement_handle_top_of_minute(void) {
                     movement_move_to_face(zone_face_idx);
                 }
                 movement_play_phase_tone((uint8_t)new_zone);
+            }
+
+            // Feed Routine Engine quarter-hour observation (passive Horarium anchor detection)
+            {
+                bool is_free_q = routine_is_free_day(
+                    (const routine_schedule_t *)&movement_state.routine_sched,
+                    _movement_local_weekday_mon0(local_dt));
+                bool is_rest_q = motion_gait_is_resting_sib((const motion_gait_state_t *)&movement_state.motion_gait) ||
+                                 is_confirmed_asleep();
+                uint8_t q_motion = sensors_get_hourly_movement_count((const struct sensor_state_t *)&movement_state.sensors);
+                bool bright_q = (light_lux >= 120u);
+                uint16_t bmin_q = motion_gait_get_bout_minutes((const motion_gait_state_t *)&movement_state.motion_gait);
+                routine_record_quarter_hour((routine_live_t *)&movement_state.routine_live,
+                                            (const routine_schedule_t *)&movement_state.routine_sched,
+                                            hour, minute, is_free_q, is_rest_q,
+                                            (q_motion > 60u) ? 60u : q_motion,
+                                            bright_q,
+                                            (bmin_q > 255u) ? 255u : (uint8_t)bmin_q,
+                                            movement_state.phase.off_wrist);
             }
 
             // Phase 4D: Detect anomalies and trigger chimes if needed
@@ -792,7 +1017,7 @@ static void _movement_handle_top_of_minute(void) {
                                                    battery_mv,
                                                    snapshot.sd, prev_snapshot.sd,
                                                    snapshot.em, prev_snapshot.em,
-                                                   snapshot.energy, prev_snapshot.energy,
+                                                   snapshot.wk, prev_snapshot.wk,
                                                    snapshot.comfort, prev_snapshot.comfort);
                 }
 
@@ -801,13 +1026,42 @@ static void _movement_handle_top_of_minute(void) {
                 prev_snapshot_valid = true;
                 prev_zone_hourly = current_zone;
 
+                // Accumulate daily movement for 7-day rolling wk_baseline
+                uint32_t next_daily_mv = (uint32_t)movement_state.daily_movement_total + (uint32_t)motion_interrupts;
+                movement_state.daily_movement_total = (next_daily_mv > UINT16_MAX) ? UINT16_MAX : (uint16_t)next_daily_mv;
+
                 // Reset hourly sensor counters
                 sensors_reset_hourly_counters((struct sensor_state_t *)&movement_state.sensors);
 
                 // Reset daily accumulators at midnight (hour 0)
                 if (hour == 0) {
+                    wk_baseline_update_daily((wk_baseline_t *)&movement_state.wk_baseline,
+                                             movement_state.daily_movement_total);
+                    movement_state.daily_movement_total = 0;
                     movement_state.cumulative_activity = 0;
                     sleep_data_reset_daily_telemetry((sleep_telemetry_state_t *)&movement_state.sleep_telemetry);
+
+                    // Routine Engine midnight rollup (loads 14-day log to stack -> 1 flash write/day)
+                    uint16_t prev14_doy = (day_of_year > 14u) ? (uint16_t)(day_of_year - 14u) : (uint16_t)(365u + day_of_year - 14u);
+                    homebase_entry_t hb_prev14;
+                    homebase_get_effective_entry(prev14_doy, &hb_prev14);
+                    // Dawn shift is half of negative daylight change (more daylight = earlier dawn)
+                    int16_t d_sunrise_14d = (int16_t)(((int32_t)hb_prev14.expected_daylight_min - (int32_t)homebase->expected_daylight_min) / 2);
+                    uint8_t yest_wd = (uint8_t)((_movement_local_weekday_mon0(local_dt) + 6u) % 7u);
+                    bool was_free_yest = routine_is_free_day((const routine_schedule_t *)&movement_state.routine_sched, yest_wd);
+
+                    routine_hist_t hist_buf;
+                    if (!(filesystem_file_exists("rout_log.bin") &&
+                          filesystem_read_file("rout_log.bin", (char *)&hist_buf, sizeof(hist_buf)) &&
+                          routine_hist_validate(&hist_buf))) {
+                        routine_hist_init(&hist_buf);
+                    }
+                    routine_midnight_rollup((routine_live_t *)&movement_state.routine_live,
+                                            &hist_buf,
+                                            (const routine_schedule_t *)&movement_state.routine_sched,
+                                            was_free_yest,
+                                            d_sunrise_14d);
+                    filesystem_write_file("rout_log.bin", (char *)&hist_buf, sizeof(hist_buf));
                 }
             }
         }
@@ -1776,6 +2030,9 @@ void movement_set_active_hours(movement_active_hours_t settings) {
     if (settings.bit.end_quarter_hours > 95) settings.bit.end_quarter_hours = 95;
     
     watch_store_backup_data(settings.reg, 2);
+    // Keep circadian compliance reference synchronized immediately on runtime edit
+    global_circadian_data.active_hours_start_min = (uint16_t)settings.bit.start_quarter_hours * 15u;
+    global_circadian_data.active_hours_end_min = (uint16_t)settings.bit.end_quarter_hours * 15u;
 }
 
 #define MOVEMENT_RESERVED_LEGACY_MAGIC 0x5045u  // Legacy "PE" sentinel (bit 0 only)
@@ -2525,6 +2782,8 @@ bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len) {
 #ifdef PHASE_ENGINE_ENABLED
     homebase_entry_t pending_fc[7];
     bool has_pending_fc = false;
+    routine_schedule_t pending_routine;
+    bool has_pending_routine = false;
 #endif
 
     // Pass 1: validate entire TLV stream atomically before mutating state
@@ -2655,6 +2914,15 @@ bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len) {
                 applied_any = true;
                 break;
             }
+            case MOVEMENT_CFG_TLV_ROUTINE_SCHEDULE: {
+                if (vlen != 12) return false;
+#ifdef PHASE_ENGINE_ENABLED
+                if (!routine_schedule_from_tlv(val, vlen, &pending_routine)) return false;
+                has_pending_routine = true;
+#endif
+                applied_any = true;
+                break;
+            }
             default:
                 return false;
         }
@@ -2681,6 +2949,9 @@ bool movement_apply_config_tlv(const uint8_t *buf, uint8_t len) {
     if (has_pending_fc) {
         forecast_table_update(pending_fc, 7);
         forecast_last_update = movement_get_utc_timestamp();
+    }
+    if (has_pending_routine) {
+        movement_set_routine_schedule(&pending_routine);
     }
 #endif
     return true;
@@ -2845,7 +3116,11 @@ void app_init(void) {
     watch_register_led_fade_callback(cb_led_fade_step);
 #endif
 
+#ifdef PHASE_ENGINE_ENABLED
+    if (movement_state.accelerometer_motion_threshold == 0) movement_state.accelerometer_motion_threshold = 7;
+#else
     if (movement_state.accelerometer_motion_threshold == 0) movement_state.accelerometer_motion_threshold = 32;
+#endif
 
     movement_state.signal_volume = MOVEMENT_DEFAULT_SIGNAL_VOLUME;
     movement_state.alarm_volume = MOVEMENT_DEFAULT_ALARM_VOLUME;
@@ -2958,6 +3233,15 @@ void app_setup(void) {
             // Keep LIS2DW12 at configured low-power background rate (do NOT permanently arm
             // 400 Hz tap polling on boot; 400 Hz draws 45-90 uA on CR2016).
             lis2dw_set_data_rate(movement_state.accelerometer_background_rate);
+
+            // Enable Continuous Hardware FIFO (FTH=30) for Dual-Rate Adaptive HDCZA & Gait
+            lis2dw_enable_fifo_continuous(30);
+            static bool motion_gait_booted = false;
+            if (!motion_gait_booted) {
+                motion_gait_init((motion_gait_state_t *)&movement_state.motion_gait);
+                _movement_steps_load_from_flash();
+                motion_gait_booted = true;
+            }
         }
 #endif
 
@@ -2977,7 +3261,11 @@ void app_setup(void) {
             phase_engine_init((phase_state_t *)&movement_state.phase);
 
             sleep_data_init((sleep_telemetry_state_t *)&movement_state.sleep_telemetry);
+            memset((void *)&movement_state.wk_baseline, 0, sizeof(wk_baseline_t));
+            movement_state.wk_baseline.baseline_per_hour = 30;
+            movement_state.daily_movement_total = 0;
             sensors_init((struct sensor_state_t *)&movement_state.sensors, movement_state.has_lis2dw);
+            _movement_routine_load_from_flash();
             phase_ram_initialized = true;
         }
         if (movement_state.has_lis2dw) {
@@ -3044,6 +3332,20 @@ static void _sleep_mode_app_loop(void) {
             movement_volatile_state.is_sleeping = false;
 
             return;
+        }
+
+        // Service deferred accelerometer wake inside LE sleep mode (fixes Smart Alarm pre-wake,
+        // Stream 4 orientation logging, and overnight wake classification during deep sleep).
+        if (movement_volatile_state.accelerometer_woke) {
+            movement_volatile_state.accelerometer_woke = false;
+#ifdef I2C_SERCOM
+            bool reenable_i2c = movement_state.has_lis2dw;
+            if (reenable_i2c) watch_enable_i2c();
+#endif
+            _movement_handle_accelerometer_wake();
+#ifdef I2C_SERCOM
+            if (reenable_i2c) watch_disable_i2c();
+#endif
         }
 
         // we also have to handle top-of-the-minute tasks here in the mini-runloop
@@ -3189,26 +3491,12 @@ bool app_loop(void) {
         _movement_handle_accelerometer_wake();
     }
 
-#ifdef PHASE_ENGINE_ENABLED
-    // Phase 4E: Track 1 Hz sleep epochs (only on whole-second ticks; sensors_tick_epoch increments epoch_seconds)
-    if ((pending_events & (1 << EVENT_TICK)) && event.subsecond == 0) {
-        sensors_tick_epoch((struct sensor_state_t *)&movement_state.sensors);
-
-        if (movement_state.sensors.epoch_seconds >= 30) {
-            movement_state.sensors.epoch_seconds = 0;
-
-            // Record epoch if we're in sleep window and confirmed asleep
-            if (is_sleep_window() && is_confirmed_asleep()) {
-                uint8_t movement_count = sensors_get_epoch_movement_count((const struct sensor_state_t *)&movement_state.sensors);
-                sleep_data_record_epoch((sleep_telemetry_state_t *)&movement_state.sleep_telemetry, movement_count);
-
-                // Reset epoch counter for next 30-second window
-                movement_state.sensors.epoch_movement_count = 0;
-            }
-        }
+    // Active 25 Hz FIFO drain on whole-second ticks (25 samples/s < 32 FIFO slots -> zero overrun)
+    if ((pending_events & (1 << EVENT_TICK)) && event.subsecond == 0 &&
+        movement_state.has_lis2dw &&
+        movement_state.motion_gait.odr_mode == MOTION_ODR_ACTIVE_25HZ) {
+        _movement_service_motion_fifo(true);
     }
-#endif
-
 
     // handle any button up/down events that occurred, e.g. schedule longpress timeouts, reset inactivity, etc.
     _movement_handle_button_presses(pending_events);
@@ -3993,6 +4281,12 @@ static void update_smart_alarm_tracking(bool is_orientation_change) {
 // Must NOT be called from an ISR — it performs blocking I2C reads.
 // Called by app_loop on the next tick after accelerometer_woke is set.
 static void _movement_handle_accelerometer_wake(void) {
+    // Request 25 Hz adaptive FIFO upshift when awake (stay at 1.6 Hz during confirmed sleep)
+    if (movement_state.has_lis2dw && !is_confirmed_asleep()) {
+        motion_gait_on_wakeup((motion_gait_state_t *)&movement_state.motion_gait);
+        _movement_service_motion_fifo(true);
+    }
+
     // Check interrupt source via I2C (safe here — we are in the main loop).
     lis2dw_interrupt_source_t int_src = lis2dw_get_interrupt_source();
 
@@ -4059,9 +4353,16 @@ static void _movement_handle_accelerometer_wake(void) {
 }
 
 void cb_accelerometer_wake(void) {
-    // ISR — keep this minimal.  No I2C reads allowed inside an interrupt handler.
-    // Set a flag; the real work is deferred to _movement_handle_accelerometer_wake()
-    // which is called from app_loop on the next tick.
+    // ISR — keep this minimal. No I2C reads allowed inside an interrupt handler.
+    // Count motion wake directly in RAM so Low Energy sleep mode never loses actigraphy epochs.
+#ifdef PHASE_ENGINE_ENABLED
+    if (movement_state.sensors.epoch_movement_count < 255) {
+        movement_state.sensors.epoch_movement_count++;
+    }
+    if (movement_state.sensors.hourly_movement_count < 255) {
+        movement_state.sensors.hourly_movement_count++;
+    }
+#endif
     movement_volatile_state.accelerometer_woke = true;
 }
 

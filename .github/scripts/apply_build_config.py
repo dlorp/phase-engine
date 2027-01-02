@@ -105,7 +105,7 @@ def compute_cap_mask(board, display, all_faces, preset_id, g, pe_enabled):
         caps |= (1 << 0)  # CAP_OPTICAL_RX
     if pe_enabled:
         caps |= (1 << 1)  # CAP_PHASE_ENGINE
-    if pe_enabled or (fset & {"sleep_tracker_face", "circadian_score_face", "sleep_score_face", "fesk_demo_lite_face"}):
+    if pe_enabled or (fset & {"sleep_tracker_face", "circadian_score_face", "fesk_demo_lite_face"}):
         caps |= (1 << 2)  # CAP_SLEEP_LOG
     if pe_enabled or (fset & {"sunrise_sunset_face", "moon_phase_face", "mars_time_face", "oracle_face"}):
         caps |= (1 << 3)  # CAP_SOLAR_ALMANAC
@@ -118,7 +118,7 @@ def compute_cap_mask(board, display, all_faces, preset_id, g, pe_enabled):
         caps |= (1 << 7)  # CAP_TOTP_AUTH
     if fset & {"temperature_display_face", "temperature_logging_face", "temperature_forecast_face"}:
         caps |= (1 << 8)  # CAP_TEMP_SENSOR
-    if board == "sensorwatch_pro" and (pe_enabled or (fset & {"lis2dw_monitor_face", "accelerometer_status_face", "sleep_tracker_face"})):
+    if board == "sensorwatch_pro" and (pe_enabled or (fset & {"lis2dw_monitor_face", "accelerometer_status_face", "sleep_tracker_face", "steps_face"})):
         caps |= (1 << 9)  # CAP_ACCEL_SENSOR
     if "comms_face" in fset:
         caps |= (1 << 10)  # CAP_COMMS_FACE
@@ -355,6 +355,7 @@ def render_movement_config_h(norm):
 
     if pe_enabled:
         lines.extend([
+            f"#define PHASE_ROUTINE_FACE_INDEX        {find_face_idx('routine_face')}",
             f"#define PHASE_ZONE_FACE_EMERGENCE_INDEX {find_face_idx('emergence_face')}",
             f"#define PHASE_ZONE_FACE_MOMENTUM_INDEX  {find_face_idx('momentum_face')}",
             f"#define PHASE_ZONE_FACE_ACTIVE_INDEX    {find_face_idx('active_face')}",

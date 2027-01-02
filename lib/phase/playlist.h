@@ -1,7 +1,7 @@
 /*
  * MIT License
  *
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -69,12 +69,21 @@ typedef struct {
 void playlist_init(playlist_state_t *state);
 
 /**
- * Update playlist based on current phase score and metrics.
- * Handles zone transitions with hysteresis and auto-advance logic.
- * 
- * @param state Playlist state (updated in-place)
- * @param phase_score Current phase score (0-100)
- * @param metrics Current metric snapshot
+ * Determine circadian phase zone truthfully from time-of-day position inside
+ * the wearer's Active Hours / Horarium schedule (decoupled from 0-100 alignment score).
+ */
+phase_zone_t playlist_zone_from_schedule(uint8_t hour, uint8_t minute,
+                                         bool active_enabled,
+                                         uint8_t start_qh, uint8_t end_qh);
+
+/**
+ * Update playlist using an explicitly computed phase zone (preferred).
+ */
+void playlist_update_scheduled(playlist_state_t *state, phase_zone_t target_zone,
+                               const metrics_snapshot_t *metrics);
+
+/**
+ * Legacy wrapper: maps score/progression to zone and updates playlist.
  */
 void playlist_update(playlist_state_t *state, uint16_t phase_score, 
                      const metrics_snapshot_t *metrics);

@@ -1,7 +1,7 @@
 #pragma once
 /*
  * MIT License
- * Copyright (c) 2026 Diego Perez
+ * Copyright (c) 2026 dlorp
  *
  * Optical RX — ambient light sensor receive functions for comms_face.
  */

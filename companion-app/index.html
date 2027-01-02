@@ -831,6 +831,57 @@
                         </div>
                     </details>
                 </div>
+
+                <!-- 3.5 HORARIUM ROUTINE SCHEDULE (0x08, 12B) -->
+                <div id="modRoutine" style="margin-top:10px;border-top:1px solid var(--color-amber-trace);padding-top:8px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <label class="cfg-check"><input type="checkbox" id="cfgIncRoutine" onchange="updateCfgPreview()"> 0x08 HORARIUM ROUTINE (12B)</label>
+                        <span class="badge badge-match">5A / 3A</span>
+                    </div>
+                    <div style="font-size:9px;color:var(--color-amber-dim);margin-top:4px;line-height:1.35;">
+                        5 watch-observable pillars (ER/SO/AC/dE/SL) + weekend shift (FR). Mirrors ER/SL into Active Hours.
+                    </div>
+                    <div class="cfg-row" style="margin-top:6px;">
+                        <div class="cfg-field">
+                            <label for="cfgRtMode">ANCHOR MODE</label>
+                            <select id="cfgRtMode" onchange="updateCfgPreview()">
+                                <option value="0" selected>5A FULL 5 PILLARS</option>
+                                <option value="1">3A AUTO (ER/dE/SL)</option>
+                            </select>
+                        </div>
+                        <div class="cfg-field">
+                            <label for="cfgRtFreePreset">FREE DAYS (FR)</label>
+                            <select id="cfgRtFreePreset" onchange="updateCfgPreview()">
+                                <option value="0" selected>OFF (7D UNIFIED)</option>
+                                <option value="1">SAT + SUN (SS)</option>
+                                <option value="2">FRI + SAT (FS)</option>
+                            </select>
+                        </div>
+                        <div class="cfg-field">
+                            <label for="cfgRtFreeShift">FR SHIFT (MIN)</label>
+                            <select id="cfgRtFreeShift" onchange="updateCfgPreview()">
+                                <option value="0" selected>+0m</option>
+                                <option value="2">+30m</option>
+                                <option value="3">+45m</option>
+                                <option value="4">+60m</option>
+                                <option value="6">+90m</option>
+                                <option value="8">+120m</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="cfg-row" style="margin-top:4px;">
+                        <div class="cfg-field"><label for="cfgRtEr">ER WAKE</label><input id="cfgRtEr" type="time" step="900" value="04:00" onchange="updateCfgPreview()"></div>
+                        <div class="cfg-field"><label for="cfgRtSo">SO SOL</label><input id="cfgRtSo" type="time" step="900" value="05:30" onchange="updateCfgPreview()"></div>
+                        <div class="cfg-field"><label for="cfgRtAc">AC PEAK</label><input id="cfgRtAc" type="time" step="900" value="11:00" onchange="updateCfgPreview()"></div>
+                        <div class="cfg-field"><label for="cfgRtDe">dE UNWIND</label><input id="cfgRtDe" type="time" step="900" value="21:00" onchange="updateCfgPreview()"></div>
+                        <div class="cfg-field"><label for="cfgRtSl">SL CURFEW</label><input id="cfgRtSl" type="time" step="900" value="23:00" onchange="updateCfgPreview()"></div>
+                    </div>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+                        <label class="cfg-check"><input type="checkbox" id="cfgRtCues" checked onchange="updateCfgPreview()"> PILLAR CUES</label>
+                        <label class="cfg-check"><input type="checkbox" id="cfgRtA3Chime" onchange="updateCfgPreview()"> AC BELL</label>
+                        <label class="cfg-check"><input type="checkbox" id="cfgRtSolar" onchange="updateCfgPreview()"> WADOKEI SOLAR</label>
+                    </div>
+                </div>
             </div>
 
             <!-- BAND 4: GLOBAL CRAFT POLICY & 61B MTU AUTO-CHUNKER -->
@@ -1387,7 +1438,7 @@ function importBuildConfigManifest(event) {
             let caps = CAP.SYMPATHIQUE | CAP.CHIME_GATE | CAP.NO_SWEEP;
             if (board === 'sensorwatch_pro' && fset.has('comms_face')) caps |= CAP.OPTICAL_RX;
             if (pe) caps |= CAP.PHASE_ENGINE;
-            if (pe || ['sleep_tracker_face', 'circadian_score_face', 'sleep_score_face', 'fesk_demo_lite_face'].some(f => fset.has(f))) caps |= CAP.SLEEP_LOG;
+            if (pe || ['sleep_tracker_face', 'circadian_score_face', 'fesk_demo_lite_face'].some(f => fset.has(f))) caps |= CAP.SLEEP_LOG;
             if (pe || ['sunrise_sunset_face', 'moon_phase_face', 'mars_time_face', 'oracle_face'].some(f => fset.has(f))) caps |= CAP.SOLAR_ALMANAC;
             if (preset === 'expedition' || preset === 'frogman' || (g.tide?.lunitidal_min || 0) > 0) caps |= CAP.TIDE_COASTAL;
             if (fset.has('world_clock_face')) caps |= CAP.WORLD_CLOCK;
@@ -1798,6 +1849,33 @@ function buildConfigTlvBlocks(targetEpochMsOverride = null) {
         const beta = Math.max(0, Math.min(200, Number.isFinite(parsedBeta) ? parsedBeta : 94));
         const flags = document.getElementById('cfgSympReset').checked ? 0x01 : 0x00;
         blocks.push({ tag: 0x07, bytes: [0x07, 4, mode, t0, beta, flags] });
+    }
+    if (document.getElementById('cfgIncRoutine') && document.getElementById('cfgIncRoutine').checked) {
+        const parseTimeQh = (id, defQh) => {
+            const el = document.getElementById(id);
+            if (!el || !el.value) return defQh;
+            const parts = el.value.split(':');
+            const h = parseInt(parts[0], 10);
+            const m = parseInt(parts[1], 10);
+            if (!Number.isFinite(h) || !Number.isFinite(m)) return defQh;
+            return Math.max(0, Math.min(95, h * 4 + Math.round(m / 15) % 4));
+        };
+        const wk = [
+            parseTimeQh('cfgRtEr', 16),
+            parseTimeQh('cfgRtSo', 22),
+            parseTimeQh('cfgRtAc', 44),
+            parseTimeQh('cfgRtDe', 84),
+            parseTimeQh('cfgRtSl', 92),
+        ];
+        const preset = Math.max(0, Math.min(2, parseInt(document.getElementById('cfgRtFreePreset').value, 10) || 0));
+        const shiftQh = Math.max(0, Math.min(8, parseInt(document.getElementById('cfgRtFreeShift').value, 10) || 0));
+        const shiftPreset = ((preset & 0x0F) << 4) | (shiftQh & 0x0F);
+        let rflags = 0;
+        if (parseInt(document.getElementById('cfgRtMode').value, 10) === 1) rflags |= (1 << 0);
+        if (document.getElementById('cfgRtSolar').checked) rflags |= (1 << 1);
+        if (document.getElementById('cfgRtCues').checked) rflags |= (1 << 2);
+        if (document.getElementById('cfgRtA3Chime').checked) rflags |= (1 << 3);
+        blocks.push({ tag: 0x08, bytes: [0x08, 12, ...wk, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, shiftPreset, rflags] });
     }
     if (document.getElementById('cfgIncForecast').checked && forecastDays.length === 7) {
         const b = [0x06, 35];

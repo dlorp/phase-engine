@@ -507,5 +507,5 @@ See `PHASE3_PREWORK.md` for research citations.
 ---
 
 **Last updated:** 2026-02-20  
-**Author:** Diego Perez  
+**Author:** dlorp  
 **License:** MIT

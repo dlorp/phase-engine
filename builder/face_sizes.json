@@ -5,7 +5,7 @@
       "ram_bytes": 0
     },
     "active_face": {
-      "flash_bytes": 473,
+      "flash_bytes": 481,
       "ram_bytes": 0
     },
     "activity_logging_face": {
@@ -65,7 +65,7 @@
       "ram_bytes": 0
     },
     "comms_face": {
-      "flash_bytes": 2598,
+      "flash_bytes": 2618,
       "ram_bytes": 1537
     },
     "countdown_face": {
@@ -85,11 +85,11 @@
       "ram_bytes": 15
     },
     "descent_face": {
-      "flash_bytes": 473,
+      "flash_bytes": 481,
       "ram_bytes": 0
     },
     "emergence_face": {
-      "flash_bytes": 473,
+      "flash_bytes": 481,
       "ram_bytes": 0
     },
     "endless_runner_face": {
@@ -149,11 +149,11 @@
       "ram_bytes": 21
     },
     "minimal_phase_face": {
-      "flash_bytes": 926,
+      "flash_bytes": 930,
       "ram_bytes": 0
     },
     "momentum_face": {
-      "flash_bytes": 473,
+      "flash_bytes": 481,
       "ram_bytes": 0
     },
     "moon_phase_face": {
@@ -188,6 +188,10 @@
       "flash_bytes": 479,
       "ram_bytes": 0
     },
+    "routine_face": {
+      "flash_bytes": 2349,
+      "ram_bytes": 0
+    },
     "rtccount_face": {
       "flash_bytes": 406,
       "ram_bytes": 0
@@ -208,10 +212,6 @@
       "flash_bytes": 516,
       "ram_bytes": 0
     },
-    "sleep_score_face": {
-      "flash_bytes": 366,
-      "ram_bytes": 149
-    },
     "sleep_tracker_face": {
       "flash_bytes": 1408,
       "ram_bytes": 0
@@ -222,6 +222,10 @@
     },
     "squash_face": {
       "flash_bytes": 376,
+      "ram_bytes": 0
+    },
+    "steps_face": {
+      "flash_bytes": 655,
       "ram_bytes": 0
     },
     "stopwatch_face": {
@@ -283,10 +287,6 @@
     "wyoscan_face": {
       "flash_bytes": 2173,
       "ram_bytes": 0
-    },
-    "zone_display_face": {
-      "flash_bytes": 311,
-      "ram_bytes": 0
     }
   },
   "flash_model": {
@@ -310,7 +310,7 @@
     },
     "hard_block_flash_pct": 96,
     "phase_engine_overhead": {
-      "flash_bytes": 15628,
+      "flash_bytes": 14062,
       "ram_bytes": 1979
     },
     "smooth_fade_overhead": {

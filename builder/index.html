@@ -4524,7 +4524,7 @@ function computeCapMask() {
     let caps = 0;
     if (state.board === 'sensorwatch_pro' && fset.has('comms_face')) caps |= (1 << 0);
     if (pe) caps |= (1 << 1);
-    if (pe || ['sleep_tracker_face', 'circadian_score_face', 'sleep_score_face', 'fesk_demo_lite_face'].some(f => fset.has(f))) caps |= (1 << 2);
+    if (pe || ['sleep_tracker_face', 'circadian_score_face', 'fesk_demo_lite_face'].some(f => fset.has(f))) caps |= (1 << 2);
     if (pe || ['sunrise_sunset_face', 'moon_phase_face', 'mars_time_face', 'oracle_face'].some(f => fset.has(f))) caps |= (1 << 3);
     if (state.presetId === 'expedition' || state.presetId === 'frogman' || (state.tideLtiMin || 0) > 0) caps |= (1 << 4);
     caps |= (1 << 5); // CAP_SYMPATHIQUE

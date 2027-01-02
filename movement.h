@@ -30,6 +30,10 @@
 #include "watch.h"
 #include "utz.h"
 #include "lis2dw.h"
+#include "motion_gait.h"
+#ifdef PHASE_ENGINE_ENABLED
+#include "routine_engine.h"
+#endif
 
 // Sleep orientation tracking constants (used by movement.c, always available)
 #define SLEEP_BINS_PER_NIGHT 32         // 32 × 15-minute bins for 8-hour night
@@ -197,6 +201,7 @@ typedef union {
 #define MOVEMENT_CFG_TLV_DISPLAY_PREFS   0x05u  // 2B: uint8 mask + uint8 values (MOVEMENT_ENV_FLAG_* bits)
 #define MOVEMENT_CFG_TLV_FORECAST_7DAY   0x06u  // 28B or 35B: 7 days * {uint16 daylight_min, int16 temp_c10 [, uint8 baseline]}
 #define MOVEMENT_CFG_TLV_SYMP_CFG        0x07u  // 4B: uint8 mode (0..2) + int8 t0_c10_off + uint8 beta_num + uint8 flags
+#define MOVEMENT_CFG_TLV_ROUTINE_SCHEDULE 0x08u // 12B: uint8 wk_qh[5] + uint8 we_qh[5] + uint8 shift_preset + uint8 flags
 
 // Sympathique sync_flags bitmask (TLV 0x01 v2 and Optical PACKET_TYPE_TIME_SYNC v2)
 #define MOVEMENT_SYMP_SYNC_SUBSEC_VALID  (1u << 0)
@@ -450,7 +455,15 @@ typedef struct {
     watch_buzzer_volume_t signal_volume;
     watch_buzzer_volume_t alarm_volume;
 
+    // Shared Dual-Rate Adaptive LIS2DW12 FIFO gait & HDCZA engine (independent of Phase Engine)
+    motion_gait_state_t motion_gait;
+    motion_gait_hist_t motion_gait_hist;
+
 #ifdef PHASE_ENGINE_ENABLED
+    // Centralized Horarium Routine & Empirical Baseline state
+    routine_schedule_t routine_sched;
+    routine_live_t routine_live;
+
     // Phase 3: Metrics engine and playlist controller
     metrics_engine_t metrics;
     playlist_state_t playlist;
@@ -460,6 +473,8 @@ typedef struct {
     
     // Phase 4E: Sleep tracking and telemetry state
     sleep_telemetry_state_t sleep_telemetry;
+    wk_baseline_t wk_baseline;
+    uint16_t daily_movement_total;
     
     // Playlist integration state
     uint16_t metric_tick_count;     // Counter for 15-minute metric updates
@@ -639,7 +654,19 @@ int32_t movement_symp_q8_to_cppm(int32_t q8);
 #ifdef PHASE_ENGINE_ENABLED
 /** @brief Play Phase-dependent 5-limit Just Intonation orchestric motif (or silent Red ember in sleep). */
 void movement_play_phase_tone(uint8_t zone_idx);
+
+/** @brief Centralized Routine & Empirical Baseline accessors. */
+const routine_schedule_t *movement_get_routine_schedule(void);
+const routine_live_t *movement_get_routine_live(void);
+void movement_set_routine_schedule(const routine_schedule_t *sched);
+void movement_routine_ack_drift(void);
+void movement_routine_adopt_baseline(void);
 #endif
+
+/** @brief Shared accelerometer gait/bouts/steps & HDCZA accessors (always available). */
+bool movement_has_lis2dw(void);
+const motion_gait_state_t *movement_get_motion_gait(void);
+const motion_gait_hist_t *movement_get_motion_gait_hist(void);
 
 // If the board has a temperature sensor, this function will give you the temperature in degrees celsius.
 // If the board has multiple temperature sensors, it will use the most accurate one available.
